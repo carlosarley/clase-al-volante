@@ -92,6 +92,14 @@
             android:name=".data.notifications.EvidenciaDiariaReceiver"
             android:exported="false" />
 
+        <!--
+            Resumen de la mañana: una sola notificación con todos los alumnos
+            del día a los que hay que avisarles.
+        -->
+        <receiver
+            android:name=".data.notifications.ResumenDiarioReceiver"
+            android:exported="false" />
+
         <!-- Reprograma los recordatorios al reiniciar el equipo -->
         <receiver
             android:name=".data.notifications.ReprogramarAlBoot"

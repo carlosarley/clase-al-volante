@@ -80,6 +80,10 @@ fun CuentaScreen(
         .minutosAvisoAlumno.collectAsState()
     val minutosListoAntes by container.preferenciasNotificacion
         .minutosListoAntes.collectAsState()
+    val resumenHora by container.preferenciasNotificacion.resumenHora.collectAsState()
+    val resumenMinuto by container.preferenciasNotificacion.resumenMinuto.collectAsState()
+    val resumenActivo by container.preferenciasNotificacion.resumenActivo.collectAsState()
+    var mostrarPickerResumen by remember { mutableStateOf(false) }
     // Borrador editable del mensaje al alumno: se persiste al dar "Guardar".
     var plantillaAviso by remember {
         mutableStateOf(container.preferenciasNotificacion.obtenerPlantillaAviso())
@@ -296,6 +300,40 @@ fun CuentaScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Resumen de la mañana",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "Un solo aviso con todos los alumnos del día, " +
+                                    "para despacharlos de una sentada.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = resumenActivo,
+                            onCheckedChange = {
+                                container.preferenciasNotificacion
+                                    .guardarResumenActivo(it)
+                                container.resumenDiario.reprogramar()
+                            }
+                        )
+                    }
+                    if (resumenActivo) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { mostrarPickerResumen = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Llega a las " + formatoHora12(resumenHora, resumenMinuto))
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         "¿Cuánto antes te lo recordamos?",
                         style = MaterialTheme.typography.bodySmall
@@ -725,6 +763,19 @@ fun CuentaScreen(
                 }
             }
         }
+    }
+
+    if (mostrarPickerResumen) {
+        HoraEvidenciaDialog(
+            horaInicial = resumenHora,
+            minutoInicial = resumenMinuto,
+            onConfirmar = { h, m ->
+                container.preferenciasNotificacion.guardarResumenHora(h, m)
+                container.resumenDiario.reprogramar()
+                mostrarPickerResumen = false
+            },
+            onCancelar = { mostrarPickerResumen = false }
+        )
     }
 
     if (mostrarPickerEvidencia) {

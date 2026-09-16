@@ -34,6 +34,38 @@ class PreferenciasNotificacion(context: Context) {
     private val _plantillaAviso = MutableStateFlow(leerPlantillaAviso())
     val plantillaAviso: StateFlow<String> = _plantillaAviso
 
+    private val _resumenHora = MutableStateFlow(leerResumenHora())
+    val resumenHora: StateFlow<Int> = _resumenHora
+
+    private val _resumenMinuto = MutableStateFlow(leerResumenMinuto())
+    val resumenMinuto: StateFlow<Int> = _resumenMinuto
+
+    private val _resumenActivo = MutableStateFlow(
+        prefs.getBoolean(KEY_RESUMEN_ACTIVO, true)
+    )
+    val resumenActivo: StateFlow<Boolean> = _resumenActivo
+
+    /** Hora a la que llega el resumen con todos los alumnos del día. */
+    fun obtenerResumenHora(): Int = _resumenHora.value
+    fun obtenerResumenMinuto(): Int = _resumenMinuto.value
+    fun resumenEstaActivo(): Boolean = _resumenActivo.value
+
+    fun guardarResumenHora(hora: Int, minuto: Int) {
+        val h = hora.coerceIn(0, 23)
+        val m = minuto.coerceIn(0, 59)
+        prefs.edit()
+            .putInt(KEY_RESUMEN_HORA, h)
+            .putInt(KEY_RESUMEN_MINUTO, m)
+            .apply()
+        _resumenHora.value = h
+        _resumenMinuto.value = m
+    }
+
+    fun guardarResumenActivo(activo: Boolean) {
+        prefs.edit().putBoolean(KEY_RESUMEN_ACTIVO, activo).apply()
+        _resumenActivo.value = activo
+    }
+
     /**
      * Texto del mensaje que se le manda al alumno. Se guarda en
      * SharedPreferences (no en Firestore) porque quien lo necesita es el
@@ -107,6 +139,12 @@ class PreferenciasNotificacion(context: Context) {
     private fun leerMinutosListoAntes(): Int =
         prefs.getInt(KEY_LISTO_ANTES, DEFAULT_LISTO_ANTES).coerceIn(0, MAX_MINUTOS)
 
+    private fun leerResumenHora(): Int =
+        prefs.getInt(KEY_RESUMEN_HORA, DEFAULT_RESUMEN_HORA).coerceIn(0, 23)
+
+    private fun leerResumenMinuto(): Int =
+        prefs.getInt(KEY_RESUMEN_MINUTO, DEFAULT_RESUMEN_MINUTO).coerceIn(0, 59)
+
     private fun leerPlantillaAviso(): String =
         prefs.getString(KEY_PLANTILLA_AVISO, null)?.takeIf { it.isNotBlank() }
             ?: PLANTILLA_AVISO_POR_DEFECTO
@@ -119,6 +157,13 @@ class PreferenciasNotificacion(context: Context) {
         private const val KEY_AVISO_ALUMNO = "aviso_alumno_minutos"
         private const val KEY_LISTO_ANTES = "listo_antes_minutos"
         private const val KEY_PLANTILLA_AVISO = "plantilla_aviso_alumno"
+        private const val KEY_RESUMEN_HORA = "resumen_hora"
+        private const val KEY_RESUMEN_MINUTO = "resumen_minuto"
+        private const val KEY_RESUMEN_ACTIVO = "resumen_activo"
+
+        /** 6:00 a. m.: antes de la primera clase de la jornada más temprana. */
+        const val DEFAULT_RESUMEN_HORA = 6
+        const val DEFAULT_RESUMEN_MINUTO = 0
 
         /**
          * Mensaje por defecto para el alumno. Los comodines los reemplaza

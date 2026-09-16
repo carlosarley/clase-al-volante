@@ -39,6 +39,10 @@ class ClaseAlVolanteApp : Application() {
         // pendientes del día. Se reprograma sola después de cada disparo.
         container.recordatorioEvidenciaDiaria.programarProximo()
 
+        // Resumen de la mañana (por defecto 6:00) con todos los alumnos a los
+        // que hay que escribirles hoy. También se reprograma solo.
+        container.resumenDiario.programarProximo()
+
         // Revisión periódica de solicitudes de inscripción nuevas (cada 15 min
         // con red). Notifica cuando un alumno llena el formulario web.
         com.carlostamayo.clasealvolante.data.notifications.SolicitudesWorker

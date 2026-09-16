@@ -8,6 +8,8 @@ import com.carlostamayo.clasealvolante.data.notifications.AvisoAlumno
 import com.carlostamayo.clasealvolante.data.notifications.PreferenciasNotificacion
 import com.carlostamayo.clasealvolante.data.notifications.RecordatorioClase
 import com.carlostamayo.clasealvolante.data.notifications.RecordatorioEvidenciaDiaria
+import com.carlostamayo.clasealvolante.data.notifications.ResumenDiario
+import com.carlostamayo.clasealvolante.data.preferencias.AvisosEnviados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
@@ -81,6 +83,10 @@ class AppContainer(context: Context) {
     val avisoAlumno = AvisoAlumno(context, preferenciasNotificacion)
     val recordatorioEvidenciaDiaria =
         RecordatorioEvidenciaDiaria(context, preferenciasNotificacion)
+    /** Resumen de la mañana con todos los alumnos a los que avisarles hoy. */
+    val resumenDiario = ResumenDiario(context, preferenciasNotificacion)
+    /** A quién ya le mandaste el aviso hoy (se borra solo al cambiar el día). */
+    val avisosEnviados = AvisosEnviados(context)
 
     /** Publica en Firestore los bloques libres que ve la página de reservas. */
     val disponibilidadRepository = DisponibilidadRepository(

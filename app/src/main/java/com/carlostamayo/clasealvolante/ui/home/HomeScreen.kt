@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PriceCheck
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -107,6 +108,7 @@ fun HomeScreen(
     onIrATeoria: () -> Unit,
     onIrASolicitudes: () -> Unit,
     onIrAReservas: () -> Unit,
+    onIrAAvisos: () -> Unit,
     onIrACuenta: () -> Unit,
     solicitudRepo: SolicitudRepository,
     reservaRepo: ReservaRepository,
@@ -313,16 +315,16 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CategoriaCard(
+                        titulo = "Avisos de hoy",
+                        icono = Icons.Filled.Send,
+                        modifier = Modifier.weight(1f),
+                        onClick = onIrAAvisos
+                    )
+                    CategoriaCard(
                         titulo = "Registros",
                         icono = Icons.Filled.PhotoLibrary,
                         modifier = Modifier.weight(1f),
                         onClick = onIrARegistros
-                    )
-                    CategoriaCard(
-                        titulo = "Cotizaciones",
-                        icono = Icons.Filled.PriceCheck,
-                        modifier = Modifier.weight(1f),
-                        onClick = onIrACotizaciones
                     )
                 }
             }
@@ -332,11 +334,24 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CategoriaCard(
+                        titulo = "Cotizaciones",
+                        icono = Icons.Filled.PriceCheck,
+                        modifier = Modifier.weight(1f),
+                        onClick = onIrACotizaciones
+                    )
+                    CategoriaCard(
                         titulo = "Teoría",
                         icono = Icons.Filled.MenuBook,
                         modifier = Modifier.weight(1f),
                         onClick = onIrATeoria
                     )
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     CategoriaCard(
                         // El contador entra en el título para no tocar el
                         // componente compartido solo por este caso.
@@ -346,6 +361,9 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                         onClick = onIrAReservas
                     )
+                    // Mantiene a Reservas con el mismo ancho que las demás
+                    // tarjetas, que van de a dos por fila.
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
 

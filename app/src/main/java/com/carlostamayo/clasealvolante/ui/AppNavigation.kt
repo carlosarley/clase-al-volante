@@ -81,6 +81,7 @@ private object Rutas {
     const val RESERVAS = "reservas"
     const val HORARIO = "horario"
     const val PICO_Y_PLACA = "pico_y_placa"
+    const val AVISOS_DEL_DIA = "avisos_del_dia"
     const val COMO_USAR = "como_usar"
     const val PAYWALL = "paywall"
 }
@@ -90,7 +91,12 @@ private val rutasConBottomBar = setOf(
 )
 
 @Composable
-fun AppNavigation(container: AppContainer) {
+fun AppNavigation(
+    container: AppContainer,
+    /** Ruta pedida desde una notificación, o null si se abrió normal. */
+    destinoInicial: String? = null,
+    onDestinoConsumido: () -> Unit = {}
+) {
     // Gate: si no hay usuario autenticado mostramos solo la pantalla de login.
     val usuario by container.authRepository.observarUsuario()
         .collectAsState(initial = container.authRepository.usuarioActual())
@@ -173,6 +179,14 @@ fun AppNavigation(container: AppContainer) {
 
     val navController = rememberNavController()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    // Si la app se abrió desde una notificación que pide una pantalla concreta,
+    // se salta allá. Se consume para que al volver atrás no reaparezca.
+    LaunchedEffect(destinoInicial) {
+        val destino = destinoInicial ?: return@LaunchedEffect
+        navController.navigate(destino) { launchSingleTop = true }
+        onDestinoConsumido()
+    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = backStackEntry?.destination
@@ -271,6 +285,7 @@ fun AppNavigation(container: AppContainer) {
                     onIrATeoria = { navController.navigate(Rutas.TEORIA) },
                     onIrASolicitudes = { navController.navigate(Rutas.SOLICITUDES) },
                     onIrAReservas = { navController.navigate(Rutas.RESERVAS) },
+                    onIrAAvisos = { navController.navigate(Rutas.AVISOS_DEL_DIA) },
                     onIrACuenta = { navController.navigate(Rutas.CUENTA) },
                     solicitudRepo = container.solicitudRepository,
                     reservaRepo = container.reservaRepository,
@@ -441,6 +456,14 @@ fun AppNavigation(container: AppContainer) {
                 HorarioScreen(
                     preferencias = container.preferenciasHorario,
                     disponibilidad = container.disponibilidadRepository,
+                    onVolver = { navController.popBackStack() }
+                )
+            }
+            composable(Rutas.AVISOS_DEL_DIA) {
+                com.carlostamayo.clasealvolante.ui.avisos.AvisosDelDiaScreen(
+                    sesionRepo = container.sesionRepository,
+                    preferencias = container.preferenciasNotificacion,
+                    enviados = container.avisosEnviados,
                     onVolver = { navController.popBackStack() }
                 )
             }
