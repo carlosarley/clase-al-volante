@@ -1,0 +1,319 @@
+package com.carlostamayo.clasealvolante.data.repository
+
+import android.content.Context
+import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
+import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
+import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
+import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
+import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
+import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import com.carlostamayo.clasealvolante.data.notifications.AvisoAlumno
+import com.carlostamayo.clasealvolante.data.notifications.RecordatorioClase
+import com.carlostamayo.clasealvolante.data.local.relation.SesionConDetalle
+import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
+import com.carlostamayo.clasealvolante.data.sync.SyncStatus
+import com.carlostamayo.clasealvolante.data.sync.SyncWorker
+import com.carlostamayo.clasealvolante.domain.picoyplaca.PicoYPlacaValidator
+import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
+import kotlinx.coroutines.flow.Flow
+import java.io.File
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Resultado de la validación de choque de horarios. */
+sealed class ResultadoChoque {
+    data object SinChoque : ResultadoChoque()
+    data class HayChoque(val sesionesEnConflicto: List<SesionEntity>) : ResultadoChoque()
+}
+
+class SesionRepository(
+    private val context: Context,
+    private val sesionDao: SesionDao,
+    private val vehiculoDao: VehiculoDao,
+    private val alumnoDao: AlumnoDao,
+    private val recordatorios: RecordatorioClase,
+    private val avisoAlumno: AvisoAlumno,
+    private val firebaseSync: FirebaseSync?,
+    /**
+     * Republica los bloques libres de la web cada vez que la agenda cambia.
+     * Null cuando la app corre sin Firebase (modo 100% offline).
+     */
+    private val disponibilidad: DisponibilidadRepository? = null,
+    /**
+     * Mantiene al día la lista de clases que el alumno ve en su página
+     * personal, para que pueda pedir cancelar alguna.
+     */
+    private val accesoAgenda: AccesoAgendaRepository? = null
+) {
+    fun observarSesiones(): Flow<List<SesionConDetalle>> = sesionDao.observarSesiones()
+
+    fun observarSesionesDeAlumno(alumnoId: Long): Flow<List<SesionConDetalle>> =
+        sesionDao.observarSesionesDeAlumno(alumnoId)
+
+    /** Valida Pico y Placa para el vehículo/fecha de una sesión propuesta (solo advierte). */
+    suspend fun validarPicoYPlaca(
+        vehiculoId: Long,
+        fechaInicioMillis: Long,
+        ciudad: String
+    ): ResultadoPicoYPlaca {
+        val vehiculo = vehiculoDao.porId(vehiculoId) ?: return ResultadoPicoYPlaca.SinRestriccion
+        val fecha = Instant.ofEpochMilli(fechaInicioMillis)
+            .atZone(ZoneId.systemDefault()).toLocalDate()
+        return PicoYPlacaValidator.validar(vehiculo.placa, fecha, ciudad, vehiculo.tipo)
+    }
+
+    /**
+     * Avisos por los topes de reserva del alumno, en texto listo para mostrar.
+     *
+     * Son ADVERTENCIAS, no bloqueos: los topes existen para que nadie cope la
+     * agenda apartando desde la web, pero el instructor agendando a mano sabe
+     * lo que hace (un alumno que va atrasado, una clase de recuperación). La
+     * lista vacía significa que no hay nada que advertir.
+     */
+    suspend fun advertenciasDeTopes(
+        alumnoId: Long,
+        fechaInicioMillis: Long,
+        numeroClases: Int,
+        excluirId: Long = 0L
+    ): List<String> {
+        val zona = ZoneId.systemDefault()
+        val dia = Instant.ofEpochMilli(fechaInicioMillis).atZone(zona).toLocalDate()
+        val desde = LocalDate.now(zona).atStartOfDay(zona).toInstant().toEpochMilli()
+
+        val vivas = sesionDao.vivasDeAlumnoDesde(alumnoId, desde)
+            .filter { it.id != excluirId }
+        val porDia = vivas.groupBy(
+            { Instant.ofEpochMilli(it.fechaInicio).atZone(zona).toLocalDate() },
+            { it.numeroClases }
+        ).mapValues { (_, clases) -> clases.sum() }
+
+        return buildList {
+            val yaEseDia = porDia[dia] ?: 0
+            if (yaEseDia + numeroClases > LimitesReserva.MAX_CLASES_POR_DIA) {
+                add(
+                    "Ese día el alumno quedaría con ${yaEseDia + numeroClases} " +
+                        "clases (el tope de la web es " +
+                        "${LimitesReserva.MAX_CLASES_POR_DIA})."
+                )
+            }
+            val dias = porDia.keys
+            if (dia !in dias && dias.size >= LimitesReserva.MAX_DIAS_CON_RESERVA) {
+                add(
+                    "El alumno ya tiene clases en ${dias.size} días distintos " +
+                        "(el tope de la web es " +
+                        "${LimitesReserva.MAX_DIAS_CON_RESERVA})."
+                )
+            }
+        }
+    }
+
+    /**
+     * Devuelve choques de horario (otras sesiones programadas/tomadas que solapan).
+     * Pasa `excluirId` para permitir EDITAR una sesión sin chocar consigo misma.
+     */
+    suspend fun validarChoqueHorario(
+        fechaInicioMillis: Long,
+        numeroClases: Int,
+        excluirId: Long = 0L
+    ): ResultadoChoque {
+        val fechaFin = fechaInicioMillis + numeroClases * 45L * 60_000L
+        val conflictos = sesionDao.buscarSolapadas(fechaInicioMillis, fechaFin, excluirId)
+        return if (conflictos.isEmpty()) ResultadoChoque.SinChoque
+        else ResultadoChoque.HayChoque(conflictos)
+    }
+
+    suspend fun agendar(sesion: SesionEntity): Long {
+        val id = sesionDao.upsert(
+            sesion.copy(
+                estado = EstadoSesion.PROGRAMADA,
+                syncStatus = SyncStatus.PENDING_UPLOAD,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        programarRecordatorio(id, sesion.alumnoId, sesion.vehiculoId, sesion.fechaInicio)
+        SyncWorker.encolar(context)
+        refrescarPublicaciones(sesion.alumnoId)
+        return id
+    }
+
+    /** Persiste cambios sobre una sesión existente (editar horario, vehículo, etc.). */
+    suspend fun actualizar(sesion: SesionEntity) {
+        sesionDao.upsert(
+            sesion.copy(
+                syncStatus = SyncStatus.PENDING_UPLOAD,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        // Reprogramamos: si cambió la hora hay que mover el recordatorio.
+        recordatorios.cancelar(sesion.id)
+        avisoAlumno.cancelar(sesion.id)
+        if (sesion.estado == EstadoSesion.PROGRAMADA) {
+            programarRecordatorio(sesion.id, sesion.alumnoId, sesion.vehiculoId, sesion.fechaInicio)
+        }
+        SyncWorker.encolar(context)
+        refrescarPublicaciones(sesion.alumnoId)
+    }
+
+    suspend fun eliminar(sesionId: Long) {
+        // Lectura previa para conocer el firebaseId antes de borrar la fila local.
+        val detalle = sesionDao.porId(sesionId)
+        recordatorios.cancelar(sesionId)
+        avisoAlumno.cancelar(sesionId)
+        sesionDao.eliminar(sesionId)
+
+        // Si el doc remoto sigue existiendo, la próxima bajada vuelve a
+        // insertar la sesión que el usuario acaba de eliminar. Lo borramos
+        // best-effort; si la red falla, el SyncWorker no la reencola con la
+        // fila local ya borrada, así que el doc remoto queda huérfano hasta
+        // un próximo cleanup manual — preferible a resucitarla.
+        val fbId = detalle?.sesion?.firebaseId
+        val sync = firebaseSync
+        if (fbId != null && sync != null) {
+            runCatching { sync.eliminarSesion(fbId) }
+        }
+        SyncWorker.encolar(context)
+        detalle?.sesion?.alumnoId?.let { refrescarPublicaciones(it) }
+            ?: republicarDisponibilidad()
+    }
+
+    suspend fun cancelar(sesionId: Long) {
+        val detalle = sesionDao.porId(sesionId) ?: return
+        recordatorios.cancelar(sesionId)
+        avisoAlumno.cancelar(sesionId)
+        sesionDao.upsert(
+            detalle.sesion.copy(
+                estado = EstadoSesion.CANCELADA,
+                syncStatus = SyncStatus.PENDING_UPLOAD,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        SyncWorker.encolar(context)
+        refrescarPublicaciones(detalle.sesion.alumnoId)
+    }
+
+    private suspend fun programarRecordatorio(
+        sesionId: Long,
+        alumnoId: Long,
+        vehiculoId: Long?,
+        fechaInicio: Long
+    ) {
+        val alumno = alumnoDao.porIdOnce(alumnoId) ?: return
+        val placa = vehiculoId?.let { vehiculoDao.porId(it)?.placa }
+        // Dos alarmas distintas: una avisa al instructor que se acerca la clase
+        // y otra, antes, le recuerda mandarle el mensaje al alumno.
+        recordatorios.programar(sesionId, fechaInicio, alumno.nombre, placa)
+        avisoAlumno.programar(sesionId, fechaInicio, alumno.nombre, alumno.telefono)
+    }
+
+    /**
+     * Sube de nuevo los bloques libres que ve la página de reservas. Es
+     * best-effort: un fallo de red no puede tumbar el agendamiento local, y el
+     * siguiente cambio de agenda (o el SyncWorker) lo vuelve a intentar.
+     */
+    private suspend fun republicarDisponibilidad() {
+        val repo = disponibilidad ?: return
+        runCatching { repo.publicar() }
+    }
+
+    /**
+     * Republica los cupos libres Y las clases del alumno afectado. Ambas cosas
+     * son best-effort: un fallo de red no puede tumbar el agendamiento local,
+     * y el siguiente cambio (o el worker periódico) lo vuelve a intentar.
+     */
+    private suspend fun refrescarPublicaciones(alumnoId: Long) {
+        republicarDisponibilidad()
+        runCatching { accesoAgenda?.refrescarClases(alumnoId) }
+    }
+
+    /**
+     * Reprograma los recordatorios de todas las clases futuras que estén en
+     * estado PROGRAMADA. Se llama al iniciar el app y tras un reboot.
+     */
+    suspend fun reprogramarRecordatoriosPendientes() {
+        val ahora = System.currentTimeMillis()
+        sesionDao.futurasProgramadas(ahora).forEach { sesion ->
+            programarRecordatorio(sesion.id, sesion.alumnoId, sesion.vehiculoId, sesion.fechaInicio)
+        }
+    }
+
+    /**
+     * Cierra una sesión como TOMADA. Requiere la ruta de la foto de evidencia.
+     * Persiste local primero (offline) y programa la subida a Firebase.
+     *
+     * Como efecto colateral: si tras cerrar esta clase el alumno completó
+     * todo su paquete de clases asignadas (carro Y moto), lo marca como
+     * terminado automáticamente para que salga de la lista principal.
+     */
+    suspend fun cerrarComoTomada(sesionId: Long, rutaFotoLocal: String) {
+        val detalle = sesionDao.porId(sesionId) ?: return
+        // Si quedaba un recordatorio (por ejemplo si cierras la clase un poco
+        // antes de la hora pactada) lo cancelamos para no notificar de gusto.
+        recordatorios.cancelar(sesionId)
+        avisoAlumno.cancelar(sesionId)
+        sesionDao.upsert(
+            detalle.sesion.copy(
+                estado = EstadoSesion.TOMADA,
+                fotoEvidenciaPath = rutaFotoLocal,
+                fotoEvidenciaUrl = null,
+                syncStatus = SyncStatus.PENDING_UPLOAD,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        verificarAutoTerminado(detalle.sesion.alumnoId)
+        SyncWorker.encolar(context)
+    }
+
+    fun contarFotosEvidenciaDeAlumno(alumnoId: Long): Flow<Int> =
+        sesionDao.contarFotosEvidenciaDeAlumno(alumnoId)
+
+    /**
+     * Borra los archivos de evidencia del alumno y limpia la referencia en cada
+     * sesión (la sesión se conserva como TOMADA en el historial, pero sin foto).
+     */
+    suspend fun eliminarFotosEvidenciaDeAlumno(alumnoId: Long) {
+        sesionDao.conFotoDeAlumno(alumnoId).forEach { sesion ->
+            sesion.fotoEvidenciaPath?.let { ruta ->
+                runCatching { File(ruta).takeIf { it.exists() }?.delete() }
+            }
+            sesionDao.upsert(
+                sesion.copy(
+                    fotoEvidenciaPath = null,
+                    syncStatus = SyncStatus.PENDING_UPLOAD,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
+        SyncWorker.encolar(context)
+    }
+
+    /**
+     * Si el alumno tiene paquete asignado (>0) y ya cubrió todas sus clases
+     * en ambos tipos, lo marca como terminado. No revierte si el paquete
+     * todavía está incompleto: el instructor puede ajustar manualmente.
+     */
+    private suspend fun verificarAutoTerminado(alumnoId: Long) {
+        val alumno = alumnoDao.porIdOnce(alumnoId) ?: return
+        if (alumno.terminado) return
+        val totalAsignadas = alumno.clasesAsignadasCarro + alumno.clasesAsignadasMoto
+        if (totalAsignadas <= 0) return
+
+        val tomadasCarro = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.CARRO.name)
+        val tomadasMoto = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.MOTO.name)
+        val consumidasCarro = alumno.clasesPreviasCarro + tomadasCarro
+        val consumidasMoto = alumno.clasesPreviasMoto + tomadasMoto
+
+        val cumpleCarro = consumidasCarro >= alumno.clasesAsignadasCarro
+        val cumpleMoto = consumidasMoto >= alumno.clasesAsignadasMoto
+        if (cumpleCarro && cumpleMoto) {
+            alumnoDao.actualizar(
+                alumno.copy(
+                    terminado = true,
+                    syncStatus = SyncStatus.PENDING_UPLOAD,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+}

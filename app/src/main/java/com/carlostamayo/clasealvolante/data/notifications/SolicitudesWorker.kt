@@ -1,0 +1,205 @@
+package com.carlostamayo.clasealvolante.data.notifications
+
+import android.Manifest
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.carlostamayo.clasealvolante.ClaseAlVolanteApp
+import com.carlostamayo.clasealvolante.MainActivity
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.TimeUnit
+
+private const val TAG = "SolicitudesWorker"
+
+/**
+ * Revisa periódicamente la colección `alumnos_pendientes` y notifica cuando
+ * hay solicitudes de inscripción que aún no se han avisado. WorkManager no
+ * permite intervalos menores a 15 minutos, así que el aviso puede tardar
+ * hasta eso — suficiente para responderle al alumno mientras sigue
+ * interesado, sin necesidad de un servidor de push.
+ *
+ * Las solicitudes ya avisadas se recuerdan en SharedPreferences por su doc id
+ * para no notificar dos veces la misma.
+ */
+class SolicitudesWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return Result.success()
+        val firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+            ?: return Result.success()
+
+        revisarInscripciones(firestore, uid)
+        revisarReservas(firestore, uid)
+        republicarDisponibilidad()
+        return Result.success()
+    }
+
+    /**
+     * Vuelve a publicar los horarios libres de la web.
+     *
+     * Hace falta aunque no haya cambiado nada: la ventana que ve el alumno son
+     * los próximos 14 días y corre un día cada día. Sin esto, si el instructor
+     * pasa el fin de semana sin abrir la app, la página sigue mostrando los
+     * días viejos y no ofrece los que acaban de entrar.
+     *
+     * Se limita a una vez por hora: este worker corre cada 15 minutos y
+     * republicar tan seguido no aporta nada.
+     */
+    private suspend fun republicarDisponibilidad() {
+        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ultima = prefs.getLong(PREF_ULTIMA_PUBLICACION, 0L)
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultima < INTERVALO_PUBLICACION_MS) return
+
+        val container = (applicationContext as? ClaseAlVolanteApp)?.container ?: return
+        val publicado = runCatching { container.disponibilidadRepository.publicar() }
+            .getOrElse {
+                Log.w(TAG, "No se pudo republicar la disponibilidad", it)
+                false
+            }
+        // Solo se marca si salió bien: si falló, el próximo ciclo reintenta en
+        // 15 minutos en vez de esperar una hora.
+        if (publicado) prefs.edit().putLong(PREF_ULTIMA_PUBLICACION, ahora).apply()
+    }
+
+    /** Solicitudes de inscripción del formulario web (`alumnos_pendientes`). */
+    private suspend fun revisarInscripciones(firestore: FirebaseFirestore, uid: String) {
+        val snap = runCatching {
+            firestore.collection("alumnos_pendientes")
+                .whereEqualTo("ownerId", uid)
+                .get().await()
+        }.getOrElse {
+            Log.w(TAG, "No se pudo consultar solicitudes", it)
+            return
+        }
+
+        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val avisadas = prefs.getStringSet(PREF_AVISADAS, emptySet()).orEmpty()
+        val actuales = snap.documents.associate {
+            it.id to (it.getString("nombre") ?: "Alumno nuevo")
+        }
+        val nuevas = actuales.filterKeys { it !in avisadas }
+
+        if (nuevas.isNotEmpty()) {
+            notificar(
+                canal = CanalesNotificacion.SOLICITUDES_NUEVAS,
+                notificacionId = NOTIFICACION_ID,
+                titulo = "Nueva solicitud de inscripción",
+                texto = if (nuevas.size == 1)
+                    "${nuevas.values.first()} llenó el formulario de inscripción."
+                else "${nuevas.size} alumnos llenaron el formulario de inscripción."
+            )
+        }
+        // Guardamos solo los ids vigentes: las solicitudes aprobadas/rechazadas
+        // salen del set y no crece indefinidamente.
+        prefs.edit().putStringSet(PREF_AVISADAS, actuales.keys).apply()
+    }
+
+    /** Reservas de clase apartadas desde la página web de agenda. */
+    private suspend fun revisarReservas(firestore: FirebaseFirestore, uid: String) {
+        val snap = runCatching {
+            firestore.collection("solicitudes_clase")
+                .whereEqualTo("ownerId", uid)
+                .get().await()
+        }.getOrElse {
+            Log.w(TAG, "No se pudieron consultar las reservas", it)
+            return
+        }
+
+        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val avisadas = prefs.getStringSet(PREF_RESERVAS_AVISADAS, emptySet()).orEmpty()
+        val actuales = snap.documents.associate {
+            it.id to (it.getString("nombre") ?: "Un alumno")
+        }
+        val nuevas = actuales.filterKeys { it !in avisadas }
+
+        if (nuevas.isNotEmpty()) {
+            notificar(
+                canal = CanalesNotificacion.RESERVAS_NUEVAS,
+                notificacionId = NOTIFICACION_ID_RESERVAS,
+                titulo = "Nueva reserva de clase",
+                texto = if (nuevas.size == 1)
+                    "${nuevas.values.first()} apartó una clase. Ábrela para aprobarla."
+                else "${nuevas.size} alumnos apartaron clase. Ábrelas para aprobarlas."
+            )
+        }
+        prefs.edit().putStringSet(PREF_RESERVAS_AVISADAS, actuales.keys).apply()
+    }
+
+    private fun notificar(
+        canal: String,
+        notificacionId: Int,
+        titulo: String,
+        texto: String
+    ) {
+        val concedido = ContextCompat.checkSelfPermission(
+            applicationContext, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        // En API < 33 el permiso no existe y checkSelfPermission devuelve
+        // GRANTED, así que este guard cubre ambos casos.
+        if (!concedido) return
+
+        val abrirApp = PendingIntent.getActivity(
+            applicationContext,
+            notificacionId,
+            Intent(applicationContext, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val notificacion = NotificationCompat.Builder(applicationContext, canal)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(titulo)
+            .setContentText(texto)
+            .setContentIntent(abrirApp)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(applicationContext)
+            .notify(notificacionId, notificacion)
+    }
+
+    companion object {
+        private const val NOMBRE_UNICO = "clase-al-volante-solicitudes"
+        private const val PREFS = "solicitudes_worker"
+        private const val PREF_AVISADAS = "ids_avisadas"
+        private const val PREF_RESERVAS_AVISADAS = "ids_reservas_avisadas"
+        private const val PREF_ULTIMA_PUBLICACION = "ultima_publicacion_disponibilidad"
+        private const val INTERVALO_PUBLICACION_MS = 60 * 60 * 1000L
+        private const val NOTIFICACION_ID = 4201
+        private const val NOTIFICACION_ID_RESERVAS = 4202
+
+        /** Programa la revisión periódica (cada 15 min, mínimo de WorkManager). */
+        fun programar(context: Context) {
+            val request = PeriodicWorkRequestBuilder<SolicitudesWorker>(
+                15, TimeUnit.MINUTES
+            )
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                NOMBRE_UNICO,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+    }
+}

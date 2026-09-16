@@ -1,0 +1,350 @@
+package com.carlostamayo.clasealvolante.domain.agenda
+
+import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
+import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
+import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Pruebas del motor que decide qué horas se le ofrecen al alumno en la web.
+ *
+ * Es la lógica más densa de la app y la que falla en silencio: un error aquí
+ * no revienta nada, simplemente le ofrece al alumno una hora que el instructor
+ * no puede atender, y eso solo se descubre cuando el alumno llega.
+ *
+ * Todas las fechas son fijas y la zona horaria explícita para que el resultado
+ * no dependa de cuándo ni dónde se corran las pruebas.
+ */
+class CalculadorDisponibilidadTest {
+
+    private val zona: ZoneId = ZoneId.of("America/Bogota")
+
+    /**
+     * Jueves 17 de septiembre de 2026. Se escoge a propósito:
+     *  - Es día hábil y NO es festivo en Colombia (septiembre no tiene).
+     *  - Día 17 = impar, así que Pico y Placa restringe las placas terminadas
+     *    en 6, 7, 8, 9 y 0. Una placa en 1 puede circular; una en 7 no.
+     */
+    private val jueves: LocalDate = LocalDate.of(2026, 9, 17)
+
+    /** Muy anterior al día de prueba: la anticipación mínima nunca estorba. */
+    private val ahoraLejos: Long = millis(jueves.minusDays(30), 0, 0)
+
+    // -----------------------------------------------------------------
+    // Generación de slots dentro de la franja
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `genera un slot cada 45 minutos y descarta el que no alcanza el minimo`() {
+        // 07:00–10:00 son 180 min = 4 clases. Los arranques posibles son
+        // 07:00, 07:45, 08:30 y 09:15, pero desde 09:15 solo cabe 1 clase y el
+        // mínimo son 2, así que ese no se ofrece.
+        val slots = calcular(franjas = listOf(FranjaHoraria.de(7, 0, 10, 0)))
+
+        assertEquals(
+            listOf(LocalTime.of(7, 0), LocalTime.of(7, 45), LocalTime.of(8, 30)),
+            slots.map { it.inicio }
+        )
+        // Cuántas clases seguidas caben desde cada arranque hasta las 10:00.
+        assertEquals(listOf(4, 3, 2), slots.map { it.maxClases })
+    }
+
+    @Test
+    fun `una franja donde no cabe el minimo no ofrece nada`() {
+        // 60 minutos: cabe una clase de 45, pero la reserva mínima son 2.
+        val slots = calcular(franjas = listOf(FranjaHoraria.de(7, 0, 8, 0)))
+
+        assertTrue(slots.isEmpty())
+    }
+
+    @Test
+    fun `las clases nunca se pasan del fin de la franja`() {
+        val fin = LocalTime.of(11, 30)
+        val slots = calcular(franjas = listOf(FranjaHoraria(LocalTime.of(7, 0), fin)))
+
+        slots.forEach { slot ->
+            val finReal = slot.inicio.plusMinutes(
+                (slot.maxClases * HorarioSemanal.MINUTOS_POR_CLASE).toLong()
+            )
+            assertTrue("$finReal se pasa de $fin", finReal <= fin)
+        }
+    }
+
+    @Test
+    fun `el tope de clases por dia recorta la jornada larga`() {
+        // De 7:00 a 8:00 p.m. caben 17 clases, pero un alumno solo puede tomar
+        // MAX_CLASES_POR_DIA seguidas.
+        val slots = calcular(franjas = listOf(FranjaHoraria.de(7, 0, 20, 0)))
+
+        assertEquals(
+            LimitesReserva.MAX_CLASES_POR_DIA,
+            slots.maxOf { it.maxClases }
+        )
+    }
+
+    @Test
+    fun `un dia sin franjas no ofrece nada`() {
+        val slots = CalculadorDisponibilidad.calcular(
+            desde = jueves,
+            diasHaciaAdelante = 1,
+            // El horario solo tiene lunes; el día de prueba es jueves.
+            horario = HorarioSemanal(
+                mapOf(DayOfWeek.MONDAY to listOf(FranjaHoraria.de(7, 0, 12, 0)))
+            ),
+            vehiculos = listOf(carro("ABC101")),
+            sesiones = emptyList(),
+            ciudad = "Bogotá",
+            zona = zona,
+            ahoraMillis = ahoraLejos,
+            anticipacionMinimaHoras = 3,
+            margenMinutos = 30
+        )
+
+        assertTrue(slots.isEmpty())
+    }
+
+    // -----------------------------------------------------------------
+    // Choques con clases ya agendadas
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `una clase agendada bloquea su franja y el margen a lado y lado`() {
+        // Clase de 9:00 a 10:30 con 30 min de margen ⇒ queda ocupado 8:30–11:00.
+        // Desde las 7:00 solo caben 2 clases (7:00–8:30) antes de topar.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            sesiones = listOf(sesion(millis(jueves, 9, 0), clases = 2)),
+            margenMinutos = 30
+        )
+
+        assertEquals(listOf(LocalTime.of(7, 0)), slots.map { it.inicio })
+        assertEquals(2, slots.single().maxClases)
+    }
+
+    @Test
+    fun `sin margen se puede agendar pegado a la clase anterior`() {
+        // Misma clase de 9:00 a 10:30, pero sin margen: 10:30 queda libre.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            sesiones = listOf(sesion(millis(jueves, 9, 0), clases = 2)),
+            margenMinutos = 0
+        )
+
+        val inicios = slots.map { it.inicio }
+        assertTrue("debería ofrecer 7:00", LocalTime.of(7, 0) in inicios)
+        assertTrue("debería ofrecer 10:30", LocalTime.of(10, 30) in inicios)
+        // Y nada que se monte sobre la clase existente.
+        assertTrue(
+            "no debería ofrecer 9:00",
+            LocalTime.of(9, 0) !in inicios
+        )
+    }
+
+    @Test
+    fun `se ofrece un arranque justo cuando termina la clase anterior`() {
+        // La rejilla desde las 7:00 va 7:00, 7:45, 8:30… y nunca cae en 10:45.
+        // Sin el arranque extra al terminar la clase (10:15 + 30 de margen),
+        // se perderían 30 minutos de agenda en cada corte.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 14, 0)),
+            // Clase de 9:00 a 10:15 (una sola clase de 45 min... son 45,
+            // así que 9:00–9:45) más 30 de margen ⇒ libre desde las 10:15.
+            sesiones = listOf(sesion(millis(jueves, 9, 0), clases = 1)),
+            margenMinutos = 30
+        )
+
+        assertTrue(
+            "debería ofrecer las 10:15, justo cuando queda libre",
+            LocalTime.of(10, 15) in slots.map { it.inicio }
+        )
+    }
+
+    @Test
+    fun `una clase cancelada libera su franja`() {
+        val franjas = listOf(FranjaHoraria.de(7, 0, 12, 0))
+        val cancelada = sesion(
+            millis(jueves, 9, 0),
+            clases = 2,
+            estado = EstadoSesion.CANCELADA
+        )
+
+        val conCancelada = calcular(franjas = franjas, sesiones = listOf(cancelada))
+        val sinNada = calcular(franjas = franjas, sesiones = emptyList())
+
+        assertEquals(sinNada.map { it.inicio }, conCancelada.map { it.inicio })
+    }
+
+    // -----------------------------------------------------------------
+    // Anticipación mínima
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `no se puede apartar para dentro de menos de la anticipacion minima`() {
+        // Son las 8:00 a. m. del mismo jueves y se piden 3 horas de
+        // anticipación: todo lo anterior a las 11:00 queda descartado.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 20, 0)),
+            ahoraMillis = millis(jueves, 8, 0),
+            anticipacionMinimaHoras = 3
+        )
+
+        assertTrue(
+            "no debería ofrecer nada antes de las 11:00",
+            slots.all { it.inicio >= LocalTime.of(11, 0) }
+        )
+    }
+
+    // -----------------------------------------------------------------
+    // Pico y Placa y modos de oferta
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `el carro en pico y placa no se ofrece`() {
+        // Día 17 (impar) restringe las placas terminadas en 6-9 y 0.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            vehiculos = listOf(carro("ABC107"))
+        )
+
+        assertTrue(slots.isEmpty())
+    }
+
+    @Test
+    fun `con dos carros se usa el que si puede circular`() {
+        val restringido = carro("ABC107", id = 1)
+        val libre = carro("XYZ101", id = 2)
+
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            vehiculos = listOf(restringido, libre)
+        )
+
+        assertTrue(slots.isNotEmpty())
+        assertTrue(
+            "debería asignar siempre el carro sin restricción",
+            slots.all { it.placa == "XYZ101" }
+        )
+    }
+
+    @Test
+    fun `la moto de respaldo no sale si el carro puede circular`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            vehiculos = listOf(carro("ABC101"), moto("MOT107")),
+            modoPorTipo = mapOf(
+                TipoVehiculo.CARRO to ModoOferta.SIEMPRE,
+                TipoVehiculo.MOTO to ModoOferta.SOLO_DE_RESPALDO
+            )
+        )
+
+        assertTrue(slots.isNotEmpty())
+        assertTrue(
+            "solo debería ofrecer carro",
+            slots.all { it.tipo == TipoVehiculo.CARRO }
+        )
+    }
+
+    @Test
+    fun `la moto de respaldo toma el relevo cuando el carro esta restringido`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            // Carro terminado en 7: restringido el día 17.
+            vehiculos = listOf(carro("ABC107"), moto("MOT107")),
+            modoPorTipo = mapOf(
+                TipoVehiculo.CARRO to ModoOferta.SIEMPRE,
+                TipoVehiculo.MOTO to ModoOferta.SOLO_DE_RESPALDO
+            )
+        )
+
+        assertTrue(slots.isNotEmpty())
+        assertTrue(
+            "solo debería ofrecer moto",
+            slots.all { it.tipo == TipoVehiculo.MOTO }
+        )
+    }
+
+    @Test
+    fun `el tipo marcado como nunca no se ofrece jamas`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            vehiculos = listOf(carro("ABC101"), moto("MOT101")),
+            modoPorTipo = mapOf(
+                TipoVehiculo.CARRO to ModoOferta.NUNCA,
+                TipoVehiculo.MOTO to ModoOferta.SIEMPRE
+            )
+        )
+
+        assertTrue(slots.isNotEmpty())
+        assertTrue(slots.all { it.tipo == TipoVehiculo.MOTO })
+    }
+
+    @Test
+    fun `sin vehiculos no hay nada que ofrecer`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 12, 0)),
+            vehiculos = emptyList()
+        )
+
+        assertTrue(slots.isEmpty())
+    }
+
+    // -----------------------------------------------------------------
+    // Ayudas
+    // -----------------------------------------------------------------
+
+    /**
+     * Invoca el calculador con valores por defecto sensatos para un solo día
+     * (el jueves de prueba), dejando que cada test sobreescriba solo lo que le
+     * interesa.
+     */
+    private fun calcular(
+        franjas: List<FranjaHoraria>,
+        vehiculos: List<VehiculoEntity> = listOf(carro("ABC101")),
+        sesiones: List<SesionEntity> = emptyList(),
+        margenMinutos: Int = 30,
+        ahoraMillis: Long = ahoraLejos,
+        anticipacionMinimaHoras: Long = 3,
+        modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap()
+    ) = CalculadorDisponibilidad.calcular(
+        desde = jueves,
+        diasHaciaAdelante = 1,
+        horario = HorarioSemanal(mapOf(jueves.dayOfWeek to franjas)),
+        vehiculos = vehiculos,
+        sesiones = sesiones,
+        ciudad = "Bogotá",
+        zona = zona,
+        ahoraMillis = ahoraMillis,
+        anticipacionMinimaHoras = anticipacionMinimaHoras,
+        margenMinutos = margenMinutos,
+        modoPorTipo = modoPorTipo
+    )
+
+    private fun millis(fecha: LocalDate, hora: Int, minuto: Int): Long =
+        fecha.atTime(hora, minuto).atZone(zona).toInstant().toEpochMilli()
+
+    private fun carro(placa: String, id: Long = 1) =
+        VehiculoEntity(id = id, tipo = TipoVehiculo.CARRO, placa = placa)
+
+    private fun moto(placa: String, id: Long = 2) =
+        VehiculoEntity(id = id, tipo = TipoVehiculo.MOTO, placa = placa)
+
+    private fun sesion(
+        inicioMillis: Long,
+        clases: Int,
+        estado: EstadoSesion = EstadoSesion.PROGRAMADA
+    ) = SesionEntity(
+        id = 1,
+        alumnoId = 1,
+        vehiculoId = 1,
+        fechaInicio = inicioMillis,
+        numeroClases = clases,
+        estado = estado
+    )
+}

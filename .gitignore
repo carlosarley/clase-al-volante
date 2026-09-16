@@ -1,0 +1,36 @@
+# --- Build ---
+build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+local.properties
+
+# --- Android Studio / IntelliJ ---
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- Secretos: NUNCA deben entrar al repo ---
+# google-services.json identifica el proyecto Firebase de Carlos.
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+*.env
+.env
+
+# --- Caches de herramientas ---
+.kotlin/
+.firebase/
+.claude/scheduled_tasks.lock
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+
+# --- Respaldos exportados (llevan datos de alumnos) ---
+clase-al-volante-*.json

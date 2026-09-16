@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Clase al Volante</string>
+
+    <!--
+        Web OAuth client ID del proyecto Firebase "clase-al-volante".
+        Es público (viaja al APK de todas formas); se usa para Google Sign-In y,
+        en la próxima fase, para autorizar Drive con el mismo intercambio.
+    -->
+    <string name="default_web_client_id" translatable="false">525290926901-5j178d6edmp7dsrrmbb7jmvfgq019d3r.apps.googleusercontent.com</string>
+</resources>

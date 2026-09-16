@@ -1,0 +1,159 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.carlostamayo.clasealvolante"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.carlostamayo.clasealvolante"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+        vectorDrawables { useSupportLibrary = true }
+    }
+
+    buildTypes {
+        release {
+            // R8: reduce el tamaño de la APK y ofusca el código. Las reglas
+            // keep de proguard-rules.pro protegen Drive/gRPC/Billing.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // Permite usar java.time (LocalDate, Instant) en minSdk 24/25
+        isCoreLibraryDesugaringEnabled = true
+    }
+    kotlinOptions { jvmTarget = "17" }
+
+    buildFeatures { compose = true }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/DEPENDENCIES"
+            // Las libs de Google API Client duplican estos archivos y rompen
+            // el packaging si no los excluimos.
+            excludes += "META-INF/io.netty.versions.properties"
+            excludes += "META-INF/LICENSE.md"
+            excludes += "META-INF/NOTICE.md"
+        }
+    }
+}
+
+// Alinear TODAS las dependencias io.grpc a una sola versión. Sin esto, las
+// libs de Drive arrastran una versión vieja de gRPC que choca con la que pide
+// Firebase Firestore (NoSuchMethodError en LoadBalancer.acceptResolvedAddresses)
+// y Firestore se cae en modo offline silenciosamente.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "io.grpc") {
+            useVersion("1.62.2")
+            because("Alinear gRPC con la versión que requiere Firestore 25.0.0")
+        }
+    }
+}
+
+dependencies {
+    // --- Core / Lifecycle / Compose ---
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("androidx.activity:activity-compose:1.9.0")
+
+    val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+
+    // --- Room (BD local, SSOT) ---
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+
+    // --- WorkManager (sincronización en background) ---
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
+
+    // --- Media3 / ExoPlayer (reproducción de video con loop en registros) ---
+    val media3 = "1.4.1"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+
+    // --- CameraX (evidencia fotográfica) ---
+    val cameraX = "1.3.4"
+    implementation("androidx.camera:camera-core:$cameraX")
+    implementation("androidx.camera:camera-camera2:$cameraX")
+    implementation("androidx.camera:camera-lifecycle:$cameraX")
+    implementation("androidx.camera:camera-view:$cameraX")
+    // Necesario para ListenableFuture de CameraX
+    implementation("com.google.guava:guava:33.2.1-android")
+
+    // --- Firebase (sync nube). Requiere google-services.json + plugin activo ---
+    implementation(platform("com.google.firebase:firebase-bom:33.1.0"))
+    implementation("com.google.firebase:firebase-firestore-ktx")
+    implementation("com.google.firebase:firebase-auth-ktx")
+    // Reporte automático de crashes en producción (consola de Firebase).
+    // Analytics habilita los "breadcrumbs" (qué pantallas visitó el usuario
+    // antes del crash).
+    implementation("com.google.firebase:firebase-crashlytics")
+    implementation("com.google.firebase:firebase-analytics")
+    // Permite usar .await() sobre las Task de Firebase desde corrutinas
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+
+    // --- Google Sign-In (autenticación de usuario, no anónima) ---
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    // --- Google Play Billing (suscripciones + compra única in-app) ---
+    implementation("com.android.billingclient:billing-ktx:7.0.0")
+
+    // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
+    implementation("com.google.android.gms:play-services-ads:23.2.0")
+
+    // --- Google Drive REST API (sincroniza fotos en una carpeta de tu Drive) ---
+    // Excluimos protobuf-java porque Firestore usa protobuf-javalite y al
+    // mezclarlos se cargan dos versiones de io.grpc.LoadBalancer y revienta
+    // Firestore con NoSuchMethodError en runtime.
+    implementation("com.google.api-client:google-api-client-android:2.6.0") {
+        exclude(group = "org.apache.httpcomponents")
+        exclude(group = "com.google.protobuf", module = "protobuf-java")
+    }
+    implementation("com.google.apis:google-api-services-drive:v3-rev20240730-2.0.0") {
+        exclude(group = "org.apache.httpcomponents")
+        exclude(group = "com.google.protobuf", module = "protobuf-java")
+    }
+    implementation("com.google.http-client:google-http-client-gson:1.44.2")
+
+    // --- Debug / Preview ---
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    // --- Tests unitarios (JVM, sin emulador) ---
+    // Cubren la lógica pura: disponibilidad, Pico y Placa, festivos y los
+    // topes de reserva. Nada de esto necesita Android, así que corre en
+    // segundos con `gradle :app:testDebugUnitTest`.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+
+    // Desugaring de java.time para minSdk < 26
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+}

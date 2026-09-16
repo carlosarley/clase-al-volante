@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!--
+        Permite que el FileProvider exponga los archivos del directorio interno
+        de la app (filesDir) para compartirlos vía Intent.ACTION_SEND. Cubre
+        evidencias, fotos de Registros y cotizaciones.
+    -->
+    <files-path name="archivos_internos" path="/" />
+    <!--
+        Respaldos JSON exportables. Van en caché porque son desechables: el
+        usuario los guarda donde quiera y el sistema puede borrarlos después.
+    -->
+    <cache-path name="respaldos" path="respaldos/" />
+</paths>

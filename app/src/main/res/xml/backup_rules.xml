@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Reglas de backup para Android 11 y anteriores (fullBackupContent).
+    Mismo criterio que data_extraction_rules.xml: no respaldar la base de datos
+    ni los archivos internos/externos con PII de los alumnos.
+-->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>

@@ -1,0 +1,273 @@
+rules_version = '2';
+
+// Reglas de Firestore para Clase al Volante.
+//
+// Modelo: cada documento lleva un campo `ownerId` con el UID del instructor
+// que lo creó. Las reglas exigen que ese UID coincida con el del usuario
+// autenticado. Así, aunque varios instructores compartan el proyecto Firebase,
+// cada uno solo ve sus propios datos.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function esDueno(data) {
+      return autenticado() && data.ownerId == request.auth.uid;
+    }
+
+    // Sesiones (clases agendadas / tomadas / canceladas)
+    match /sesiones/{sesionId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Alumnos y vehículos (próxima fase: hoy se sincronizan local-only)
+    match /alumnos/{alumnoId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+    match /vehiculos/{vehiculoId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Registros fotográficos (referencias; las fotos viven en Drive del usuario)
+    match /registros_fotos/{registroId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Pagos de los alumnos
+    match /pagos/{pagoId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Cotizaciones (imágenes de precios; los bytes viven en Drive del usuario)
+    match /cotizaciones/{cotizacionId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Clases de teoría y taller (un slot por (alumno, tipo, fase, número),
+    // guarda el número de módulo visto en esa clase).
+    match /clases_teoria/{claseId} {
+      allow read: if autenticado() && esDueno(resource.data);
+      allow create: if esDueno(request.resource.data);
+      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Configuración PRIVADA del instructor (términos + mensaje de invitación).
+    // El ID del documento es el UID del instructor. Solo el dueño puede leerla
+    // y escribirla: así nadie más (ni siquiera un anónimo del formulario web)
+    // puede enumerar ni leer la configuración de otros instructores.
+    match /configuraciones/{ownerId} {
+      allow read: if autenticado() && request.auth.uid == ownerId;
+      allow create, update: if autenticado()
+        && request.auth.uid == ownerId
+        && request.resource.data.ownerId == request.auth.uid;
+      // delete no trae request.resource: solo exigimos ser el dueño (se usa al
+      // eliminar la cuenta).
+      allow delete: if autenticado() && request.auth.uid == ownerId;
+    }
+
+    // Configuración PÚBLICA: solo el texto de términos que el formulario web
+    // necesita mostrar. `get` con el ID exacto (?ref=<uid>) es abierto, pero
+    // `list` está prohibido para que nadie pueda enumerar la colección. Solo
+    // el dueño la escribe. No contiene datos privados (ni el mensaje de
+    // invitación ni PII de alumnos).
+    match /configuraciones_publicas/{ownerId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if autenticado()
+        && request.auth.uid == ownerId
+        && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if autenticado() && request.auth.uid == ownerId;
+    }
+
+    // Solicitudes de inscripción enviadas desde el formulario web público.
+    // Cualquier usuario autenticado (incluido anónimo) puede crear UNA si:
+    //   - manda ownerId (UID del instructor), nombre y teléfono no vacíos
+    //   - sus campos están en la whitelist (nadie cuela basura adicional)
+    // Solo el instructor dueño puede leerlas y borrarlas. Nadie las edita.
+    match /alumnos_pendientes/{solicitudId} {
+      allow create: if autenticado()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId.size() > 0
+        && request.resource.data.ownerId.size() <= 128
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 80
+        && request.resource.data.telefono is string
+        && request.resource.data.telefono.size() > 0
+        && request.resource.data.telefono.size() <= 20
+        && request.resource.data.aceptaTerminos == true
+        // Topes de tamaño/valor en el servidor (el maxlength del HTML se puede
+        // saltar llamando al SDK directo). Cada campo opcional se valida solo
+        // si viene presente.
+        && (!('direccion' in request.resource.data)
+            || (request.resource.data.direccion is string
+                && request.resource.data.direccion.size() <= 120))
+        && (!('profesion' in request.resource.data)
+            || (request.resource.data.profesion is string
+                && request.resource.data.profesion.size() <= 60))
+        && (!('categoriaCarro' in request.resource.data)
+            || request.resource.data.categoriaCarro in ['', 'B1', 'C1', 'C2', 'C3'])
+        && (!('categoriaMoto' in request.resource.data)
+            || request.resource.data.categoriaMoto in ['', 'A2'])
+        && (!('modalidad' in request.resource.data)
+            || request.resource.data.modalidad in ['NORMAL', 'REFUERZO', 'RECATEGORIZACION'])
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'nombre', 'telefono', 'direccion', 'profesion',
+          'categoriaCarro', 'categoriaMoto', 'modalidad', 'createdAt',
+          'aceptaTerminos', 'aceptaTerminosAt'
+        ]);
+      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow update: if false;
+    }
+
+    // Disponibilidad PÚBLICA del instructor: los bloques libres que muestra la
+    // página de reservas (`hosting/agenda.html`). La calcula la app en el
+    // teléfono —donde están las sesiones, los vehículos y el Pico y Placa— y
+    // solo publica el resultado: fecha, hora y tipo de clase. No lleva placas,
+    // ni nombres de alumnos, ni las franjas ocupadas.
+    //
+    // Mismo criterio que `configuraciones_publicas`: `get` con el ID exacto
+    // (?ref=<uid>) es abierto, pero `list` está prohibido para que nadie pueda
+    // enumerar los instructores del proyecto.
+    match /disponibilidad_publica/{ownerId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if autenticado()
+        && request.auth.uid == ownerId
+        && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if autenticado() && request.auth.uid == ownerId;
+    }
+
+    // Acceso personal a la agenda: un documento por alumno, cuyo ID es el token
+    // secreto que va en su link (`/agenda?ref=<uid>&t=<token>`). Solo lleva de
+    // quién es el instructor, el nombre de pila para saludar y qué tipos de
+    // clase puede pedir — ni teléfono, ni dirección, ni historial.
+    //
+    // `get` es abierto porque hay que saber el token exacto para leerlo (160
+    // bits: no se adivina), pero `list` está prohibido para que nadie pueda
+    // enumerar los alumnos del instructor. Solo el dueño los escribe y borra;
+    // borrarlo invalida el link de ese alumno al instante.
+    match /accesos_agenda/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if esDueno(request.resource.data);
+      allow delete: if autenticado() && esDueno(resource.data);
+    }
+
+    // Reservas de clase enviadas desde la página web de agenda.
+    //
+    // A diferencia de `alumnos_pendientes`, aquí NO basta con estar autenticado
+    // de forma anónima: hay que traer el token de un acceso existente y que ese
+    // acceso sea del mismo instructor. Así solo los alumnos que el instructor
+    // ya inscribió (y a los que les mandó su link) pueden apartar clase.
+    //
+    // OJO: estas reglas NO pueden verificar que el bloque siga libre (eso exige
+    // leer las sesiones privadas del instructor). Por eso la app revalida
+    // choque de horario, topes del alumno y Pico y Placa al aprobar: la reserva
+    // es una solicitud, no una clase confirmada.
+    match /solicitudes_clase/{reservaId} {
+      allow create: if autenticado()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId.size() > 0
+        && request.resource.data.ownerId.size() <= 128
+        // El token tiene que existir y pertenecer al mismo instructor.
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 64
+        && exists(/databases/$(database)/documents/accesos_agenda/$(request.resource.data.token))
+        && get(/databases/$(database)/documents/accesos_agenda/$(request.resource.data.token)).data.ownerId
+             == request.resource.data.ownerId
+        // Y el tipo pedido tiene que estar entre los que ese alumno tiene
+        // habilitados (un alumno solo de carro no puede apartar moto).
+        && request.resource.data.tipoClase in
+             get(/databases/$(database)/documents/accesos_agenda/$(request.resource.data.token)).data.tipos
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 80
+        && request.resource.data.telefono is string
+        && request.resource.data.telefono.size() > 0
+        && request.resource.data.telefono.size() <= 20
+        // Formatos estables que la app sabe parsear: "2026-09-17" y "06:30".
+        && request.resource.data.fecha is string
+        && request.resource.data.fecha.matches('\\d{4}-\\d{2}-\\d{2}')
+        && request.resource.data.inicio is string
+        && request.resource.data.inicio.matches('\\d{2}:\\d{2}')
+        // Rango de clases por reserva: mínimo 2 (1 h 30, la clase más corta
+        // que se dicta) y máximo 5. Que quepan de verdad en la agenda lo
+        // revalida la app al aprobar; aquí solo se acota el rango.
+        && request.resource.data.numeroClases is int
+        && request.resource.data.numeroClases >= 2
+        && request.resource.data.numeroClases <= 5
+        && request.resource.data.tipoClase in ['CARRO', 'MOTO']
+        && request.resource.data.aceptaTerminos == true
+        && (!('notas' in request.resource.data)
+            || (request.resource.data.notas is string
+                && request.resource.data.notas.size() <= 200))
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'token', 'nombre', 'telefono', 'fecha', 'inicio',
+          'numeroClases', 'tipoClase', 'notas', 'aceptaTerminos', 'createdAt'
+        ]);
+      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow update: if false;
+    }
+
+    // Peticiones de cancelación que el alumno manda desde su página personal.
+    // Igual que las reservas, exigen un token de acceso válido del mismo
+    // instructor: solo un alumno con link puede pedirlas.
+    //
+    // Es una PETICIÓN, no una cancelación. Quien decide es el instructor desde
+    // la app, porque sus términos descuentan la clase si el aviso llega con
+    // menos de las horas pactadas.
+    match /cancelaciones_clase/{peticionId} {
+      allow create: if autenticado()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId.size() > 0
+        && request.resource.data.ownerId.size() <= 128
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 64
+        && exists(/databases/$(database)/documents/accesos_agenda/$(request.resource.data.token))
+        && get(/databases/$(database)/documents/accesos_agenda/$(request.resource.data.token)).data.ownerId
+             == request.resource.data.ownerId
+        // Referencia a la clase: el firebaseId del documento, o "local-<id>"
+        // si la clase todavía no se había subido cuando se publicó.
+        && request.resource.data.sesionRef is string
+        && request.resource.data.sesionRef.size() > 0
+        && request.resource.data.sesionRef.size() <= 64
+        && (!('motivo' in request.resource.data)
+            || (request.resource.data.motivo is string
+                && request.resource.data.motivo.size() <= 200))
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'token', 'sesionRef', 'motivo', 'createdAt'
+        ]);
+      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow update: if false;
+    }
+
+    // Negar todo lo no contemplado explícitamente.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

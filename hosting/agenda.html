@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1E88E5" />
+  <title>Apartar clase · Clase al Volante</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="card">
+    <header>
+      <h1>Apartar una clase</h1>
+      <p id="subtitulo">Escoge el día y la hora que te sirva.</p>
+    </header>
+
+    <div id="sin-ref" class="aviso aviso-error" hidden>
+      Este enlace no es válido o ya no está activo. Cada alumno tiene su
+      propio enlace: pídeselo a tu instructor por WhatsApp.
+    </div>
+
+    <div id="cargando" class="aviso" hidden>Cargando horarios disponibles…</div>
+
+    <!-- Clases que el alumno ya tiene agendadas -->
+    <section id="mis-clases" hidden>
+      <h2 class="seccion">Tus próximas clases</h2>
+      <div id="lista-clases"></div>
+    </section>
+
+    <div id="sin-cupos" class="aviso aviso-error" hidden>
+      Ahora mismo no hay horarios disponibles. Escríbele directamente a tu
+      instructor para coordinar.
+    </div>
+
+    <!-- Paso 1: escoger el bloque -->
+    <section id="paso-horarios" hidden>
+      <h2 class="seccion">Apartar una clase nueva</h2>
+      <div id="filtro-tipo" class="chips" hidden>
+        <button type="button" class="chip activo" data-tipo="TODOS">Todas</button>
+        <button type="button" class="chip" data-tipo="CARRO">🚗 Carro</button>
+        <button type="button" class="chip" data-tipo="MOTO">🏍 Moto</button>
+      </div>
+      <div id="lista-dias"></div>
+    </section>
+
+    <!-- Paso 2: dejar los datos -->
+    <form id="formulario" hidden>
+      <div class="resumen" id="resumen"></div>
+
+      <label>
+        ¿Cuántas clases quieres tomar seguidas?
+        <select id="numeroClases"></select>
+      </label>
+
+      <label>
+        Nombre completo *
+        <input id="nombre" type="text" autocomplete="name" required maxlength="80" />
+      </label>
+
+      <label>
+        Teléfono (WhatsApp) *
+        <input id="telefono" type="tel" autocomplete="tel" required
+               pattern="[0-9 +\-]{7,15}" maxlength="15"
+               placeholder="3001234567" />
+      </label>
+
+      <label>
+        ¿Algo que deba saber? (opcional)
+        <input id="notas" type="text" maxlength="200"
+               placeholder="Punto de encuentro, dudas…" />
+      </label>
+
+      <section class="terminos">
+        <h2>Antes de confirmar</h2>
+        <p class="regla" id="reglaTopes"></p>
+        <ul id="terminosLista">
+          <li>
+            Debes estar <strong>listo 30 minutos antes</strong> de la hora
+            pactada para tu clase.
+          </li>
+          <li>
+            Para cancelar o reprogramar debes avisar con
+            <strong>mínimo 3 horas de anticipación</strong>.
+          </li>
+          <li>
+            Si cancelas con menos de 3 horas o no te presentas, se
+            <strong>descontará una clase</strong> de tu paquete.
+          </li>
+        </ul>
+        <label class="check">
+          <input id="aceptaTerminos" type="checkbox" required />
+          <span>He leído y acepto los términos y condiciones.</span>
+        </label>
+      </section>
+
+      <button id="enviar" type="submit">Apartar esta clase</button>
+      <button id="volver" type="button" class="secundario">Escoger otro horario</button>
+      <p class="nota">
+        Tu instructor confirma la reserva. Te avisará por WhatsApp.
+      </p>
+    </form>
+
+    <div id="exito" class="aviso aviso-ok" hidden></div>
+    <div id="error" class="aviso aviso-error" hidden></div>
+  </main>
+
+  <!-- Firebase Web SDK (modular, vía CDN) -->
+  <script type="module" src="agenda.js"></script>
+</body>
+</html>
