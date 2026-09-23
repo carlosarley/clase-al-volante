@@ -1,0 +1,37 @@
+{
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "clase-al-volante-ci",
+    "storage_bucket": "clase-al-volante-ci.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+        "android_client_info": {
+          "package_name": "com.carlostamayo.clasealvolante"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "000000000000-ci.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        { "current_key": "AIzaSy-no-es-una-llave-real-solo-para-ci" }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "000000000000-ci.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
