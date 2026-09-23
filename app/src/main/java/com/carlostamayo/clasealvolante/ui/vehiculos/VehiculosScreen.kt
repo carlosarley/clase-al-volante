@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.vehiculos
 
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,7 +69,10 @@ class VehiculosViewModel(private val repo: VehiculoRepository) : ViewModel() {
 @Composable
 fun VehiculosScreen(repo: VehiculoRepository) {
     val vm: VehiculosViewModel = viewModel(factory = VehiculosViewModel.factory(repo))
-    val vehiculos by vm.vehiculos.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val vehiculosCargados by vm.vehiculos.collectAsState(initial = null)
+    val vehiculos = vehiculosCargados.orEmpty()
     var mostrarDialogo by remember { mutableStateOf(false) }
     var aEliminar by remember { mutableStateOf<VehiculoEntity?>(null) }
 
@@ -80,7 +84,9 @@ fun VehiculosScreen(repo: VehiculoRepository) {
             }
         }
     ) { padding ->
-        if (vehiculos.isEmpty()) {
+        if (vehiculosCargados == null) {
+            ListaCargando(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (vehiculos.isEmpty()) {
             EmptyState(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 icono = Icons.Filled.DirectionsCar,

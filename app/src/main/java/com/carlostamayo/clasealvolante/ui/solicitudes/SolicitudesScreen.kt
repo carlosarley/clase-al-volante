@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.solicitudes
 
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +69,10 @@ fun SolicitudesScreen(
     onVolver: () -> Unit
 ) {
     val vm: SolicitudesViewModel = viewModel(factory = SolicitudesViewModel.factory(repo))
-    val solicitudes by vm.solicitudes.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val solicitudesCargados by vm.solicitudes.collectAsState(initial = null)
+    val solicitudes = solicitudesCargados.orEmpty()
 
     Scaffold(
         topBar = {
@@ -85,7 +89,9 @@ fun SolicitudesScreen(
             )
         }
     ) { padding ->
-        if (solicitudes.isEmpty()) {
+        if (solicitudesCargados == null) {
+            ListaCargando(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (solicitudes.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center

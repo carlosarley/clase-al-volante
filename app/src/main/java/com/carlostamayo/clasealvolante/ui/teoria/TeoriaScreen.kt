@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.teoria
 
+import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -137,12 +138,11 @@ fun TeoriaScreen(
             }
             if (enTeoria.isEmpty()) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            "No hay alumnos pendientes de teoría. ¡Buen trabajo!",
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    EmptyState(
+                        icono = Icons.Filled.CheckCircle,
+                        titulo = "Nadie pendiente de teoría",
+                        descripcion = "Todos tus alumnos ya pasaron la teoría. ¡Buen trabajo!"
+                    )
                 }
             } else {
                 items(enTeoria, key = { it.id }) { alumno ->

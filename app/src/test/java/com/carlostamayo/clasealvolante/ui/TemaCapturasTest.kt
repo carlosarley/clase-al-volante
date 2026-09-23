@@ -1,5 +1,9 @@
 package com.carlostamayo.clasealvolante.ui
 
+import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
+import com.carlostamayo.clasealvolante.ui.common.EmptyState
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -25,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h900dp-xxhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h1500dp-xxhdpi")
 class TemaCapturasTest {
 
     private val ana = AlumnoEntity(
@@ -58,6 +62,12 @@ class TemaCapturasTest {
             }
             DeudorCard(Deudor(ana, pagado = 800_000, saldo = 400_000))
             TerminadoCard(ana)
+            EmptyState(
+                icono = Icons.Filled.People,
+                titulo = "Aún no tienes alumnos",
+                descripcion = "Agrega el primero o comparte tu link de inscripción.",
+                accion = EmptyStateAccion("Agregar alumno", {})
+            )
         }
     }
 }

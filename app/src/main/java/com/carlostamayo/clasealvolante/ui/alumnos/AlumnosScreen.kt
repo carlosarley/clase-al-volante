@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -123,7 +124,10 @@ fun AlumnosScreen(
 ) {
     val vm: AlumnosViewModel = viewModel(factory = AlumnosViewModel.factory(repo))
     val contacto = rememberContactoLauncher(prefsContacto, ciudad)
-    val alumnos by vm.alumnos.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val alumnosCargados by vm.alumnos.collectAsState(initial = null)
+    val alumnos = alumnosCargados.orEmpty()
     val terminados by vm.terminados.collectAsState(initial = emptyList())
     var mostrarNuevo by remember { mutableStateOf(value = false) }
     var alumnoAEditar by remember { mutableStateOf<AlumnoEntity?>(null) }
@@ -163,7 +167,9 @@ fun AlumnosScreen(
             }
         }
     ) { padding ->
-        if (alumnos.isEmpty() && terminados.isEmpty()) {
+        if (alumnosCargados == null) {
+            ListaCargando(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (alumnos.isEmpty() && terminados.isEmpty()) {
             EmptyState(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 icono = Icons.Filled.People,

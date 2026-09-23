@@ -1,5 +1,8 @@
 package com.carlostamayo.clasealvolante.ui.cotizaciones
 
+import androidx.compose.material.icons.filled.PriceCheck
+import com.carlostamayo.clasealvolante.ui.common.EmptyState
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -96,7 +99,10 @@ fun CotizacionesScreen(
 ) {
     val vm: CotizacionesViewModel = viewModel(factory = CotizacionesViewModel.factory(repo))
     val context = LocalContext.current
-    val cotizaciones by vm.cotizaciones.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val cotizacionesCargados by vm.cotizaciones.collectAsState(initial = null)
+    val cotizaciones = cotizacionesCargados.orEmpty()
 
     var ampliada by remember { mutableStateOf<CotizacionImagenEntity?>(null) }
     var aRenombrar by remember { mutableStateOf<CotizacionImagenEntity?>(null) }
@@ -138,8 +144,14 @@ fun CotizacionesScreen(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            if (cotizaciones.isEmpty()) {
-                Text("Aún no has agregado cotizaciones. Toca el botón ➕.")
+            if (cotizacionesCargados == null) {
+                ListaCargando(filas = 3)
+            } else if (cotizaciones.isEmpty()) {
+                EmptyState(
+                    icono = Icons.Filled.PriceCheck,
+                    titulo = "Aún no tienes cotizaciones",
+                    descripcion = "Guarda aquí las imágenes de tus precios para mandarlas rápido. Toca el botón + para agregar la primera."
+                )
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),

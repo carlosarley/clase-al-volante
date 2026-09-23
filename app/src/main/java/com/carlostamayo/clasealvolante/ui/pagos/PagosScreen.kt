@@ -1,5 +1,11 @@
 package com.carlostamayo.clasealvolante.ui.pagos
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.material3.LinearProgressIndicator
+import com.carlostamayo.clasealvolante.domain.cuenta.SaldoDinero
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import com.carlostamayo.clasealvolante.domain.cuenta.Deudor
 import com.carlostamayo.clasealvolante.domain.cuenta.CuentaAlumno
@@ -79,7 +85,10 @@ internal val LOCALE_CO = Locale("es", "CO")
 fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
     val vm: PagosViewModel = viewModel(factory = PagosViewModel.factory(pagoRepo, alumnoRepo))
     val mes by vm.mes.collectAsState(initial = YearMonth.now())
-    val pagos by vm.pagosDelMes.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val pagosCargados by vm.pagosDelMes.collectAsState(initial = null)
+    val pagos = pagosCargados.orEmpty()
     val total by vm.totalDelMes.collectAsState(initial = 0L)
     val totalAnterior by vm.totalMesAnterior.collectAsState(initial = 0L)
     val alumnos by vm.alumnos.collectAsState(initial = emptyList())
@@ -112,7 +121,9 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (pagos.isEmpty()) {
+                if (pagosCargados == null) {
+                    item { ListaCargando(filas = 3) }
+                } else if (pagos.isEmpty()) {
                     item {
                         EmptyState(
                             icono = Icons.Filled.Payments,
@@ -296,30 +307,40 @@ internal fun PagoCard(item: PagoConAlumno, onClick: () -> Unit) {
 
 @Composable
 internal fun DeudorCard(d: Deudor) {
+    val dinero = SaldoDinero(d.alumno.valorPaquete, d.pagado)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(d.alumno.nombre, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Pagado ${formatoCop(d.pagado)} de ${formatoCop(d.alumno.valorPaquete)}",
-                    style = MaterialTheme.typography.bodySmall
+                    d.alumno.nombre,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "Debe ${formatoCop(d.saldo)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { dinero.fraccionPagada },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = MaterialTheme.coloresApp.exito,
+                trackColor = MaterialTheme.coloresApp.exitoContainer,
+                strokeCap = StrokeCap.Round,
+                drawStopIndicator = {}
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
-                "Debe ${formatoCop(d.saldo)}",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer
+                "Pagado ${formatoCop(d.pagado)} de ${formatoCop(d.alumno.valorPaquete)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -330,7 +351,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.coloresApp.exitoContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Row(
@@ -344,7 +365,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
                 Text(
                     "✅ ${alumno.nombre}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.coloresApp.onExitoContainer
+                    color = MaterialTheme.coloresApp.exito
                 )
                 val cats = buildList {
                     if (alumno.categoriaCarro.isNotBlank()) add("🚗 ${alumno.categoriaCarro}")
@@ -358,7 +379,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
                 Text(
                     formatoFecha(it),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.coloresApp.onExitoContainer
+                    color = MaterialTheme.coloresApp.exito
                 )
             }
         }

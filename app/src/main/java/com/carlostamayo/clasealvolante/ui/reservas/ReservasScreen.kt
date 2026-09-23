@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.reservas
 
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,7 +83,10 @@ fun ReservasScreen(
     )
     val contacto = rememberContactoLauncher(prefsContacto)
     ContactoDialogs(contacto)
-    val reservas by vm.reservas.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val reservasCargados by vm.reservas.collectAsState(initial = null)
+    val reservas = reservasCargados.orEmpty()
     val peticionesCancelacion by vm.cancelacionesPendientes
         .collectAsState(initial = emptyList())
     val listaAlumnos by vm.alumnosActivos.collectAsState(initial = emptyList())
@@ -168,7 +172,9 @@ fun ReservasScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        if (reservas.isEmpty() && peticionesCancelacion.isEmpty()) {
+        if (reservasCargados == null) {
+            ListaCargando(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (reservas.isEmpty() && peticionesCancelacion.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 verticalArrangement = Arrangement.Center,

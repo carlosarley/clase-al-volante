@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.avisos
 
+import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -153,7 +154,10 @@ fun AvisosDelDiaScreen(
     val vm: AvisosDelDiaViewModel = viewModel(
         factory = AvisosDelDiaViewModel.factory(sesionRepo, preferencias, enviados)
     )
-    val avisos by vm.avisos.collectAsState(initial = emptyList())
+    // Null mientras Room responde: así se muestra "cargando" y no un
+    // falso "no hay nada" durante el primer instante.
+    val avisosCargados by vm.avisos.collectAsState(initial = null)
+    val avisos = avisosCargados.orEmpty()
     val context = LocalContext.current
 
     val pendientes = avisos.filterNot { it.yaEnviado }
@@ -207,7 +211,9 @@ fun AvisosDelDiaScreen(
             )
         }
     ) { padding ->
-        if (avisos.isEmpty()) {
+        if (avisosCargados == null) {
+            ListaCargando(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp))
+        } else if (avisos.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 verticalArrangement = Arrangement.Center,
