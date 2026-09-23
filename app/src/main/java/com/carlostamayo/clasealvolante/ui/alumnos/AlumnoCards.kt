@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -142,9 +143,9 @@ internal fun AlumnoCard(
                             CategoriaChip(alumno.categoriaMoto, TipoVehiculo.MOTO)
                         }
                         when (alumno.modalidad) {
-                            ModalidadAlumno.REFUERZO -> ModalidadChip("Refuerzo", Color(0xFFFFF59D), Color(0xFF6D4C00))
+                            ModalidadAlumno.REFUERZO -> ModalidadChip("Refuerzo", MaterialTheme.coloresApp.avisoContainer, MaterialTheme.coloresApp.onAvisoContainer)
                             ModalidadAlumno.RECATEGORIZACION -> {
-                                ModalidadChip("Recat.", Color(0xFFE1BEE7), Color(0xFF4A148C))
+                                ModalidadChip("Recat.", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                                 EtapaChip(estado.etiqueta, estado.color)
                             }
                             ModalidadAlumno.NORMAL -> EtapaChip(estado.etiqueta, estado.color)
@@ -238,12 +239,12 @@ internal fun AlumnoCard(
 @Composable
 internal fun CategoriaChip(categoria: String, tipo: TipoVehiculo) {
     val container = when (tipo) {
-        TipoVehiculo.MOTO -> Color(0xFFFFE0B2)
-        TipoVehiculo.CARRO -> Color(0xFFC5CAE9)
+        TipoVehiculo.MOTO -> MaterialTheme.coloresApp.motoContainer
+        TipoVehiculo.CARRO -> MaterialTheme.coloresApp.carroContainer
     }
     val onContainer = when (tipo) {
-        TipoVehiculo.MOTO -> Color(0xFF5D4037)
-        TipoVehiculo.CARRO -> Color(0xFF1A237E)
+        TipoVehiculo.MOTO -> MaterialTheme.coloresApp.onMotoContainer
+        TipoVehiculo.CARRO -> MaterialTheme.coloresApp.onCarroContainer
     }
     AssistChip(
         onClick = {},

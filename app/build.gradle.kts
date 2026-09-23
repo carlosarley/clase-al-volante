@@ -5,6 +5,9 @@ plugins {
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
     id("org.jetbrains.kotlin.plugin.compose")
+    // Capturas de pantalla en la JVM: `./gradlew recordRoborazziDebug` deja
+    // las imágenes en app/build/outputs/roborazzi para revisar el diseño.
+    id("io.github.takahirom.roborazzi")
 }
 
 android {
@@ -170,6 +173,11 @@ dependencies {
     testImplementation("androidx.room:room-testing:2.8.5")
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("androidx.test:core-ktx:1.6.1")
+    // Capturas de pantallas Compose con datos de ejemplo.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.75.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.75.0")
 
     // Desugaring de java.time para minSdk < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")

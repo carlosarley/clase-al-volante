@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.teoria
 
+import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -253,8 +254,8 @@ private fun AlumnoTeoriaCard(
                         onClick = {},
                         label = { Text("✓ Aprobó") },
                         colors = AssistChipDefaults.assistChipColors(
-                            containerColor = Color(0xFFC8E6C9),
-                            labelColor = Color(0xFF1B5E20)
+                            containerColor = MaterialTheme.coloresApp.exitoContainer,
+                            labelColor = MaterialTheme.coloresApp.onExitoContainer
                         )
                     )
                 }

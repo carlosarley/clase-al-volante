@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.calendario
 
+import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -372,8 +373,8 @@ internal fun SesionCard(
             Text(
                 "Estado: ${s.estado}",
                 color = when (s.estado) {
-                    EstadoSesion.TOMADA -> Color(0xFF2E7D32)
-                    EstadoSesion.CANCELADA -> Color(0xFFC62828)
+                    EstadoSesion.TOMADA -> MaterialTheme.coloresApp.exito
+                    EstadoSesion.CANCELADA -> MaterialTheme.colorScheme.error
                     EstadoSesion.PROGRAMADA -> MaterialTheme.colorScheme.primary
                 }
             )

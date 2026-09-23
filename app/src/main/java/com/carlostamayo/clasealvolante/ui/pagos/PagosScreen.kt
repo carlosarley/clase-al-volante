@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.pagos
 
+import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import com.carlostamayo.clasealvolante.domain.cuenta.Deudor
 import com.carlostamayo.clasealvolante.domain.cuenta.CuentaAlumno
 import androidx.compose.foundation.clickable
@@ -256,9 +257,8 @@ internal fun ResumenMes(total: Long, cantidad: Int, totalAnterior: Long) {
                 Text(
                     "Mes anterior: ${formatoCop(totalAnterior)}  ·  $flecha $pct%",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (delta >= 0)
-                        androidx.compose.ui.graphics.Color(0xFF1B5E20)
-                    else androidx.compose.ui.graphics.Color(0xFFC62828)
+                    color = if (delta >= 0) MaterialTheme.coloresApp.exito
+                    else MaterialTheme.colorScheme.error
                 )
             }
         }
@@ -299,7 +299,7 @@ internal fun DeudorCard(d: Deudor) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = androidx.compose.ui.graphics.Color(0xFFFFEBEE)
+            containerColor = MaterialTheme.colorScheme.errorContainer
         )
     ) {
         Row(
@@ -319,7 +319,7 @@ internal fun DeudorCard(d: Deudor) {
             Text(
                 "Debe ${formatoCop(d.saldo)}",
                 style = MaterialTheme.typography.titleSmall,
-                color = androidx.compose.ui.graphics.Color(0xFFC62828)
+                color = MaterialTheme.colorScheme.onErrorContainer
             )
         }
     }
@@ -330,7 +330,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9)
+            containerColor = MaterialTheme.coloresApp.exitoContainer
         )
     ) {
         Row(
@@ -344,7 +344,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
                 Text(
                     "✅ ${alumno.nombre}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFF1B5E20)
+                    color = MaterialTheme.coloresApp.onExitoContainer
                 )
                 val cats = buildList {
                     if (alumno.categoriaCarro.isNotBlank()) add("🚗 ${alumno.categoriaCarro}")
@@ -358,7 +358,7 @@ internal fun TerminadoCard(alumno: AlumnoEntity) {
                 Text(
                     formatoFecha(it),
                     style = MaterialTheme.typography.bodySmall,
-                    color = androidx.compose.ui.graphics.Color(0xFF1B5E20)
+                    color = MaterialTheme.coloresApp.onExitoContainer
                 )
             }
         }

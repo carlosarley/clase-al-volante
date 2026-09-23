@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -193,8 +194,8 @@ fun AlumnoDetalleScreen(
                                 onClick = {},
                                 label = { Text("✅ Terminó") },
                                 colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = Color(0xFFC8E6C9),
-                                    labelColor = Color(0xFF1B5E20)
+                                    containerColor = MaterialTheme.coloresApp.exitoContainer,
+                                    labelColor = MaterialTheme.coloresApp.onExitoContainer
                                 )
                             )
                             OutlinedButton(
@@ -272,7 +273,7 @@ internal fun AvisoRefuerzo() {
                 "Alumno de refuerzo",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF8D6E00)
+                color = MaterialTheme.coloresApp.aviso
             )
             Text(
                 "Este alumno solo toma clases adicionales. No tiene checklist " +
@@ -397,12 +398,12 @@ internal fun CabeceraAlumno(
                 ModalidadAlumno.REFUERZO -> Text(
                     "Modalidad: Refuerzo",
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF8D6E00)
+                    color = MaterialTheme.coloresApp.aviso
                 )
                 ModalidadAlumno.RECATEGORIZACION -> Text(
                     "Modalidad: Recategorización",
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF4A148C)
+                    color = MaterialTheme.colorScheme.tertiary
                 )
                 ModalidadAlumno.NORMAL -> {}
             }
@@ -434,7 +435,7 @@ internal fun CabeceraAlumno(
                     "Restantes: 🚗 $restantesCarro  ·  🏍 $restantesMoto",
                     fontWeight = FontWeight.SemiBold,
                     color = if (restantesCarro + restantesMoto == 0)
-                        Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
             }
             if (alumno.valorPaquete > 0 || totalPagado > 0) {
@@ -453,7 +454,7 @@ internal fun CabeceraAlumno(
                         if (saldo == 0L) "✅ Paquete pagado por completo"
                         else "Saldo pendiente: ${formatoCopDetalle(saldo)}",
                         fontWeight = FontWeight.SemiBold,
-                        color = if (saldo == 0L) Color(0xFF2E7D32) else Color(0xFFC62828)
+                        color = if (saldo == 0L) MaterialTheme.coloresApp.exito else MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -497,8 +498,8 @@ internal fun SesionHistorialCard(detalle: SesionConDetalle) {
                 Text(
                     "Estado: ${s.estado}",
                     color = when (s.estado) {
-                        EstadoSesion.TOMADA -> Color(0xFF2E7D32)
-                        EstadoSesion.CANCELADA -> Color(0xFFC62828)
+                        EstadoSesion.TOMADA -> MaterialTheme.coloresApp.exito
+                        EstadoSesion.CANCELADA -> MaterialTheme.colorScheme.error
                         EstadoSesion.PROGRAMADA -> MaterialTheme.colorScheme.primary
                     }
                 )

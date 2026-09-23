@@ -2,32 +2,35 @@ package com.carlostamayo.clasealvolante.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF1565C0),
-    secondary = Color(0xFF00897B),
-    error = Color(0xFFC62828)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF90CAF9),
-    secondary = Color(0xFF80CBC4),
-    error = Color(0xFFEF9A9A)
-)
-
+/**
+ * Tema de la app: paleta azul de la marca (el del logo), tipografía Plus
+ * Jakarta Sans y esquinas redondeadas. Además de los colores de Material,
+ * expone [coloresApp] con los colores de estado (éxito, aviso, peligro) y los
+ * de carro/moto, para que ninguna pantalla escriba un `Color(0x…)` a mano.
+ */
 @Composable
 fun ClaseAlVolanteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = Typography(),
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalColoresApp provides if (darkTheme) ColoresAppOscuro else ColoresAppClaro
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) EsquemaOscuro else EsquemaClaro,
+            typography = Tipografia,
+            shapes = Formas,
+            content = content
+        )
+    }
 }
+
+/** Colores de estado y de tipo de vehículo del tema activo. */
+val MaterialTheme.coloresApp: ColoresApp
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalColoresApp.current
