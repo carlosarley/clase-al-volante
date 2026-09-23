@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.camara
 
+import androidx.compose.foundation.layout.safeDrawingPadding
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -70,7 +71,7 @@ fun CameraCaptureScreen(
 
     if (!tienePermiso) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -117,6 +118,7 @@ fun CameraCaptureScreen(
             onClick = { usandoFrontal = !usandoFrontal },
             modifier = Modifier
                 .align(Alignment.TopEnd)
+                .safeDrawingPadding()
                 .padding(16.dp)
         ) {
             Icon(
@@ -128,6 +130,7 @@ fun CameraCaptureScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
                 .fillMaxWidth()
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

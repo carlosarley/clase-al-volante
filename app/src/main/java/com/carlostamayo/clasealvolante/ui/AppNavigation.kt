@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -222,6 +224,7 @@ fun AppNavigation(
         onQuitarPublicidad = { navController.navigate(Rutas.PAYWALL) }
     ) {
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (mostrarBottomBar) {
                 NavigationBar {
@@ -259,10 +262,14 @@ fun AppNavigation(
             }
         }
     ) { padding ->
+        // Cada pantalla tiene su propio Scaffold y maneja la barra de estado
+        // con su TopAppBar. Este Scaffold externo solo aporta el espacio de la
+        // barra de pestañas, y lo marca como consumido para que la pantalla de
+        // adentro no vuelva a sumar la barra de navegación del sistema.
         NavHost(
             navController = navController,
             startDestination = Rutas.SPLASH,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
         ) {
             composable(Rutas.SPLASH) {
                 SplashScreen(onTerminado = {

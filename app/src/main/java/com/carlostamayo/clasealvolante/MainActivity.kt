@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante
 
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,6 +25,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Desde Android 15 la app dibuja detrás de las barras del sistema; esto
+        // además ajusta el color de los íconos de la barra de estado al tema.
+        enableEdgeToEdge()
         val container = (application as ClaseAlVolanteApp).container
         destinoInicial.value = destinoDe(intent)
         setContent {
