@@ -32,8 +32,8 @@ import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
         CotizacionImagenEntity::class,
         ClaseTeoriaEntity::class
     ],
-    version = 18,
-    exportSchema = false
+    version = AppDatabase.VERSION,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +46,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun claseTeoriaDao(): ClaseTeoriaDao
 
     companion object {
+        /** Versión del esquema. Al subirla, agrega su migración a [MIGRACIONES]. */
+        const val VERSION = 18
+
         @Volatile private var INSTANCE: AppDatabase? = null
 
         /**
@@ -531,6 +534,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Todas las migraciones, en orden. Las pruebas verifican que la cadena
+         * no tenga huecos y que llegue a la versión actual: si subes la
+         * versión y olvidas la migración, falla la prueba y no el teléfono
+         * del instructor.
+         */
+        internal val MIGRACIONES: Array<Migration> = arrayOf(
+            MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+            MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
+            MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
+            MIGRATION_17_18
+        )
+
         fun obtener(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -538,14 +556,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "clase_al_volante.db"
                 )
-                    .addMigrations(
-                        MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-                        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                        MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
-                        MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-                        MIGRATION_17_18
-                    )
+                    .addMigrations(*MIGRACIONES)
                     // SIN fallbackToDestructiveMigration: esta base guarda la
                     // contabilidad de un negocio (alumnos, pagos, rutas de las
                     // fotos de evidencia). Si algún día falta una migración,

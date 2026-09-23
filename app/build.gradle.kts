@@ -41,7 +41,16 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    // El esquema de Room se exporta a app/schemas (y se versiona en git) para
+    // poder probar cada migración contra el esquema real de la versión vieja.
+    // Va en los assets de debug porque de ahí los lee MigrationTestHelper en
+    // las pruebas; el APK de release no los lleva.
+    sourceSets["debug"].assets.srcDir("$projectDir/schemas")
+
     buildFeatures { compose = true }
+
+    // Robolectric necesita los recursos para levantar Room en la JVM.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     packaging {
         resources {
@@ -55,6 +64,10 @@ android {
             excludes += "META-INF/NOTICE.md"
         }
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Alinear TODAS las dependencias io.grpc a una sola versión. Sin esto, las
@@ -87,9 +100,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
     // --- Room (BD local, SSOT) ---
-    implementation("androidx.room:room-runtime:2.8.4")
-    implementation("androidx.room:room-ktx:2.8.4")
-    ksp("androidx.room:room-compiler:2.8.4")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
 
     // --- WorkManager (sincronización en background) ---
     implementation("androidx.work:work-runtime-ktx:2.9.0")
@@ -153,6 +166,10 @@ dependencies {
     // segundos con `gradle :app:testDebugUnitTest`.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    // Base de datos real (SQLite de Robolectric) para probar DAOs y migraciones.
+    testImplementation("androidx.room:room-testing:2.8.5")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core-ktx:1.6.1")
 
     // Desugaring de java.time para minSdk < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
