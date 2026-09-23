@@ -111,7 +111,9 @@ class ReservaRepository(
     private val sesionDao: SesionDao,
     private val alumnoDao: AlumnoDao,
     private val vehiculoDao: VehiculoDao,
-    private val preferenciasPicoYPlaca: PreferenciasPicoYPlaca
+    private val preferenciasPicoYPlaca: PreferenciasPicoYPlaca,
+    /** Para que el saldo que ve el alumno en la web deje de contar la reserva. */
+    private val accesoAgenda: AccesoAgendaRepository? = null
 ) {
 
     /**
@@ -268,6 +270,9 @@ class ReservaRepository(
         // La clase ya existe en local: si el borrado remoto falla, la reserva
         // reaparecerá hasta el próximo intento, pero nunca perdemos la clase.
         borrarDoc(reserva.id)
+        // Al agendar ya se refrescó su página, pero con la reserva todavía en
+        // Firestore: se habría descontado dos veces. Se refresca otra vez.
+        runCatching { accesoAgenda?.refrescarClases(alumno.id) }
         return ResultadoAprobacion.Aprobada(sesionId, alumno)
     }
 
@@ -312,8 +317,11 @@ class ReservaRepository(
         return null
     }
 
-    /** Borra la reserva sin agendar nada. */
-    suspend fun rechazar(reserva: ReservaPendiente) = borrarDoc(reserva.id)
+    /** Borra la reserva sin agendar nada y le devuelve el saldo al alumno. */
+    suspend fun rechazar(reserva: ReservaPendiente) {
+        borrarDoc(reserva.id)
+        runCatching { accesoAgenda?.refrescarPorToken(reserva.token) }
+    }
 
     private suspend fun borrarDoc(id: String) {
         runCatching { firestore?.collection(COLECCION)?.document(id)?.delete()?.await() }

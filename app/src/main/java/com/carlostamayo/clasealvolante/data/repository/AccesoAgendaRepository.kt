@@ -12,6 +12,7 @@ import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import java.time.Instant
 import java.time.ZoneId
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
@@ -55,10 +56,14 @@ class AccesoAgendaRepository(
         val clases = todas.filter { it.fechaInicio >= desde }
 
         // Cuántas le quedan del paquete, por tipo, para que la web no le deje
-        // apartar una cantidad que deje una clase suelta (5 → 2+2+1). Va como
-        // lista y no como mapa: con merge, un mapa conservaría tipos viejos.
+        // apartar una cantidad que deje una clase suelta (5 → 2+2+1). Las
+        // reservas que mandó y aún no se aprueban también se descuentan: si
+        // no, podría pedir dos veces el mismo saldo. Va como lista y no como
+        // mapa: con merge, un mapa conservaría tipos viejos.
+        val pendientes = clasesPendientesDeAprobar(fs, token)
         val restantes = TipoVehiculo.entries.mapNotNull { tipo ->
             LimitesReserva.restantesDelPaquete(alumno, tipo, todas)
+                ?.let { (it - (pendientes[tipo] ?: 0)).coerceAtLeast(0) }
                 ?.let { mapOf("tipo" to tipo.name, "clases" to it) }
         }
 
@@ -82,10 +87,50 @@ class AccesoAgendaRepository(
         runCatching {
             fs.collection(COLECCION).document(token)
                 .set(
-                    mapOf("proximasClases" to payload, "restantes" to restantes),
+                    mapOf(
+                        "proximasClases" to payload,
+                        "restantes" to restantes,
+                        // La web descuenta sus propias reservas hechas después
+                        // de esta marca, que este cálculo todavía no vio.
+                        "restantesAt" to FieldValue.serverTimestamp()
+                    ),
                     SetOptions.merge()
                 ).await()
         }.onFailure { Log.w(TAG, "No se pudieron publicar las clases del alumno", it) }
+    }
+
+    /** Igual que [refrescarClases], ubicando al alumno por el token del link. */
+    suspend fun refrescarPorToken(token: String) {
+        if (token.isBlank()) return
+        val alumno = alumnoDao.porTokenAgenda(token) ?: return
+        refrescarClases(alumno.id)
+    }
+
+    /**
+     * Clases por tipo que el alumno pidió desde la web y siguen sin aprobar.
+     * Si la consulta falla se asume que no hay: el instructor igual ve el
+     * aviso de saldo al aprobar.
+     */
+    private suspend fun clasesPendientesDeAprobar(
+        fs: FirebaseFirestore,
+        token: String
+    ): Map<TipoVehiculo, Int> {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptyMap()
+        val snap = runCatching {
+            fs.collection(ReservaRepository.COLECCION)
+                .whereEqualTo("ownerId", uid)
+                .whereEqualTo("token", token)
+                .get().await()
+        }.getOrElse { return emptyMap() }
+        return snap.documents
+            .mapNotNull { doc ->
+                val tipo = runCatching {
+                    TipoVehiculo.valueOf(doc.getString("tipoClase") ?: "")
+                }.getOrNull() ?: return@mapNotNull null
+                tipo to (doc.getLong("numeroClases") ?: 0L).toInt()
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, clases) -> clases.sum() }
     }
 
     /**

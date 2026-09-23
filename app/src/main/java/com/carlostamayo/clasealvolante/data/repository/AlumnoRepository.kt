@@ -28,7 +28,9 @@ class AlumnoRepository(
     private val alumnoDao: AlumnoDao,
     private val sesionDao: SesionDao,
     private val registroFotoDao: RegistroFotoDao,
-    private val firebaseSync: FirebaseSync?
+    private val firebaseSync: FirebaseSync?,
+    /** Republica el saldo del paquete que ve el alumno en su link. */
+    private val accesoAgenda: AccesoAgendaRepository? = null
 ) {
     fun observarAlumnos(): Flow<List<AlumnoEntity>> = alumnoDao.observarTodos()
 
@@ -103,6 +105,9 @@ class AlumnoRepository(
             )
         )
         SyncWorker.encolar(context)
+        // Si le cambiaron el paquete, su página debe mostrar el saldo nuevo
+        // sin esperar a que cambie la agenda o a reenviarle el link.
+        runCatching { accesoAgenda?.refrescarClases(alumno.id) }
     }
 
     /**

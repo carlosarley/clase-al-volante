@@ -131,6 +131,16 @@ class SolicitudesWorker(
         val nuevas = actuales.filterKeys { it !in avisadas }
 
         if (nuevas.isNotEmpty()) {
+            // Descuenta del saldo que ve cada alumno lo que acaba de pedir,
+            // para que no pueda volver a pedir las mismas clases.
+            val container = (applicationContext as? ClaseAlVolanteApp)?.container
+            snap.documents
+                .filter { it.id in nuevas }
+                .mapNotNull { it.getString("token") }
+                .distinct()
+                .forEach { token ->
+                    runCatching { container?.accesoAgendaRepository?.refrescarPorToken(token) }
+                }
             notificar(
                 canal = CanalesNotificacion.RESERVAS_NUEVAS,
                 notificacionId = NOTIFICACION_ID_RESERVAS,

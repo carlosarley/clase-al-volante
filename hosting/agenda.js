@@ -139,6 +139,16 @@ async function cargarAcceso() {
       restantes[r.tipo] = r.clases;
     }
   }
+  // Lo que el alumno pidió desde este navegador y la app todavía no había
+  // descontado cuando publicó el saldo (la app lo recalcula cada 15 min).
+  const publicadoEn = snap.get("restantesAt")?.toMillis?.() || 0;
+  const pedidas = leerPedidas().filter((p) => p.en > publicadoEn);
+  guardarPedidas(pedidas);
+  for (const p of pedidas) {
+    if (Number.isInteger(restantes[p.tipo])) {
+      restantes[p.tipo] = Math.max(0, restantes[p.tipo] - p.clases);
+    }
+  }
   acceso = {
     nombre: (snap.get("nombre") || "").trim(),
     tipos: Array.isArray(tipos) && tipos.length > 0 ? tipos : ["CARRO", "MOTO"],
@@ -624,6 +634,28 @@ function topeDeSlot(slot) {
  * cuida el paquete: con 5 clases restantes se ofrecen 2, 3 o 5, pero no 4,
  * porque quedaría 1 suelta que ya no se puede programar sola.
  */
+/**
+ * Reservas hechas desde este navegador, para descontarlas del saldo mientras
+ * la app no las ha visto. Si el navegador no deja guardar, no pasa nada: la
+ * app las descuenta en su próxima revisión.
+ */
+function leerPedidas() {
+  try {
+    const lista = JSON.parse(localStorage.getItem("pedidas:" + token) || "[]");
+    return Array.isArray(lista) ? lista : [];
+  } catch {
+    return [];
+  }
+}
+
+function guardarPedidas(lista) {
+  try {
+    localStorage.setItem("pedidas:" + token, JSON.stringify(lista.slice(-10)));
+  } catch {
+    // Modo privado o almacenamiento bloqueado.
+  }
+}
+
 function opcionesDeSlot(slot) {
   const min = config.minClasesPorReserva;
   const restantes = acceso?.restantes?.[slot.tipo];
@@ -762,6 +794,14 @@ elFormulario?.addEventListener("submit", async (ev) => {
       aceptaTerminos: true,
       createdAt: serverTimestamp()
     });
+
+    guardarPedidas([
+      ...leerPedidas(),
+      { tipo: seleccion.tipo, clases: numeroClases, en: Date.now() }
+    ]);
+    if (Number.isInteger(acceso.restantes[seleccion.tipo])) {
+      acceso.restantes[seleccion.tipo] -= numeroClases;
+    }
 
     elFormulario.hidden = true;
     if (elPasos) elPasos.hidden = true;

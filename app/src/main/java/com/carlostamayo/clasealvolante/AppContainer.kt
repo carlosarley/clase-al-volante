@@ -61,12 +61,20 @@ class AppContainer(context: Context) {
         } else null
     }.getOrNull()
 
+    /** Links personales de agenda: uno por alumno, con sus categorías. */
+    val accesoAgendaRepository = AccesoAgendaRepository(
+        firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
+        alumnoDao = database.alumnoDao(),
+        sesionDao = database.sesionDao()
+    )
+
     val alumnoRepository = AlumnoRepository(
         context,
         database.alumnoDao(),
         database.sesionDao(),
         database.registroFotoDao(),
-        firebaseSync
+        firebaseSync,
+        accesoAgendaRepository
     )
     val vehiculoRepository = VehiculoRepository(
         context, database.vehiculoDao(), firebaseSync
@@ -102,13 +110,6 @@ class AppContainer(context: Context) {
         preferenciasDiasBloqueados = preferenciasDiasBloqueados
     )
 
-    /** Links personales de agenda: uno por alumno, con sus categorías. */
-    val accesoAgendaRepository = AccesoAgendaRepository(
-        firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
-        alumnoDao = database.alumnoDao(),
-        sesionDao = database.sesionDao()
-    )
-
     val sesionRepository = SesionRepository(
         context,
         database.sesionDao(),
@@ -138,7 +139,8 @@ class AppContainer(context: Context) {
         sesionDao = database.sesionDao(),
         alumnoDao = database.alumnoDao(),
         vehiculoDao = database.vehiculoDao(),
-        preferenciasPicoYPlaca = preferenciasPicoYPlaca
+        preferenciasPicoYPlaca = preferenciasPicoYPlaca,
+        accesoAgenda = accesoAgendaRepository
     )
     /** Peticiones de cancelación que el alumno manda desde su página. */
     val cancelacionRepository = CancelacionRepository(
