@@ -4,6 +4,7 @@ import android.util.Log
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
 import com.carlostamayo.clasealvolante.data.notifications.PreferenciasNotificacion
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.domain.agenda.CalculadorDisponibilidad
@@ -36,7 +37,9 @@ class DisponibilidadRepository(
     private val vehiculoDao: VehiculoDao,
     private val preferencias: PreferenciasNotificacion,
     private val preferenciasHorario: PreferenciasHorario,
-    private val preferenciasPicoYPlaca: PreferenciasPicoYPlaca
+    private val preferenciasPicoYPlaca: PreferenciasPicoYPlaca,
+    /** Días congelados por el instructor: no se publica nada en ellos. */
+    private val preferenciasDiasBloqueados: PreferenciasDiasBloqueados
 ) {
 
     /**
@@ -78,7 +81,8 @@ class DisponibilidadRepository(
                 ahoraMillis = System.currentTimeMillis(),
                 anticipacionMinimaHoras = ANTICIPACION_MINIMA_HORAS,
                 margenMinutos = preferenciasHorario.obtenerMargenMinutos(),
-                modoPorTipo = preferenciasHorario.obtenerModoPorTipo()
+                modoPorTipo = preferenciasHorario.obtenerModoPorTipo(),
+                diasBloqueados = preferenciasDiasBloqueados.bloqueados()
             )
         }.getOrElse {
             Log.w(TAG, "No se pudo calcular la disponibilidad", it)
@@ -86,7 +90,7 @@ class DisponibilidadRepository(
         }
     }
 
-    suspend fun publicar(ciudad: String = CIUDAD_POR_DEFECTO): Boolean {
+    suspend fun publicar(ciudad: String = preferenciasPicoYPlaca.ciudad()): Boolean {
         val fs = firestore ?: return false
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return false
 

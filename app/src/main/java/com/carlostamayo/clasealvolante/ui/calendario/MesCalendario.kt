@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +42,7 @@ import java.util.Locale
  *
  *  - Cabecera con flechas para cambiar de mes.
  *  - Marca con un punto los días que tienen clases.
+ *  - Los días congelados salen tachados y en gris (no se ofrecen en la web).
  *  - Festivos colombianos en rojo (calculados con FestivosColombia).
  *  - El día seleccionado se resalta como círculo lleno.
  */
@@ -49,6 +51,8 @@ fun MesCalendario(
     mesActual: YearMonth,
     diaSeleccionado: LocalDate,
     diasConClases: Set<LocalDate>,
+    /** Días que el instructor congeló: no se ofrecen en la página de reservas. */
+    diasBloqueados: Set<LocalDate> = emptySet(),
     onMesAnterior: () -> Unit,
     onMesSiguiente: () -> Unit,
     onSeleccionDia: (LocalDate) -> Unit,
@@ -115,6 +119,7 @@ fun MesCalendario(
                             fecha = fecha,
                             esSeleccionado = fecha == diaSeleccionado,
                             tieneClases = fecha in diasConClases,
+                            estaBloqueado = fecha in diasBloqueados,
                             esFestivo = festivos.containsKey(fecha),
                             onClick = { onSeleccionDia(fecha) },
                             modifier = Modifier.weight(1f)
@@ -133,6 +138,7 @@ private fun CeldaDia(
     fecha: LocalDate,
     esSeleccionado: Boolean,
     tieneClases: Boolean,
+    estaBloqueado: Boolean,
     esFestivo: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -140,10 +146,16 @@ private fun CeldaDia(
     val esDomingo = fecha.dayOfWeek == DayOfWeek.SUNDAY
     val colorTexto = when {
         esSeleccionado -> MaterialTheme.colorScheme.onPrimary
+        estaBloqueado -> MaterialTheme.colorScheme.onSurfaceVariant
         esFestivo || esDomingo -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val colorFondo = if (esSeleccionado) MaterialTheme.colorScheme.primary else Color.Transparent
+    val colorFondo = when {
+        esSeleccionado -> MaterialTheme.colorScheme.primary
+        // Un día congelado se lee de una: fondo gris y número tachado.
+        estaBloqueado -> MaterialTheme.colorScheme.surfaceVariant
+        else -> Color.Transparent
+    }
 
     Box(
         modifier = modifier
@@ -161,7 +173,8 @@ private fun CeldaDia(
             Text(
                 text = fecha.dayOfMonth.toString(),
                 color = colorTexto,
-                fontWeight = if (esSeleccionado || esFestivo) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (esSeleccionado || esFestivo) FontWeight.Bold else FontWeight.Normal,
+                textDecoration = if (estaBloqueado) TextDecoration.LineThrough else null
             )
             if (tieneClases) {
                 Box(

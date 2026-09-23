@@ -112,4 +112,48 @@ class HorarioSemanalTest {
         assertEquals("3 h 45", LimitesReserva.duracionTexto(5))
         assertEquals("45 min", LimitesReserva.duracionTexto(1))
     }
+
+    @Test
+    fun `una clase que se sale del horario no cabe`() {
+        val horario = HorarioSemanal(
+            mapOf(DayOfWeek.TUESDAY to listOf(FranjaHoraria.de(6, 0, 13, 0)))
+        )
+        // 12:00 a 13:30 se pasa de la 1:00 p. m.
+        assertTrue(!horario.cabeEnHorario(DayOfWeek.TUESDAY, LocalTime.of(12, 0), 90))
+        // 11:30 a 13:00 termina justo al cierre.
+        assertTrue(horario.cabeEnHorario(DayOfWeek.TUESDAY, LocalTime.of(11, 30), 90))
+        // Antes de abrir tampoco.
+        assertTrue(!horario.cabeEnHorario(DayOfWeek.TUESDAY, LocalTime.of(5, 30), 90))
+        // El lunes no hay franja.
+        assertTrue(!horario.cabeEnHorario(DayOfWeek.MONDAY, LocalTime.of(8, 0), 90))
+    }
+
+    @Test
+    fun `con 5 restantes no se ofrecen 4 clases porque sobraria una`() {
+        assertEquals(listOf(2, 3, 5), LimitesReserva.cantidadesPermitidas(5, restantes = 5))
+    }
+
+    @Test
+    fun `con 4 restantes se aparta 2 o 4 pero no 3`() {
+        assertEquals(listOf(2, 4), LimitesReserva.cantidadesPermitidas(5, restantes = 4))
+    }
+
+    @Test
+    fun `con 3 restantes solo se apartan las 3 juntas`() {
+        assertEquals(listOf(3), LimitesReserva.cantidadesPermitidas(5, restantes = 3))
+        // Si en el hueco solo caben 2, no hay nada que ofrecer.
+        assertTrue(LimitesReserva.cantidadesPermitidas(2, restantes = 3).isEmpty())
+    }
+
+    @Test
+    fun `sin paquete definido no se filtra nada`() {
+        assertEquals(listOf(2, 3, 4, 5), LimitesReserva.cantidadesPermitidas(5, restantes = null))
+    }
+
+    @Test
+    fun `apartar mas de lo que queda no deja saldo agendable`() {
+        assertTrue(!LimitesReserva.dejaSaldoAgendable(3, restantes = 2))
+        assertTrue(LimitesReserva.dejaSaldoAgendable(2, restantes = 2))
+        assertTrue(!LimitesReserva.dejaSaldoAgendable(2, restantes = 3))
+    }
 }

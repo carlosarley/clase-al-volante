@@ -19,6 +19,7 @@ import {
   getDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { normalizarDireccion, pistaDireccion } from "./direccion.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDHNWqocwL3nhwv8OE5QzaOI8ng9JMSRIs",
@@ -44,7 +45,44 @@ if (!ownerId) {
   sinRef.hidden = false;
 } else {
   formulario.hidden = false;
+  vigilarDireccion();
   cargarTerminosPersonalizados().catch((e) => console.warn("Terminos:", e));
+}
+
+/**
+ * La dirección se guarda en el formato estándar (ver `direccion.js`) porque el
+ * instructor navega hasta allá con Waze. Mientras el alumno escribe se le
+ * muestra cómo va a quedar —o qué le falta— y al salir del campo se corrige
+ * sola: así nadie tiene que aprenderse el formato.
+ */
+function vigilarDireccion() {
+  const campo = document.getElementById("direccion");
+  const pista = document.getElementById("pistaDireccion");
+  if (!campo || !pista) return;
+
+  const original = pista.textContent;
+  const refrescar = () => {
+    const valor = campo.value.trim();
+    const falta = pistaDireccion(valor);
+    const estandar = normalizarDireccion(valor);
+    pista.classList.remove("ok", "ojo");
+    if (!valor) {
+      pista.textContent = original;
+    } else if (falta) {
+      pista.textContent = falta;
+      pista.classList.add("ojo");
+    } else {
+      pista.textContent = `Quedará así: ${estandar}`;
+      pista.classList.add("ok");
+    }
+  };
+
+  campo.addEventListener("input", refrescar);
+  campo.addEventListener("blur", () => {
+    const estandar = normalizarDireccion(campo.value);
+    if (estandar) campo.value = estandar;
+    refrescar();
+  });
 }
 
 async function cargarTerminosPersonalizados() {
@@ -100,7 +138,11 @@ formulario?.addEventListener("submit", async (ev) => {
       ownerId,
       nombre:         limpiar(document.getElementById("nombre")),
       telefono:       limpiar(document.getElementById("telefono")),
-      direccion:      limpiar(document.getElementById("direccion")),
+      // Las reglas de Firestore topan la dirección en 120 caracteres y
+      // estandarizarla puede alargarla ("Cra" → "Carrera").
+      direccion:      normalizarDireccion(
+                        limpiar(document.getElementById("direccion"))
+                      ).slice(0, 120),
       profesion:      limpiar(document.getElementById("profesion")),
       categoriaCarro: limpiar(document.getElementById("categoriaCarro")),
       categoriaMoto:  limpiar(document.getElementById("categoriaMoto")),

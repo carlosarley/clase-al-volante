@@ -105,13 +105,23 @@ object AccionesContacto {
      * Abre la dirección para navegar. Si [paquete] es Waze o Google Maps la usa;
      * si es null (o la elegida no está), cae a Waze web y luego a un geo-URI que
      * cualquier app de mapas pueda abrir.
+     *
+     * La dirección va siempre por [DireccionColombia.paraNavegacion]: los
+     * alumnos la escriben como sea ("cra45#23-12") y sin ciudad, y así el mapa
+     * la encuentra. [ciudad] es la ciudad en la que trabaja el instructor.
      */
-    fun lanzarMapas(context: Context, direccion: String, paquete: String? = null) {
-        if (direccion.isBlank()) {
+    fun lanzarMapas(
+        context: Context,
+        direccion: String,
+        paquete: String? = null,
+        ciudad: String = ""
+    ) {
+        val destino = DireccionColombia.paraNavegacion(direccion, ciudad)
+        if (destino.isBlank()) {
             Toast.makeText(context, "El alumno no tiene dirección", Toast.LENGTH_SHORT).show()
             return
         }
-        val consulta = Uri.encode(direccion)
+        val consulta = Uri.encode(destino)
 
         val intent = when (paquete) {
             PAQUETE_WAZE -> Intent(

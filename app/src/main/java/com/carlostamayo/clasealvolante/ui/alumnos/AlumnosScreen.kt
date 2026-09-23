@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
@@ -29,7 +28,14 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.AlertDialog
@@ -37,6 +43,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,11 +89,16 @@ import com.carlostamayo.clasealvolante.domain.etapas.CATEGORIAS_CARRO
 import com.carlostamayo.clasealvolante.domain.etapas.CATEGORIAS_MOTO
 import com.carlostamayo.clasealvolante.domain.etapas.calcularEstado
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
+import com.carlostamayo.clasealvolante.ui.common.DialogoFormulario
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
+import com.carlostamayo.clasealvolante.ui.common.SeccionFormulario
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoLauncher
 import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
+import com.carlostamayo.clasealvolante.util.DireccionColombia
+import com.carlostamayo.clasealvolante.util.coincideBusqueda
+import com.carlostamayo.clasealvolante.util.normalizarBusqueda
 import com.carlostamayo.clasealvolante.util.AccionesContacto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -183,10 +195,12 @@ fun AlumnosScreen(
     repo: AlumnoRepository,
     configRepo: com.carlostamayo.clasealvolante.data.repository.ConfiguracionRepository,
     onVerHistorial: (Long) -> Unit,
-    prefsContacto: PreferenciasContacto
+    prefsContacto: PreferenciasContacto,
+    /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
+    ciudad: String = ""
 ) {
     val vm: AlumnosViewModel = viewModel(factory = AlumnosViewModel.factory(repo))
-    val contacto = rememberContactoLauncher(prefsContacto)
+    val contacto = rememberContactoLauncher(prefsContacto, ciudad)
     val alumnos by vm.alumnos.collectAsState(initial = emptyList())
     val terminados by vm.terminados.collectAsState(initial = emptyList())
     var mostrarNuevo by remember { mutableStateOf(value = false) }
@@ -198,14 +212,8 @@ fun AlumnosScreen(
     val alumnosFiltrados = remember(alumnos, consulta, filtro) {
         val porBusqueda = if (consulta.isBlank()) alumnos
         else {
-            val q = consulta.trim().lowercase()
-            alumnos.filter {
-                it.nombre.lowercase().contains(q) ||
-                    it.telefono.lowercase().contains(q) ||
-                    it.profesion.lowercase().contains(q) ||
-                    it.categoriaCarro.lowercase().contains(q) ||
-                    it.categoriaMoto.lowercase().contains(q)
-            }
+            val q = consulta.normalizarBusqueda()
+            alumnos.filter { it.coincideCon(q) }
         }
         when (filtro) {
             FiltroTipo.TODOS -> porBusqueda
@@ -217,14 +225,8 @@ fun AlumnosScreen(
     val terminadosFiltrados = remember(terminados, consulta) {
         if (consulta.isBlank()) terminados
         else {
-            val q = consulta.trim().lowercase()
-            terminados.filter {
-                it.nombre.lowercase().contains(q) ||
-                    it.telefono.lowercase().contains(q) ||
-                    it.profesion.lowercase().contains(q) ||
-                    it.categoriaCarro.lowercase().contains(q) ||
-                    it.categoriaMoto.lowercase().contains(q)
-            }
+            val q = consulta.normalizarBusqueda()
+            terminados.filter { it.coincideCon(q) }
         }
     }
     // Congelamos "ahora" cuando cambia la lista para que "Hace X min"
@@ -671,18 +673,64 @@ private fun FormularioAlumnoDialog(
         )
     }
 
-    val scroll = androidx.compose.foundation.rememberScrollState()
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(titulo) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    DialogoFormulario(
+        titulo = titulo,
+        subtitulo = if (inicial == null) {
+            "Solo el nombre es obligatorio; el resto lo puedes completar después."
+        } else {
+            inicial.nombre
+        },
+        icono = Icons.Filled.Person,
+        onCerrar = onCancelar,
+        acciones = {
+            TextButton(onClick = onCancelar) { Text("Cancelar") }
+            Button(
+                onClick = {
+                    onConfirmar(
+                        DatosAlumno(
+                            nombre = nombre.trim(),
+                            telefono = telefono.trim(),
+                            direccion = DireccionColombia.normalizar(direccion),
+                            profesion = profesion.trim(),
+                            categoriaCarro = categoriaCarro.trim().uppercase(),
+                            categoriaMoto = categoriaMoto.trim().uppercase(),
+                            modalidad = modalidad,
+                            notas = notas.trim(),
+                            clasesPreviasCarro = previasCarroTxt.toIntOrNull() ?: 0,
+                            clasesPreviasMoto = previasMotoTxt.toIntOrNull() ?: 0,
+                            clasesAsignadasCarro = asignadasCarroTxt.toIntOrNull() ?: 0,
+                            clasesAsignadasMoto = asignadasMotoTxt.toIntOrNull() ?: 0,
+                            valorPaquete = valorPaqueteTxt.toLongOrNull() ?: 0L
+                        )
+                    )
+                },
+                enabled = nombre.isNotBlank()
+            ) { Text("Guardar") }
+        }
+    ) {
+        if (inicial == null) {
+            // Solo al crear: ofrecer compartir un link para que el alumno se
+            // inscriba solo desde el navegador (sin app).
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (inicial == null) {
-                    // Solo al crear: ofrecer compartir un link para que el
-                    // alumno se inscriba solo desde el navegador (sin app).
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "¿Mejor que él llene sus datos?",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Te llega una solicitud cuando llene el formulario; " +
+                            "tú la apruebas desde \"Solicitudes\".",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     FilledTonalButton(
                         onClick = { compartirLinkInscripcion(context, mensajeInvitacion) },
                         modifier = Modifier.fillMaxWidth()
@@ -692,26 +740,73 @@ private fun FormularioAlumnoDialog(
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp)
                         )
-                        Text("Compartir link para que el alumno se inscriba")
+                        Text("Compartir link de inscripción")
                     }
-                    Text(
-                        "Te llega una solicitud cuando llene el formulario; " +
-                            "tú la apruebas desde \"Solicitudes\".",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    androidx.compose.material3.HorizontalDivider()
                 }
-                OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre") })
-                OutlinedTextField(telefono, { telefono = it }, label = { Text("Teléfono") })
-                OutlinedTextField(direccion, { direccion = it }, label = { Text("Dirección") })
-                OutlinedTextField(profesion, { profesion = it }, label = { Text("Profesión") })
+            }
+        }
 
-                Text(
-                    "Modalidad del alumno",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                FlowRow(
+        SeccionFormulario("Datos personales", Icons.Filled.Person) {
+            OutlinedTextField(
+                value = nombre,
+                onValueChange = { nombre = it },
+                label = { Text("Nombre completo") },
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = telefono,
+                onValueChange = { telefono = it },
+                label = { Text("Teléfono") },
+                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+                // La dirección se guarda en el formato estándar (ver
+                // DireccionColombia): así Waze y Google Maps la encuentran sin
+                // importar cómo la escribió el alumno.
+            OutlinedTextField(
+                value = direccion,
+                onValueChange = { direccion = it },
+                label = { Text("Dirección") },
+                leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                placeholder = { Text(DireccionColombia.EJEMPLO) },
+                supportingText = {
+                    val pista = DireccionColombia.pista(direccion)
+                    val estandar = DireccionColombia.normalizar(direccion)
+                    when {
+                        pista != null -> Text(pista)
+                        estandar != direccion.trim() && estandar.isNotBlank() ->
+                            Text("Se guardará como: $estandar")
+                        else -> {}
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = profesion,
+                onValueChange = { profesion = it },
+                label = { Text("Profesión u ocupación") },
+                leadingIcon = { Icon(Icons.Filled.Work, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        SeccionFormulario("Proceso del alumno", Icons.Filled.School) {
+            Text(
+                "Modalidad",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -731,30 +826,34 @@ private fun FormularioAlumnoDialog(
                         label = { Text("Recategorización") }
                     )
                 }
-                Text(
-                    "Categorías de licencia (puede tener una de cada tipo)",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                SelectorCategoria(
-                    titulo = "Categoría Carro",
-                    seleccionada = categoriaCarro,
-                    opciones = CATEGORIAS_CARRO,
-                    tipo = TipoVehiculo.CARRO,
-                    onCambio = { categoriaCarro = it }
-                )
-                SelectorCategoria(
-                    titulo = "Categoría Moto",
-                    seleccionada = categoriaMoto,
-                    opciones = CATEGORIAS_MOTO,
-                    tipo = TipoVehiculo.MOTO,
-                    onCambio = { categoriaMoto = it }
-                )
+            Text(
+                "Categorías de licencia (puede tener una de cada tipo)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SelectorCategoria(
+                titulo = "Categoría Carro",
+                seleccionada = categoriaCarro,
+                opciones = CATEGORIAS_CARRO,
+                tipo = TipoVehiculo.CARRO,
+                onCambio = { categoriaCarro = it }
+            )
+            SelectorCategoria(
+                titulo = "Categoría Moto",
+                seleccionada = categoriaMoto,
+                opciones = CATEGORIAS_MOTO,
+                tipo = TipoVehiculo.MOTO,
+                onCambio = { categoriaMoto = it }
+            )
+        }
 
-                Text(
-                    "Clases asignadas (paquete pagado total)",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SeccionFormulario("Paquete y clases", Icons.Filled.Payments) {
+            Text(
+                "Clases asignadas (paquete pagado total)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = asignadasCarroTxt,
                         onValueChange = { asignadasCarroTxt = it.filter { c -> c.isDigit() }.take(3) },
@@ -786,11 +885,12 @@ private fun FormularioAlumnoDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    "Clases previas (tomadas antes de usar la app)",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Clases previas (tomadas antes de usar la app)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = previasCarroTxt,
                         onValueChange = { previasCarroTxt = it.filter { c -> c.isDigit() }.take(3) },
@@ -810,41 +910,19 @@ private fun FormularioAlumnoDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                OutlinedTextField(
-                    value = notas,
-                    onValueChange = { notas = it },
-                    label = { Text("Notas") },
-                    minLines = 3,
-                    maxLines = 6
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onConfirmar(
-                        DatosAlumno(
-                            nombre = nombre.trim(),
-                            telefono = telefono.trim(),
-                            direccion = direccion.trim(),
-                            profesion = profesion.trim(),
-                            categoriaCarro = categoriaCarro.trim().uppercase(),
-                            categoriaMoto = categoriaMoto.trim().uppercase(),
-                            modalidad = modalidad,
-                            notas = notas.trim(),
-                            clasesPreviasCarro = previasCarroTxt.toIntOrNull() ?: 0,
-                            clasesPreviasMoto = previasMotoTxt.toIntOrNull() ?: 0,
-                            clasesAsignadasCarro = asignadasCarroTxt.toIntOrNull() ?: 0,
-                            clasesAsignadasMoto = asignadasMotoTxt.toIntOrNull() ?: 0,
-                            valorPaquete = valorPaqueteTxt.toLongOrNull() ?: 0L
-                        )
-                    )
-                },
-                enabled = nombre.isNotBlank()
-            ) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
-    )
+        }
+
+        SeccionFormulario("Notas", Icons.Filled.StickyNote2) {
+            OutlinedTextField(
+                value = notas,
+                onValueChange = { notas = it },
+                label = { Text("Lo que quieras recordar de este alumno") },
+                minLines = 3,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1021,3 +1099,10 @@ private fun tiempoRelativoTerminado(deltaMs: Long): String = when {
     deltaMs < 86_400_000 -> "Hace ${deltaMs / 3_600_000} h"
     else -> "Hace ${deltaMs / 86_400_000} d"
 }
+
+/**
+ * True si la [consulta] (ya normalizada) aparece en el nombre, teléfono,
+ * profesión o categorías del alumno, sin importar tildes ni ñ.
+ */
+private fun AlumnoEntity.coincideCon(consulta: String): Boolean =
+    coincideBusqueda(consulta, nombre, telefono, profesion, categoriaCarro, categoriaMoto)

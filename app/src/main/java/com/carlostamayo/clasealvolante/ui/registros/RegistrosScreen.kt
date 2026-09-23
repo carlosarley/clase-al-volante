@@ -53,6 +53,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
 import com.carlostamayo.clasealvolante.data.repository.RegistroFotoRepository
+import com.carlostamayo.clasealvolante.util.coincideBusqueda
+import com.carlostamayo.clasealvolante.util.normalizarBusqueda
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -108,8 +110,8 @@ fun RegistrosScreen(
 
     fun aplicarFiltro(lista: List<AlumnoEntity>): List<AlumnoEntity> {
         if (consulta.isBlank()) return lista
-        val q = consulta.trim().lowercase()
-        return lista.filter { it.nombre.lowercase().contains(q) }
+        val q = consulta.normalizarBusqueda()
+        return lista.filter { coincideBusqueda(q, it.nombre) }
     }
 
     val alumnosFiltrados = remember(alumnos, consulta) { aplicarFiltro(alumnos) }

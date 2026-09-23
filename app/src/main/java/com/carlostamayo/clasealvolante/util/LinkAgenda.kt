@@ -4,14 +4,20 @@ import android.content.Context
 import android.widget.Toast
 
 /**
- * Manda por WhatsApp el link personal de reservas de un alumno.
+ * Redacta el mensaje con el link personal de reservas de un alumno.
  *
  * El link NO es genérico: lleva el token del alumno
  * (`/agenda?ref=<uid>&t=<token>`), así que solo sirve para él. Quien lo arme
  * es [com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository];
- * aquí solo se redacta el mensaje y se abre el chat.
+ * aquí solo se redacta el texto. Abrir el chat es cosa de
+ * `ContactoLauncher.whatsApp(telefono, mensaje)`, que respeta la preferencia
+ * WhatsApp / WhatsApp Business del instructor y pregunta si no la hay.
  */
 object LinkAgenda {
+
+    /** Texto del aviso cuando no se pudo armar el link (sin sesión o sin red). */
+    const val MENSAJE_FALLO =
+        "No se pudo generar el link. Revisa tu conexión e intenta de nuevo."
 
     /** Texto con el que se comparte, ya con el link al final. */
     fun mensaje(url: String, nombreAlumno: String? = null): String {
@@ -26,30 +32,8 @@ object LinkAgenda {
             "sirva 👇\n\nEste enlace es solo tuyo, no lo compartas.\n\n$url"
     }
 
-    /**
-     * Abre WhatsApp con el chat del alumno y el mensaje puesto. Reutiliza
-     * [AccionesContacto], que ya sabe normalizar números colombianos y caer al
-     * navegador si no hay WhatsApp instalado.
-     */
-    fun enviarPorWhatsApp(
-        context: Context,
-        url: String,
-        telefono: String,
-        nombreAlumno: String
-    ) {
-        AccionesContacto.lanzarWhatsApp(
-            context = context,
-            telefono = telefono,
-            mensaje = mensaje(url, nombreAlumno)
-        )
-    }
-
     /** Aviso cuando no se pudo armar el link (sin sesión o sin red). */
     fun avisarFallo(context: Context) {
-        Toast.makeText(
-            context,
-            "No se pudo generar el link. Revisa tu conexión e intenta de nuevo.",
-            Toast.LENGTH_LONG
-        ).show()
+        Toast.makeText(context, MENSAJE_FALLO, Toast.LENGTH_LONG).show()
     }
 }

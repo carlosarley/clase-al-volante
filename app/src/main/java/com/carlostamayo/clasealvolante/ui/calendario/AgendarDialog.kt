@@ -4,6 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -12,6 +19,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,7 +37,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
@@ -36,7 +47,13 @@ import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.repository.ResultadoChoque
 import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
+import com.carlostamayo.clasealvolante.ui.common.AvisoFormulario
+import com.carlostamayo.clasealvolante.ui.common.DialogoFormulario
+import com.carlostamayo.clasealvolante.ui.common.SeccionFormulario
+import com.carlostamayo.clasealvolante.ui.common.TonoAviso
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -91,8 +108,9 @@ fun AgendarOEditarDialog(
     }
     var avisoPicoYPlaca by remember { mutableStateOf<String?>(null) }
     var avisoChoque by remember { mutableStateOf<String?>(null) }
-    // Topes del alumno (máx. clases al día y máx. días con reserva). Aquí solo
-    // advierten: agendando a mano el instructor puede saltárselos.
+    // Topes del alumno (máx. clases al día y máx. días con reserva), clases
+    // sueltas en el paquete y horas fuera del horario. Aquí solo advierten:
+    // agendando a mano el instructor puede saltárselos.
     var avisosTopes by remember { mutableStateOf<List<String>>(emptyList()) }
 
     // Repetición semanal (solo para clases nuevas): 1 = solo esta clase.
@@ -136,101 +154,30 @@ fun AgendarOEditarDialog(
         }
     }
 
+    // Congelar un día es "no me lo ofrezcas más en la web"; agendar a mano ahí
+    // sigue siendo decisión del instructor, así que solo se advierte.
+    val diasBloqueados by vm.diasBloqueados.collectAsState()
+    val diaCongelado = remember(diasBloqueados, fechaMillis) {
+        Instant.ofEpochMilli(fechaMillis)
+            .atZone(ZoneId.systemDefault()).toLocalDate() in diasBloqueados
+    }
+
     // Y los topes del alumno, que dependen de a quién se le agenda.
-    LaunchedEffect(alumnoSel, fechaMillis, numeroClases) {
+    LaunchedEffect(alumnoSel, fechaMillis, numeroClases, tipoClase) {
         val a = alumnoSel
         avisosTopes = if (a == null) emptyList()
         else vm.advertenciasDeTopes(
-            a.id, fechaMillis, numeroClases, sesionInicial?.id ?: 0L
+            a.id, fechaMillis, numeroClases, sesionInicial?.id ?: 0L, tipoClase
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(if (sesionInicial == null) "Agendar clase" else "Editar clase") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Si estamos editando una sesión cuyo alumno ya está
-                // terminado, lo dejamos visible en el dropdown para que el
-                // instructor sepa a quién pertenece la clase y pueda
-                // reasignarla si quiere.
-                val seleccionado = alumnoSel
-                val opcionesAlumno = if (
-                    seleccionado != null &&
-                    alumnosActivos.none { it.id == seleccionado.id }
-                ) listOf(seleccionado) + alumnosActivos else alumnosActivos
-                SelectorDropdown(
-                    label = "Alumno",
-                    opciones = opcionesAlumno,
-                    seleccion = alumnoSel,
-                    textoDe = { it.nombre },
-                    onSeleccion = { alumnoSel = it }
-                )
-                SelectorDropdown(
-                    label = "Vehículo",
-                    opciones = vehiculos,
-                    seleccion = vehiculoSel,
-                    textoDe = { "${it.placa} (${it.tipo})" },
-                    onSeleccion = { vehiculoSel = it }
-                )
-                Text("Tipo de clase", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = tipoClase == TipoVehiculo.CARRO,
-                        onClick = { tipoClase = TipoVehiculo.CARRO },
-                        label = { Text("🚗 Carro") }
-                    )
-                    FilterChip(
-                        selected = tipoClase == TipoVehiculo.MOTO,
-                        onClick = { tipoClase = TipoVehiculo.MOTO },
-                        label = { Text("🏍 Moto") }
-                    )
-                }
-                SelectorFechaHora(
-                    fechaMillis = fechaMillis,
-                    onCambio = { fechaMillis = it }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Clases: ")
-                    TextButton(onClick = { if (numeroClases > 1) numeroClases-- }) { Text("-") }
-                    Text("$numeroClases (${numeroClases * 45} min)")
-                    TextButton(onClick = { numeroClases++ }) { Text("+") }
-                }
-                if (sesionInicial == null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Repetir: ")
-                        TextButton(onClick = { if (semanas > 1) semanas-- }) { Text("-") }
-                        Text(
-                            if (semanas == 1) "solo esta clase"
-                            else "$semanas semanas seguidas"
-                        )
-                        TextButton(onClick = { if (semanas < 20) semanas++ }) { Text("+") }
-                    }
-                    if (semanas > 1) {
-                        Text(
-                            "Se crearán $semanas clases, una cada semana el mismo " +
-                                "día y hora. Revisa el calendario por si alguna choca.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                avisoPicoYPlaca?.let {
-                    Text("⚠ $it", color = MaterialTheme.colorScheme.error)
-                }
-                avisoChoque?.let {
-                    Text("⛔ $it", color = MaterialTheme.colorScheme.error)
-                }
-                avisosTopes.forEach {
-                    Text(
-                        "⚠ $it",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
+    DialogoFormulario(
+        titulo = if (sesionInicial == null) "Agendar clase" else "Editar clase",
+        subtitulo = alumnoSel?.nombre ?: "Escoge el alumno, el día y la hora",
+        icono = Icons.Filled.EventAvailable,
+        onCerrar = onCancelar,
+        acciones = {
+            TextButton(onClick = onCancelar) { Text("Cancelar") }
             Button(
                 onClick = {
                     val a = alumnoSel ?: return@Button
@@ -276,9 +223,140 @@ fun AgendarOEditarDialog(
                     }
                 )
             }
-        },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
-    )
+        }
+    ) {
+        SeccionFormulario("Alumno", Icons.Filled.Person) {
+            // Si estamos editando una sesión cuyo alumno ya está terminado, lo
+            // dejamos visible en el dropdown para que el instructor sepa a
+            // quién pertenece la clase y pueda reasignarla si quiere.
+            val seleccionado = alumnoSel
+            val opcionesAlumno = if (
+                seleccionado != null &&
+                alumnosActivos.none { it.id == seleccionado.id }
+            ) listOf(seleccionado) + alumnosActivos else alumnosActivos
+            SelectorDropdown(
+                label = "Alumno",
+                opciones = opcionesAlumno,
+                seleccion = alumnoSel,
+                textoDe = { it.nombre },
+                onSeleccion = { alumnoSel = it }
+            )
+        }
+
+        SeccionFormulario("Cuándo", Icons.Filled.Schedule) {
+            SelectorFechaHora(
+                fechaMillis = fechaMillis,
+                onCambio = { fechaMillis = it }
+            )
+            ContadorFila(
+                etiqueta = "Clases seguidas",
+                valor = "$numeroClases clases · ${numeroClases * 45} min",
+                onMenos = { if (numeroClases > 1) numeroClases-- },
+                onMas = { numeroClases++ },
+                habilitarMenos = numeroClases > 1
+            )
+            if (sesionInicial == null) {
+                ContadorFila(
+                    etiqueta = "Repetir cada semana",
+                    valor = if (semanas == 1) "solo esta clase"
+                    else "$semanas semanas seguidas",
+                    onMenos = { if (semanas > 1) semanas-- },
+                    onMas = { if (semanas < 20) semanas++ },
+                    habilitarMenos = semanas > 1,
+                    habilitarMas = semanas < 20
+                )
+                if (semanas > 1) {
+                    Text(
+                        "Se crearán $semanas clases, una cada semana el mismo " +
+                            "día y hora. Revisa el calendario por si alguna choca.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        SeccionFormulario("Vehículo", Icons.Filled.DirectionsCar) {
+            SelectorDropdown(
+                label = "Vehículo",
+                opciones = vehiculos,
+                seleccion = vehiculoSel,
+                textoDe = { "${it.placa} (${it.tipo})" },
+                onSeleccion = { vehiculoSel = it }
+            )
+            Text(
+                "Tipo de clase",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = tipoClase == TipoVehiculo.CARRO,
+                    onClick = { tipoClase = TipoVehiculo.CARRO },
+                    label = { Text("🚗 Carro") }
+                )
+                FilterChip(
+                    selected = tipoClase == TipoVehiculo.MOTO,
+                    onClick = { tipoClase = TipoVehiculo.MOTO },
+                    label = { Text("🏍 Moto") }
+                )
+            }
+        }
+
+        // Los avisos van juntos al final, cada uno en su recuadro: el rojo
+        // impide guardar, los demás solo informan.
+        avisoChoque?.let { AvisoFormulario(it, TonoAviso.BLOQUEO) }
+        avisoPicoYPlaca?.let { AvisoFormulario(it, TonoAviso.ADVERTENCIA) }
+        avisosTopes.forEach { AvisoFormulario(it, TonoAviso.ADVERTENCIA) }
+        if (diaCongelado) {
+            AvisoFormulario(
+                "Ese día lo tienes congelado: no se ofrece en la web, pero " +
+                    "puedes agendar a mano.",
+                TonoAviso.INFO,
+                simbolo = "❄"
+            )
+        }
+    }
+}
+
+/**
+ * Fila de "menos / más" para cantidades chicas (clases seguidas, repetición
+ * semanal). Antes eran dos TextButton con "-" y "+" pegados al texto, que no
+ * se leían como botones.
+ */
+@Composable
+private fun ContadorFila(
+    etiqueta: String,
+    valor: String,
+    onMenos: () -> Unit,
+    onMas: () -> Unit,
+    habilitarMenos: Boolean = true,
+    habilitarMas: Boolean = true
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                etiqueta,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                valor,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        FilledIconButton(onClick = onMenos, enabled = habilitarMenos) {
+            Icon(Icons.Filled.Remove, contentDescription = "Quitar uno")
+        }
+        FilledIconButton(onClick = onMas, enabled = habilitarMas) {
+            Icon(Icons.Filled.Add, contentDescription = "Agregar uno")
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

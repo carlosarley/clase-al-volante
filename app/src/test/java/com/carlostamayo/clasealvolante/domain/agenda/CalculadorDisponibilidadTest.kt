@@ -90,6 +90,43 @@ class CalculadorDisponibilidadTest {
     }
 
     @Test
+    fun `un dia congelado no ofrece nada aunque tenga franjas libres`() {
+        val franjas = listOf(FranjaHoraria.de(7, 0, 12, 0))
+        // Sin congelar hay slots; congelado no se ofrece ni uno.
+        assertTrue(calcular(franjas = franjas).isNotEmpty())
+
+        val slots = calcular(franjas = franjas, diasBloqueados = setOf(jueves))
+
+        assertTrue(slots.isEmpty())
+    }
+
+    @Test
+    fun `congelar un dia no afecta a los demas`() {
+        val slots = CalculadorDisponibilidad.calcular(
+            desde = jueves,
+            diasHaciaAdelante = 2,
+            horario = HorarioSemanal(
+                mapOf(
+                    jueves.dayOfWeek to listOf(FranjaHoraria.de(7, 0, 12, 0)),
+                    jueves.plusDays(1).dayOfWeek to listOf(FranjaHoraria.de(7, 0, 12, 0))
+                )
+            ),
+            // Dos placas de dígito opuesto para que el Pico y Placa no deje
+            // sin vehículo al viernes (día par) ni al jueves (impar).
+            vehiculos = listOf(carro("ABC101"), carro("ABC107", id = 2)),
+            sesiones = emptyList(),
+            ciudad = "Bogotá",
+            zona = zona,
+            ahoraMillis = ahoraLejos,
+            anticipacionMinimaHoras = 3,
+            margenMinutos = 30,
+            diasBloqueados = setOf(jueves)
+        )
+
+        assertEquals(setOf(jueves.plusDays(1)), slots.map { it.fecha }.toSet())
+    }
+
+    @Test
     fun `un dia sin franjas no ofrece nada`() {
         val slots = CalculadorDisponibilidad.calcular(
             desde = jueves,
@@ -311,7 +348,8 @@ class CalculadorDisponibilidadTest {
         margenMinutos: Int = 30,
         ahoraMillis: Long = ahoraLejos,
         anticipacionMinimaHoras: Long = 3,
-        modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap()
+        modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
+        diasBloqueados: Set<LocalDate> = emptySet()
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -323,7 +361,8 @@ class CalculadorDisponibilidadTest {
         ahoraMillis = ahoraMillis,
         anticipacionMinimaHoras = anticipacionMinimaHoras,
         margenMinutos = margenMinutos,
-        modoPorTipo = modoPorTipo
+        modoPorTipo = modoPorTipo,
+        diasBloqueados = diasBloqueados
     )
 
     private fun millis(fecha: LocalDate, hora: Int, minuto: Int): Long =

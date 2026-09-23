@@ -50,7 +50,9 @@ const elSinRef     = document.getElementById("sin-ref");
 const elCargando   = document.getElementById("cargando");
 const elSinCupos   = document.getElementById("sin-cupos");
 const elPaso       = document.getElementById("paso-horarios");
+const elPasos      = document.getElementById("pasos");
 const elFiltro     = document.getElementById("filtro-tipo");
+const elCalendario = document.getElementById("calendario");
 const elLista      = document.getElementById("lista-dias");
 const elFormulario = document.getElementById("formulario");
 const elResumen    = document.getElementById("resumen");
@@ -67,6 +69,12 @@ let seleccion = null;
 let dias = [];
 /** Filtro activo: "TODOS" | "CARRO" | "MOTO". */
 let tipoFiltro = "TODOS";
+/** Día escogido en el calendario ("YYYY-MM-DD"), o null si no hay ninguno. */
+let diaElegido = null;
+/** Mes que muestra el calendario (Date en el día 1). */
+let mesVisible = null;
+/** Cuántas clases seguidas escogió en el paso 2. */
+let clasesElegidas = 2;
 /** Datos del alumno dueño del link: su nombre y qué puede apartar. */
 let acceso = null;
 
@@ -123,10 +131,19 @@ async function cargarAcceso() {
 
   const tipos = snap.get("tipos");
   const clases = snap.get("proximasClases");
+  // Clases que le quedan del paquete, por tipo. Un tipo que no aparece no
+  // tiene paquete definido y no se filtra.
+  const restantes = {};
+  for (const r of snap.get("restantes") || []) {
+    if (typeof r?.tipo === "string" && Number.isInteger(r.clases)) {
+      restantes[r.tipo] = r.clases;
+    }
+  }
   acceso = {
     nombre: (snap.get("nombre") || "").trim(),
     tipos: Array.isArray(tipos) && tipos.length > 0 ? tipos : ["CARRO", "MOTO"],
-    proximasClases: Array.isArray(clases) ? clases : []
+    proximasClases: Array.isArray(clases) ? clases : [],
+    restantes
   };
   pintarMisClases();
 
@@ -169,8 +186,11 @@ async function cargarDisponibilidad() {
     // matriculado únicamente en carro no ve horarios de moto.
     .map((d) => ({
       fecha: d.fecha,
+      // Y solo los horarios donde cabe una cantidad que no le deje clases
+      // sueltas en el paquete.
       slots: (Array.isArray(d.slots) ? d.slots : [])
         .filter((s) => acceso.tipos.includes(s.tipo))
+        .filter((s) => opcionesDeSlot(s).length > 0)
     }))
     .filter((d) => d.slots.length > 0);
 
@@ -188,13 +208,28 @@ async function cargarDisponibilidad() {
         for (const otro of elFiltro.querySelectorAll(".chip")) {
           otro.classList.toggle("activo", otro === chip);
         }
-        pintarDias();
+        pintarPaso1();
       });
     }
   }
 
   elPaso.hidden = false;
-  pintarDias();
+  if (elPasos) elPasos.hidden = false;
+  marcarPaso(1);
+  pintarPaso1();
+}
+
+/**
+ * Mueve el indicador de pasos ("Escoge la hora" → "Confirma tus datos"). Es
+ * solo cosmético: el estado real es qué sección está visible.
+ */
+function marcarPaso(actual) {
+  const paso1 = document.getElementById("paso1");
+  const paso2 = document.getElementById("paso2");
+  if (!paso1 || !paso2) return;
+  paso1.classList.toggle("actual", actual === 1);
+  paso1.classList.toggle("hecho", actual === 2);
+  paso2.classList.toggle("actual", actual === 2);
 }
 
 /** Copia los valores publicados por el instructor sobre los de respaldo. */
@@ -342,42 +377,204 @@ async function cargarTerminos() {
 }
 
 // -----------------------------------------------------------------
-// Paso 1: escoger hora
+// Paso 1: escoger el día en el calendario y luego la hora
 // -----------------------------------------------------------------
 
-function pintarDias() {
-  elLista.innerHTML = "";
-  let pintados = 0;
+/** Lunes primero, como los calendarios de acá. */
+const NOMBRES_DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const FMT_MES = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric" });
 
+/**
+ * Días con cupo según el filtro activo: "YYYY-MM-DD" → sus slots. El filtro de
+ * carro/moto puede dejar un día sin nada, y entonces ese día no se ofrece.
+ */
+function diasSegunFiltro() {
+  const mapa = new Map();
   for (const dia of dias) {
     const slots = dia.slots.filter(
       (s) => tipoFiltro === "TODOS" || s.tipo === tipoFiltro
     );
-    if (slots.length === 0) continue;
-    pintados++;
-
-    const seccion = document.createElement("div");
-    seccion.className = "dia";
-
-    const titulo = document.createElement("h2");
-    titulo.textContent = textoDia(dia.fecha);
-    seccion.appendChild(titulo);
-
-    const grid = document.createElement("div");
-    grid.className = "bloques";
-    for (const slot of slots) {
-      grid.appendChild(botonSlot(dia.fecha, slot));
-    }
-    seccion.appendChild(grid);
-    elLista.appendChild(seccion);
+    if (slots.length > 0) mapa.set(dia.fecha, slots);
   }
+  return mapa;
+}
 
-  if (pintados === 0) {
+/**
+ * Pinta el paso 1 completo. Antes esto era una lista con TODOS los días y
+ * todas sus horas, y el alumno tenía que bajar medio metro de pantalla para
+ * ver el jueves; ahora escoge el día en el calendario y solo ve las horas de
+ * ese día.
+ */
+function pintarPaso1() {
+  const mapa = diasSegunFiltro();
+  const disponibles = [...mapa.keys()].sort();
+
+  // Si el día que tenía escogido se quedó sin cupo (cambió el filtro, o el
+  // instructor republicó), se mueve al primero que sí tenga.
+  if (!diaElegido || !mapa.has(diaElegido)) diaElegido = disponibles[0] || null;
+  mesVisible = primeroDelMes(diaElegido || claveDeHoy());
+
+  pintarCalendario(mapa);
+  pintarHorasDelDia(mapa);
+}
+
+function pintarCalendario(mapa) {
+  if (!elCalendario) return;
+  elCalendario.innerHTML = "";
+  elCalendario.appendChild(cabeceraDelMes());
+
+  const encabezado = document.createElement("div");
+  encabezado.className = "semana";
+  for (const nombre of NOMBRES_DOW) {
+    const celda = document.createElement("span");
+    celda.className = "dow";
+    celda.textContent = nombre;
+    encabezado.appendChild(celda);
+  }
+  elCalendario.appendChild(encabezado);
+
+  // La cuadrícula arranca en el lunes de la semana del día 1.
+  const primero = new Date(mesVisible);
+  const offset = (primero.getDay() + 6) % 7;
+  const diasEnMes = new Date(
+    primero.getFullYear(), primero.getMonth() + 1, 0
+  ).getDate();
+  const celdas = Math.ceil((offset + diasEnMes) / 7) * 7;
+
+  let fila = null;
+  for (let i = 0; i < celdas; i++) {
+    if (i % 7 === 0) {
+      fila = document.createElement("div");
+      fila.className = "semana";
+      elCalendario.appendChild(fila);
+    }
+    const numero = i - offset + 1;
+    if (numero < 1 || numero > diasEnMes) {
+      fila.appendChild(document.createElement("span"));
+      continue;
+    }
+    const fecha = new Date(primero.getFullYear(), primero.getMonth(), numero);
+    fila.appendChild(celdaDelDia(fecha, mapa));
+  }
+}
+
+function cabeceraDelMes() {
+  const cabecera = document.createElement("div");
+  cabecera.className = "calendario-cabecera";
+
+  const titulo = document.createElement("span");
+  titulo.className = "mes";
+  titulo.textContent = FMT_MES.format(mesVisible);
+  cabecera.appendChild(titulo);
+
+  const nav = document.createElement("div");
+  nav.className = "calendario-nav";
+  nav.appendChild(botonDeMes(-1));
+  nav.appendChild(botonDeMes(1));
+  cabecera.appendChild(nav);
+  return cabecera;
+}
+
+/**
+ * Flecha de mes. Se apaga cuando al otro lado no hay nada publicado: el
+ * instructor solo publica dos semanas, no tiene sentido pasear por el año.
+ */
+function botonDeMes(paso) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.textContent = paso < 0 ? "‹" : "›";
+  boton.setAttribute("aria-label", paso < 0 ? "Mes anterior" : "Mes siguiente");
+
+  const destino = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + paso, 1);
+  const finDestino = new Date(destino.getFullYear(), destino.getMonth() + 1, 0);
+  const claves = dias.map((d) => d.fecha).sort();
+  const primera = claves[0] || claveDeHoy();
+  const ultima = claves[claves.length - 1] || claveDeHoy();
+  boton.disabled = claveDeFecha(finDestino) < primera ||
+    claveDeFecha(destino) > ultima;
+
+  boton.addEventListener("click", () => {
+    mesVisible = destino;
+    pintarCalendario(diasSegunFiltro());
+  });
+  return boton;
+}
+
+function celdaDelDia(fecha, mapa) {
+  const clave = claveDeFecha(fecha);
+  const slots = mapa.get(clave);
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "celda" +
+    (slots ? " libre" : " vacio") +
+    (clave === diaElegido ? " escogido" : "") +
+    (clave === claveDeHoy() ? " hoy" : "");
+
+  const numero = document.createElement("span");
+  numero.textContent = String(fecha.getDate());
+  boton.appendChild(numero);
+
+  if (slots) {
+    const punto = document.createElement("span");
+    punto.className = "punto";
+    boton.appendChild(punto);
+    boton.setAttribute(
+      "aria-label",
+      textoDia(clave) + ": " + slots.length +
+        (slots.length === 1 ? " horario libre" : " horarios libres")
+    );
+    boton.addEventListener("click", () => {
+      diaElegido = clave;
+      pintarPaso1();
+    });
+  } else {
+    boton.disabled = true;
+  }
+  if (clave === diaElegido) boton.setAttribute("aria-current", "date");
+  return boton;
+}
+
+/** Las horas del día escogido, debajo del calendario. */
+function pintarHorasDelDia(mapa) {
+  elLista.innerHTML = "";
+
+  if (!diaElegido) {
     const vacio = document.createElement("p");
     vacio.className = "nota";
     vacio.textContent = "No hay horarios de ese tipo disponibles.";
     elLista.appendChild(vacio);
+    return;
   }
+
+  const slots = mapa.get(diaElegido) || [];
+  const titulo = document.createElement("h3");
+  titulo.className = "dia-elegido";
+
+  const etiqueta = etiquetaRelativa(diaElegido);
+  const cuando = document.createElement("span");
+  cuando.textContent = etiqueta
+    ? `${etiqueta} · ${textoDia(diaElegido)}`
+    : textoDia(diaElegido);
+  titulo.appendChild(cuando);
+
+  const cuantos = document.createElement("span");
+  cuantos.className = "cuantos";
+  cuantos.textContent = slots.length === 1
+    ? "1 horario libre"
+    : `${slots.length} horarios libres`;
+  titulo.appendChild(cuantos);
+  elLista.appendChild(titulo);
+
+  const grid = document.createElement("div");
+  grid.className = "bloques";
+  for (const slot of slots) grid.appendChild(botonSlot(diaElegido, slot));
+  elLista.appendChild(grid);
+}
+
+/** "2026-09-17" → Date del 1.º de septiembre de 2026 (hora local). */
+function primeroDelMes(iso) {
+  const [a, m] = iso.split("-").map(Number);
+  return new Date(a, m - 1, 1);
 }
 
 function botonSlot(fecha, slot) {
@@ -385,17 +582,23 @@ function botonSlot(fecha, slot) {
   boton.type = "button";
   boton.className = "bloque";
 
+  // De qué hora a qué hora, calculado con la reserva más corta posible: es
+  // lo primero que el alumno quiere saber y antes le tocaba sacarlo de cabeza.
+  const opciones = opcionesDeSlot(slot);
+  const menor = opciones[0];
+  const tope = opciones[opciones.length - 1];
   const hora = document.createElement("span");
   hora.className = "hora";
-  hora.textContent = textoHora(slot.inicio);
+  hora.textContent = rangoHora(slot.inicio, menor * config.minutosPorClase);
   boton.appendChild(hora);
 
-  const tope = topeDeSlot(slot);
   const tipo = document.createElement("span");
   tipo.className = "tipo";
   tipo.textContent =
     (slot.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
-    " · " + config.minClasesPorReserva + " a " + tope + " clases";
+    (tope > menor
+      ? " · hasta " + tope + " clases"
+      : " · " + tope + " clases");
   boton.appendChild(tipo);
 
   boton.addEventListener("click", () => escoger(fecha, slot));
@@ -416,35 +619,80 @@ function topeDeSlot(slot) {
   );
 }
 
+/**
+ * Cantidades que se pueden pedir en ese slot. Además del mínimo y el tope,
+ * cuida el paquete: con 5 clases restantes se ofrecen 2, 3 o 5, pero no 4,
+ * porque quedaría 1 suelta que ya no se puede programar sola.
+ */
+function opcionesDeSlot(slot) {
+  const min = config.minClasesPorReserva;
+  const restantes = acceso?.restantes?.[slot.tipo];
+  const opciones = [];
+  for (let n = min; n <= topeDeSlot(slot); n++) {
+    if (Number.isInteger(restantes)) {
+      const quedan = restantes - n;
+      if (quedan !== 0 && quedan < min) continue;
+    }
+    opciones.push(n);
+  }
+  return opciones;
+}
+
 function escoger(fecha, slot) {
   seleccion = { fecha, ...slot };
-  llenarSelectorDeClases(topeDeSlot(slot));
+  llenarSelectorDeClases(opcionesDeSlot(slot));
   actualizarResumen();
 
   elPaso.hidden = true;
   elFiltro.hidden = true;
   elError.hidden = true;
   elFormulario.hidden = false;
+  marcarPaso(2);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function llenarSelectorDeClases(tope) {
+function llenarSelectorDeClases(opciones) {
+  if (!elNumClases) return;
   elNumClases.innerHTML = "";
-  const minimo = config.minClasesPorReserva;
-  for (let n = minimo; n <= tope; n++) {
-    const opcion = document.createElement("option");
-    opcion.value = String(n);
-    opcion.textContent = `${n} clases (${textoDuracion(n)})`;
-    elNumClases.appendChild(opcion);
-  }
-  elNumClases.value = String(minimo);
+  clasesElegidas = opciones[0];
+  for (const n of opciones) elNumClases.appendChild(opcionDeClases(n));
 }
 
-elNumClases?.addEventListener("change", actualizarResumen);
+/** Botón de "N clases", con cuánto dura y a qué hora termina. */
+function opcionDeClases(n) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "opcion" + (n === clasesElegidas ? " elegida" : "");
+  boton.dataset.clases = String(n);
+  boton.setAttribute("role", "radio");
+  boton.setAttribute("aria-checked", String(n === clasesElegidas));
+
+  const cuantas = document.createElement("span");
+  cuantas.className = "cuantas";
+  cuantas.textContent = n + " clases";
+  boton.appendChild(cuantas);
+
+  const detalle = document.createElement("span");
+  detalle.className = "detalle";
+  detalle.textContent = textoDuracion(n) + " · termina " +
+    textoHora(sumarMinutos(seleccion.inicio, n * config.minutosPorClase));
+  boton.appendChild(detalle);
+
+  boton.addEventListener("click", () => {
+    clasesElegidas = n;
+    for (const otra of elNumClases.querySelectorAll(".opcion")) {
+      const activa = Number(otra.dataset.clases) === n;
+      otra.classList.toggle("elegida", activa);
+      otra.setAttribute("aria-checked", String(activa));
+    }
+    actualizarResumen();
+  });
+  return boton;
+}
 
 function actualizarResumen() {
   if (!seleccion) return;
-  const n = Number(elNumClases.value) || config.minClasesPorReserva;
+  const n = clasesElegidas;
   const fin = sumarMinutos(seleccion.inicio, n * config.minutosPorClase);
 
   elResumen.textContent =
@@ -460,6 +708,7 @@ btnVolver?.addEventListener("click", () => {
   elFormulario.hidden = true;
   elError.hidden = true;
   elPaso.hidden = false;
+  marcarPaso(1);
   if (hayVariosTipos()) elFiltro.hidden = false;
 });
 
@@ -491,13 +740,11 @@ elFormulario?.addEventListener("submit", async (ev) => {
       throw new Error("Nombre y teléfono son obligatorios.");
     }
 
-    const numeroClases = Math.max(
-      config.minClasesPorReserva,
-      Math.min(
-        Number(elNumClases.value) || config.minClasesPorReserva,
-        topeDeSlot(seleccion)
-      )
-    );
+    const opciones = opcionesDeSlot(seleccion);
+    const numeroClases = opciones.includes(clasesElegidas)
+      ? clasesElegidas
+      : opciones[0];
+    if (!numeroClases) throw new Error("Ese horario ya no está disponible.");
 
     // Login anónimo: las reglas exigen estar autenticado para crear.
     await signInAnonymously(auth);
@@ -517,6 +764,7 @@ elFormulario?.addEventListener("submit", async (ev) => {
     });
 
     elFormulario.hidden = true;
+    if (elPasos) elPasos.hidden = true;
     elExito.textContent =
       "✅ ¡Listo! Pediste " + numeroClases + " clases (" +
       textoDuracion(numeroClases) + ") el " + textoDia(seleccion.fecha) +
@@ -555,19 +803,54 @@ function mostrarError(msg) {
   elError.hidden = false;
 }
 
+/**
+ * "Hoy" o "Mañana" cuando la fecha cae ahí, "" en cualquier otro caso. Ayuda al
+ * alumno a ubicarse sin leer la fecha completa.
+ */
+function etiquetaRelativa(iso) {
+  const hoy = new Date();
+  const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
+  if (iso === claveDeHoy()) return "Hoy";
+  if (iso === claveDeFecha(manana)) return "Mañana";
+  return "";
+}
+
 /** "2026-09-17" → "jueves 17 de septiembre" (en hora local, sin corrimiento UTC). */
 function textoDia(iso) {
   const [a, m, d] = iso.split("-").map(Number);
   return FMT_DIA.format(new Date(a, m - 1, d));
 }
 
+/** "06:30" → { hora: "6:30", sufijo: "a. m." }. Sufijo vacío si viene corrupto. */
+function partesHora(hhmm) {
+  const [h, m] = (hhmm || "").split(":").map(Number);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) {
+    return { hora: hhmm || "", sufijo: "" };
+  }
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return {
+    hora: `${h12}:${String(m).padStart(2, "0")}`,
+    sufijo: h < 12 ? "a. m." : "p. m."
+  };
+}
+
 /** "06:30" → "6:30 a. m." */
 function textoHora(hhmm) {
-  const [h, m] = (hhmm || "").split(":").map(Number);
-  if (!Number.isInteger(h) || !Number.isInteger(m)) return hhmm || "";
-  const sufijo = h < 12 ? "a. m." : "p. m.";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, "0")} ${sufijo}`;
+  const p = partesHora(hhmm);
+  return p.sufijo ? `${p.hora} ${p.sufijo}` : p.hora;
+}
+
+/**
+ * "06:30" + 90 min → "6:30 – 8:00 a. m.". El sufijo se escribe una sola vez
+ * salvo que el bloque cruce el mediodía ("11:00 a. m. – 12:30 p. m.").
+ */
+function rangoHora(inicio, minutos) {
+  const a = partesHora(inicio);
+  const b = partesHora(sumarMinutos(inicio, minutos));
+  if (!a.sufijo || !b.sufijo) return textoHora(inicio);
+  return a.sufijo === b.sufijo
+    ? `${a.hora} – ${b.hora} ${b.sufijo}`
+    : `${a.hora} ${a.sufijo} – ${b.hora} ${b.sufijo}`;
 }
 
 /** Suma (o resta, con negativos) minutos a "08:30". Se queda dentro del día. */
@@ -580,8 +863,11 @@ function sumarMinutos(hhmm, minutos) {
 
 /** Fecha de hoy como "YYYY-MM-DD" local, para comparar con las del documento. */
 function claveDeHoy() {
-  const ahora = new Date();
-  return `${ahora.getFullYear()}-` +
-         `${String(ahora.getMonth() + 1).padStart(2, "0")}-` +
-         `${String(ahora.getDate()).padStart(2, "0")}`;
+  return claveDeFecha(new Date());
+}
+
+function claveDeFecha(fecha) {
+  return `${fecha.getFullYear()}-` +
+         `${String(fecha.getMonth() + 1).padStart(2, "0")}-` +
+         `${String(fecha.getDate()).padStart(2, "0")}`;
 }

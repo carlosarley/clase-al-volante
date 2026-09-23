@@ -1,5 +1,9 @@
 package com.carlostamayo.clasealvolante.domain.agenda
 
+import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
+import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
+import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -57,6 +61,18 @@ data class HorarioSemanal(
 ) {
     fun franjasDe(dia: DayOfWeek): List<FranjaHoraria> =
         franjasPorDia[dia].orEmpty().filter { it.esValida }.sortedBy { it.inicio }
+
+    /**
+     * True si una clase que arranca a [inicio] y dura [minutos] cabe completa
+     * dentro de alguna franja de ese día. Con franja de 6:00 a 13:00, una
+     * clase de 12:00 a 13:30 NO cabe: se sale del horario.
+     */
+    fun cabeEnHorario(dia: DayOfWeek, inicio: LocalTime, minutos: Int): Boolean {
+        val fin = inicio.plusMinutes(minutos.toLong())
+        // fin <= inicio significa que dio la vuelta a medianoche.
+        if (minutos > 0 && fin <= inicio) return false
+        return franjasDe(dia).any { inicio >= it.inicio && fin <= it.fin }
+    }
 
     /** True si no hay ni una franja en toda la semana (nada que ofrecer). */
     fun estaVacio(): Boolean = DayOfWeek.entries.all { franjasDe(it).isEmpty() }
@@ -174,6 +190,56 @@ object LimitesReserva {
 
     /** Máximo de días distintos en los que un alumno puede tener clases apartadas. */
     const val MAX_DIAS_CON_RESERVA = 2
+
+    /**
+     * True si apartar [numeroClases] deja el paquete en un saldo que todavía
+     * se puede agendar: nada, o al menos [minimo] clases. Con 5 restantes,
+     * 2 deja 3 (bien), 3 deja 2 (bien), 5 deja 0 (bien), pero 4 deja 1 clase
+     * suelta que ya no se puede programar sola.
+     */
+    fun dejaSaldoAgendable(
+        numeroClases: Int,
+        restantes: Int,
+        minimo: Int = MIN_CLASES_POR_RESERVA
+    ): Boolean {
+        val quedan = restantes - numeroClases
+        return quedan == 0 || quedan >= minimo
+    }
+
+    /**
+     * Cuántas clases seguidas se pueden apartar de una vez, de [minimo] a
+     * [tope], sin dejar clases sueltas en el paquete. [restantes] null = el
+     * alumno no tiene paquete definido, así que no se filtra nada.
+     */
+    fun cantidadesPermitidas(
+        tope: Int,
+        restantes: Int?,
+        minimo: Int = MIN_CLASES_POR_RESERVA
+    ): List<Int> = (minimo..tope).filter {
+        restantes == null || dejaSaldoAgendable(it, restantes, minimo)
+    }
+
+    /**
+     * Clases del paquete de [tipo] que el alumno todavía no ha usado ni tiene
+     * agendadas. Cuenta las previas a la app y todas las sesiones no
+     * canceladas (tomadas y programadas) de ese tipo. Null si el alumno no
+     * tiene paquete de ese tipo: entonces no hay saldo que cuidar.
+     */
+    fun restantesDelPaquete(
+        alumno: AlumnoEntity,
+        tipo: TipoVehiculo,
+        sesiones: List<SesionEntity>
+    ): Int? {
+        val (asignadas, previas) = when (tipo) {
+            TipoVehiculo.CARRO -> alumno.clasesAsignadasCarro to alumno.clasesPreviasCarro
+            TipoVehiculo.MOTO -> alumno.clasesAsignadasMoto to alumno.clasesPreviasMoto
+        }
+        if (asignadas <= 0) return null
+        val usadas = sesiones
+            .filter { it.estado != EstadoSesion.CANCELADA && it.tipoClase == tipo }
+            .sumOf { it.numeroClases }
+        return (asignadas - previas - usadas).coerceAtLeast(0)
+    }
 
     /** "1 h 30" para el mínimo, "3 h 45" para 5 clases. */
     fun duracionTexto(numeroClases: Int): String {

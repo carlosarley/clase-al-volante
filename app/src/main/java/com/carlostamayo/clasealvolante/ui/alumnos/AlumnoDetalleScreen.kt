@@ -65,12 +65,16 @@ import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.ModalidadAlumno
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.relation.SesionConDetalle
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
 import com.carlostamayo.clasealvolante.domain.etapas.EtapaAlumno
 import com.carlostamayo.clasealvolante.domain.etapas.calcularEstado
 import com.carlostamayo.clasealvolante.domain.etapas.fechasDeEtapas
 import com.carlostamayo.clasealvolante.domain.etapas.serializarFechasEtapas
+import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
+import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
+import com.carlostamayo.clasealvolante.util.LinkAgenda
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -135,6 +139,7 @@ fun AlumnoDetalleScreen(
     claseTeoriaRepo: com.carlostamayo.clasealvolante.data.repository.ClaseTeoriaRepository,
     accesoAgendaRepo:
         com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository,
+    prefsContacto: PreferenciasContacto,
     onVolver: () -> Unit
 ) {
     val vm: AlumnoDetalleViewModel = viewModel(
@@ -151,6 +156,10 @@ fun AlumnoDetalleScreen(
     val totalPagado by vm.totalPagado.collectAsState(initial = 0L)
     val clasesTeoria by vm.clasesTeoria.collectAsState(initial = emptyList())
     val contexto = androidx.compose.ui.platform.LocalContext.current
+    // Abre WhatsApp o WhatsApp Business según la preferencia guardada; si no
+    // hay, muestra el selector con "recordar mi decisión".
+    val contacto = rememberContactoLauncher(prefsContacto)
+    ContactoDialogs(contacto)
     // Generar y publicar el link de agenda toca red, así que va en una corrutina.
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     var confirmarRevocar by androidx.compose.runtime.remember {
@@ -261,16 +270,12 @@ fun AlumnoDetalleScreen(
                                 alcance.launch {
                                     val url = accesoAgendaRepo.linkPara(actual)
                                     if (url == null) {
-                                        com.carlostamayo.clasealvolante.util
-                                            .LinkAgenda.avisarFallo(contexto)
+                                        LinkAgenda.avisarFallo(contexto)
                                     } else {
-                                        com.carlostamayo.clasealvolante.util
-                                            .LinkAgenda.enviarPorWhatsApp(
-                                                context = contexto,
-                                                url = url,
-                                                telefono = actual.telefono,
-                                                nombreAlumno = actual.nombre
-                                            )
+                                        contacto.whatsApp(
+                                            telefono = actual.telefono,
+                                            mensaje = LinkAgenda.mensaje(url, actual.nombre)
+                                        )
                                     }
                                 }
                             }) { Text("Enviar link de agenda") }

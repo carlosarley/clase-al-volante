@@ -12,6 +12,7 @@ import com.carlostamayo.clasealvolante.data.notifications.ResumenDiario
 import com.carlostamayo.clasealvolante.data.preferencias.AvisosEnviados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
@@ -79,6 +80,8 @@ class AppContainer(context: Context) {
      * que todo lo que ya lo consulta use el esquema configurado.
      */
     val preferenciasPicoYPlaca = PreferenciasPicoYPlaca(context).also { it.aplicar() }
+    /** Días que congelaste en el calendario: no se ofrecen en la web. */
+    val preferenciasDiasBloqueados = PreferenciasDiasBloqueados(context)
     val recordatorioClase = RecordatorioClase(context, preferenciasNotificacion)
     val avisoAlumno = AvisoAlumno(context, preferenciasNotificacion)
     val recordatorioEvidenciaDiaria =
@@ -95,7 +98,8 @@ class AppContainer(context: Context) {
         vehiculoDao = database.vehiculoDao(),
         preferencias = preferenciasNotificacion,
         preferenciasHorario = preferenciasHorario,
-        preferenciasPicoYPlaca = preferenciasPicoYPlaca
+        preferenciasPicoYPlaca = preferenciasPicoYPlaca,
+        preferenciasDiasBloqueados = preferenciasDiasBloqueados
     )
 
     /** Links personales de agenda: uno por alumno, con sus categorías. */
@@ -114,7 +118,8 @@ class AppContainer(context: Context) {
         avisoAlumno,
         firebaseSync,
         disponibilidadRepository,
-        accesoAgendaRepository
+        accesoAgendaRepository,
+        preferenciasHorario
     )
     val pagoRepository = PagoRepository(
         context, database.pagoDao(), firebaseSync

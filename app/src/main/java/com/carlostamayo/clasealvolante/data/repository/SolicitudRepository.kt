@@ -2,6 +2,7 @@ package com.carlostamayo.clasealvolante.data.repository
 
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.ModalidadAlumno
+import com.carlostamayo.clasealvolante.util.DireccionColombia
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -111,7 +112,10 @@ class SolicitudRepository(
             AlumnoEntity(
                 nombre = solicitud.nombre,
                 telefono = solicitud.telefono,
-                direccion = solicitud.direccion,
+                // La dirección del formulario web llega como la escribió el
+                // alumno; se guarda en el formato estándar para que el mapa la
+                // encuentre (ver DireccionColombia).
+                direccion = DireccionColombia.normalizar(solicitud.direccion),
                 profesion = solicitud.profesion,
                 categoriaCarro = solicitud.categoriaCarro,
                 categoriaMoto = solicitud.categoriaMoto,

@@ -289,7 +289,8 @@ fun AppNavigation(
                     onIrACuenta = { navController.navigate(Rutas.CUENTA) },
                     solicitudRepo = container.solicitudRepository,
                     reservaRepo = container.reservaRepository,
-                    prefsContacto = container.preferenciasContacto
+                    prefsContacto = container.preferenciasContacto,
+                    ciudad = container.preferenciasPicoYPlaca.ciudad()
                 )
             }
             composable(Rutas.CALENDARIO) {
@@ -300,7 +301,10 @@ fun AppNavigation(
                     onTomarEvidencia = { sesionId ->
                         navController.navigate("${Rutas.CAMARA}/$sesionId")
                     },
-                    prefsContacto = container.preferenciasContacto
+                    prefsContacto = container.preferenciasContacto,
+                    prefsDiasBloqueados = container.preferenciasDiasBloqueados,
+                    disponibilidad = container.disponibilidadRepository,
+                    ciudad = container.preferenciasPicoYPlaca.ciudad()
                 )
             }
             composable(Rutas.ALUMNOS) {
@@ -310,7 +314,8 @@ fun AppNavigation(
                     onVerHistorial = { alumnoId ->
                         navController.navigate("${Rutas.ALUMNO_DETALLE}/$alumnoId")
                     },
-                    prefsContacto = container.preferenciasContacto
+                    prefsContacto = container.preferenciasContacto,
+                    ciudad = container.preferenciasPicoYPlaca.ciudad()
                 )
             }
             composable(Rutas.VEHICULOS) {
@@ -332,6 +337,7 @@ fun AppNavigation(
                     pagoRepo = container.pagoRepository,
                     claseTeoriaRepo = container.claseTeoriaRepository,
                     accesoAgendaRepo = container.accesoAgendaRepository,
+                    prefsContacto = container.preferenciasContacto,
                     onVolver = { navController.popBackStack() }
                 )
             }
@@ -449,6 +455,7 @@ fun AppNavigation(
                     cancelaciones = container.cancelacionRepository,
                     accesos = container.accesoAgendaRepository,
                     alumnos = container.alumnoRepository,
+                    prefsContacto = container.preferenciasContacto,
                     onVolver = { navController.popBackStack() }
                 )
             }

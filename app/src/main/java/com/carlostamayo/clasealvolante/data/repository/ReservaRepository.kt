@@ -81,11 +81,26 @@ sealed interface ResultadoAprobacion {
     /** Todos los vehículos de ese tipo están en Pico y Placa ese día (o no hay). */
     data object SinVehiculoDisponible : ResultadoAprobacion
 
-    /** El alumno se pasaría del tope de clases en ese día. */
-    data class LimiteClasesPorDia(val yaTiene: Int, val pide: Int) : ResultadoAprobacion
+    /**
+     * El alumno se pasaría del tope de clases en ese día. NO es un bloqueo: se
+     * le avisa al instructor y, si dice que siga, se vuelve a llamar a
+     * [ReservaRepository.aprobar] con `forzarTopes = true`.
+     */
+    data class LimiteClasesPorDia(
+        val alumno: AlumnoEntity,
+        val yaTiene: Int,
+        val pide: Int
+    ) : ResultadoAprobacion
 
-    /** El alumno ya tiene clases apartadas en el máximo de días permitido. */
-    data class LimiteDias(val diasOcupados: List<LocalDate>) : ResultadoAprobacion
+    /**
+     * El alumno ya tiene clases apartadas en el máximo de días permitido.
+     * Igual que [LimiteClasesPorDia], es una advertencia que el instructor
+     * puede saltarse.
+     */
+    data class LimiteDias(
+        val alumno: AlumnoEntity,
+        val diasOcupados: List<LocalDate>
+    ) : ResultadoAprobacion
 
     data class Error(val mensaje: String) : ResultadoAprobacion
 }
@@ -198,11 +213,19 @@ class ReservaRepository(
      * horario y Pico y Placa): entre que el alumno apartó y el instructor abrió
      * la app pudo cambiar la agenda. La reserva es una solicitud, no una clase
      * confirmada.
+     *
+     * Los topes por alumno (máximo de clases al día y de días con reserva) son
+     * ADVERTENCIAS, no bloqueos: existen para que nadie cope la agenda
+     * apartando desde la web, pero el instructor manda. Cuando se pasan, se
+     * devuelve [ResultadoAprobacion.LimiteClasesPorDia] o
+     * [ResultadoAprobacion.LimiteDias] sin borrar la reserva; si el instructor
+     * confirma, se vuelve a llamar con [forzarTopes] en true y se agenda igual.
      */
     suspend fun aprobar(
         reserva: ReservaPendiente,
         alumnoId: Long? = null,
-        ciudad: String = preferenciasPicoYPlaca.ciudad()
+        ciudad: String = preferenciasPicoYPlaca.ciudad(),
+        forzarTopes: Boolean = false
     ): ResultadoAprobacion {
         val alumno = if (alumnoId != null) {
             alumnoDao.porIdOnce(alumnoId)
@@ -214,7 +237,7 @@ class ReservaRepository(
                 )
         }
 
-        verificarTopes(alumno.id, reserva)?.let { return it }
+        if (!forzarTopes) verificarTopes(alumno, reserva)?.let { return it }
 
         val inicioMillis = reserva.inicioMillis()
 
@@ -249,19 +272,20 @@ class ReservaRepository(
     }
 
     /**
-     * Aplica los topes por alumno sobre las clases que ya tiene agendadas de
-     * hoy en adelante. Devuelve el motivo del rechazo, o null si puede pasar.
+     * Revisa los topes por alumno sobre las clases que ya tiene agendadas de
+     * hoy en adelante. Devuelve la advertencia que hay que mostrarle al
+     * instructor, o null si no hay nada que advertir.
      *
      * Las clases pasadas no cuentan: el tope es sobre lo que tiene pendiente,
      * no sobre su historial.
      */
     private suspend fun verificarTopes(
-        alumnoId: Long,
+        alumno: AlumnoEntity,
         reserva: ReservaPendiente
     ): ResultadoAprobacion? {
         val zona = ZoneId.systemDefault()
         val desde = LocalDate.now(zona).atStartOfDay(zona).toInstant().toEpochMilli()
-        val vivas = sesionDao.vivasDeAlumnoDesde(alumnoId, desde)
+        val vivas = sesionDao.vivasDeAlumnoDesde(alumno.id, desde)
 
         val clasesPorDia = vivas.groupBy(
             { Instant.ofEpochMilli(it.fechaInicio).atZone(zona).toLocalDate() },
@@ -270,7 +294,11 @@ class ReservaRepository(
 
         val yaEseDia = clasesPorDia[reserva.fecha] ?: 0
         if (yaEseDia + reserva.numeroClases > LimitesReserva.MAX_CLASES_POR_DIA) {
-            return ResultadoAprobacion.LimiteClasesPorDia(yaEseDia, reserva.numeroClases)
+            return ResultadoAprobacion.LimiteClasesPorDia(
+                alumno = alumno,
+                yaTiene = yaEseDia,
+                pide = reserva.numeroClases
+            )
         }
 
         // El día de la reserva solo cuenta como "nuevo" si el alumno todavía no
@@ -279,7 +307,7 @@ class ReservaRepository(
         if (reserva.fecha !in diasOcupados &&
             diasOcupados.size >= LimitesReserva.MAX_DIAS_CON_RESERVA
         ) {
-            return ResultadoAprobacion.LimiteDias(diasOcupados.sorted())
+            return ResultadoAprobacion.LimiteDias(alumno, diasOcupados.sorted())
         }
         return null
     }

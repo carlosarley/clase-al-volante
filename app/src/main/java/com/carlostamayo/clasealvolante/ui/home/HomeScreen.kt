@@ -112,9 +112,11 @@ fun HomeScreen(
     onIrACuenta: () -> Unit,
     solicitudRepo: SolicitudRepository,
     reservaRepo: ReservaRepository,
-    prefsContacto: PreferenciasContacto
+    prefsContacto: PreferenciasContacto,
+    /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
+    ciudad: String = ""
 ) {
-    val contacto = rememberContactoLauncher(prefsContacto)
+    val contacto = rememberContactoLauncher(prefsContacto, ciudad)
     val sesiones by sesionRepo.observarSesiones().collectAsState(initial = emptyList())
     val vehiculos by vehiculoRepo.observarVehiculos().collectAsState(initial = emptyList())
     // Solo alumnos en proceso: los terminados no cuentan en el "👥 Alumnos: N"

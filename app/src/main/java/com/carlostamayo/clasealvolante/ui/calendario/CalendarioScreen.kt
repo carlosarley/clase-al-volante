@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.Navigation
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
@@ -24,21 +26,26 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.platform.LocalContext
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoLauncher
 import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
 import com.carlostamayo.clasealvolante.util.AccionesContacto
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,16 +61,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.local.relation.SesionConDetalle
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
+import com.carlostamayo.clasealvolante.data.repository.DisponibilidadRepository
 import com.carlostamayo.clasealvolante.data.repository.ResultadoChoque
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
 import com.carlostamayo.clasealvolante.data.repository.VehiculoRepository
 import com.carlostamayo.clasealvolante.domain.festivos.FestivosColombia
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -76,8 +86,34 @@ import java.util.Locale
 class CalendarioViewModel(
     private val sesionRepo: SesionRepository,
     alumnoRepo: AlumnoRepository,
-    vehiculoRepo: VehiculoRepository
+    vehiculoRepo: VehiculoRepository,
+    private val prefsDiasBloqueados: PreferenciasDiasBloqueados,
+    private val disponibilidad: DisponibilidadRepository
 ) : ViewModel() {
+
+    /** Días congelados: no se ofrecen en la página de reservas. */
+    val diasBloqueados: StateFlow<Set<LocalDate>> = prefsDiasBloqueados.dias
+
+    /** Mensaje para el snackbar (resultado de congelar / descongelar). */
+    var aviso by mutableStateOf<String?>(null)
+        private set
+
+    fun avisoMostrado() { aviso = null }
+
+    /**
+     * Congela o descongela el día y republica la disponibilidad al instante: si
+     * no se republica, el alumno sigue viendo los bloques viejos hasta el
+     * próximo cambio en la agenda.
+     */
+    fun alternarBloqueo(fecha: LocalDate) {
+        val congelado = prefsDiasBloqueados.alternar(fecha)
+        aviso = if (congelado) {
+            "Día congelado. Los alumnos ya no lo ven libre en la web."
+        } else {
+            "Día descongelado. Vuelve a aparecer en la web."
+        }
+        viewModelScope.launch { runCatching { disponibilidad.publicar() } }
+    }
 
     val sesiones: Flow<List<SesionConDetalle>> = sesionRepo.observarSesiones()
     /** Todos los alumnos (incluye terminados). Útil para resolver la
@@ -102,10 +138,11 @@ class CalendarioViewModel(
         alumnoId: Long,
         fechaInicioMillis: Long,
         numeroClases: Int,
-        excluirId: Long
+        excluirId: Long,
+        tipo: TipoVehiculo
     ): List<String> =
         sesionRepo.advertenciasDeTopes(
-            alumnoId, fechaInicioMillis, numeroClases, excluirId
+            alumnoId, fechaInicioMillis, numeroClases, excluirId, tipo
         )
 
     fun agendar(sesion: SesionEntity) {
@@ -125,8 +162,13 @@ class CalendarioViewModel(
     }
 
     companion object {
-        fun factory(s: SesionRepository, a: AlumnoRepository, v: VehiculoRepository) =
-            viewModelFactory { initializer { CalendarioViewModel(s, a, v) } }
+        fun factory(
+            s: SesionRepository,
+            a: AlumnoRepository,
+            v: VehiculoRepository,
+            b: PreferenciasDiasBloqueados,
+            d: DisponibilidadRepository
+        ) = viewModelFactory { initializer { CalendarioViewModel(s, a, v, b, d) } }
     }
 }
 
@@ -137,11 +179,18 @@ fun CalendarioScreen(
     alumnoRepo: AlumnoRepository,
     vehiculoRepo: VehiculoRepository,
     onTomarEvidencia: (Long) -> Unit,
-    prefsContacto: PreferenciasContacto
+    prefsContacto: PreferenciasContacto,
+    prefsDiasBloqueados: PreferenciasDiasBloqueados,
+    disponibilidad: DisponibilidadRepository,
+    /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
+    ciudad: String = ""
 ) {
-    val vm: CalendarioViewModel =
-        viewModel(factory = CalendarioViewModel.factory(sesionRepo, alumnoRepo, vehiculoRepo))
-    val contacto = rememberContactoLauncher(prefsContacto)
+    val vm: CalendarioViewModel = viewModel(
+        factory = CalendarioViewModel.factory(
+            sesionRepo, alumnoRepo, vehiculoRepo, prefsDiasBloqueados, disponibilidad
+        )
+    )
+    val contacto = rememberContactoLauncher(prefsContacto, ciudad)
     val sesiones by vm.sesiones.collectAsState(initial = emptyList())
 
     var mesActual by remember { mutableStateOf(YearMonth.now()) }
@@ -164,9 +213,20 @@ fun CalendarioScreen(
         }
     }
     val nombreFestivo = FestivosColombia.nombre(diaSel)
+    val bloqueados by vm.diasBloqueados.collectAsState()
+    val diaBloqueado = diaSel in bloqueados
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(vm.aviso) {
+        vm.aviso?.let {
+            snackbar.showSnackbar(it)
+            vm.avisoMostrado()
+        }
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Calendario de clases") }) },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             FloatingActionButton(onClick = { mostrarFormulario = true }) {
                 Icon(Icons.Filled.Add, contentDescription = "Agendar clase")
@@ -191,6 +251,7 @@ fun CalendarioScreen(
                         mesActual = mesActual,
                         diaSeleccionado = diaSel,
                         diasConClases = diasConClases,
+                        diasBloqueados = bloqueados,
                         onMesAnterior = { mesActual = mesActual.minusMonths(1) },
                         onMesSiguiente = { mesActual = mesActual.plusMonths(1) },
                         onSeleccionDia = {
@@ -201,7 +262,13 @@ fun CalendarioScreen(
                 }
             }
             item {
-                CabeceraDiaSeleccionado(diaSel, nombreFestivo, sesionesDelDia.size)
+                CabeceraDiaSeleccionado(
+                    dia = diaSel,
+                    nombreFestivo = nombreFestivo,
+                    cantidadClases = sesionesDelDia.size,
+                    bloqueado = diaBloqueado,
+                    onAlternarBloqueo = { vm.alternarBloqueo(diaSel) }
+                )
             }
             if (sesionesDelDia.isEmpty()) {
                 item {
@@ -306,7 +373,9 @@ fun CalendarioScreen(
 private fun CabeceraDiaSeleccionado(
     dia: LocalDate,
     nombreFestivo: String?,
-    cantidadClases: Int
+    cantidadClases: Int,
+    bloqueado: Boolean,
+    onAlternarBloqueo: () -> Unit
 ) {
     val fmt = remember { SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO")) }
     val fecha = Date.from(dia.atStartOfDay(ZoneId.systemDefault()).toInstant())
@@ -323,6 +392,29 @@ private fun CabeceraDiaSeleccionado(
             if (cantidadClases == 0) "Sin clases" else "$cantidadClases clase(s)",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        // Congelar el día lo saca de la página de reservas. Las clases que ya
+        // estén agendadas ahí siguen en pie: esto no cancela nada.
+        if (bloqueado) {
+            Text(
+                "❄ Día congelado: los alumnos no ven horarios libres este día.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        FilledTonalButton(
+            onClick = onAlternarBloqueo,
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            Icon(
+                if (bloqueado) Icons.Filled.LockOpen else Icons.Filled.AcUnit,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 6.dp)
+            )
+            Text(if (bloqueado) "Descongelar día" else "Congelar día")
+        }
     }
 }
 

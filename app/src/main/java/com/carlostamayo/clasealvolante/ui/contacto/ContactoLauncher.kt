@@ -67,7 +67,13 @@ data class PendienteMapas(
  */
 class ContactoLauncher(
     private val context: Context,
-    private val prefs: PreferenciasContacto
+    private val prefs: PreferenciasContacto,
+    /**
+     * Ciudad en la que trabaja el instructor. Se le agrega a la dirección al
+     * navegar: sin ciudad, "Calle 45 #23-12" le sirve a Waze en cualquier
+     * parte del país y manda al instructor a otro lado.
+     */
+    private val ciudad: String = ""
 ) {
     var solicitudWhatsApp by mutableStateOf<PendienteWhatsApp?>(null)
         private set
@@ -93,12 +99,14 @@ class ContactoLauncher(
     fun mapas(direccion: String) {
         val instalados = AccionesContacto.mapasInstalados(this.context)
         if (instalados.size < 2) {
-            AccionesContacto.lanzarMapas(this.context, direccion, instalados.firstOrNull())
+            AccionesContacto.lanzarMapas(
+                this.context, direccion, instalados.firstOrNull(), ciudad
+            )
             return
         }
         val pref = prefs.appMapas.value
         if ((pref != PreferenciasContacto.PREGUNTAR) && instalados.contains(pref)) {
-            AccionesContacto.lanzarMapas(this.context, direccion, pref)
+            AccionesContacto.lanzarMapas(this.context, direccion, pref, ciudad)
         } else {
             solicitudMapas = PendienteMapas(direccion, instalados)
         }
@@ -114,7 +122,7 @@ class ContactoLauncher(
     fun confirmarMapas(paquete: String, recordar: Boolean) {
         val s = solicitudMapas ?: return
         if (recordar) prefs.guardarAppMapas(paquete)
-        AccionesContacto.lanzarMapas(this.context, s.direccion, paquete)
+        AccionesContacto.lanzarMapas(this.context, s.direccion, paquete, ciudad)
         solicitudMapas = null
     }
 
@@ -123,9 +131,12 @@ class ContactoLauncher(
 }
 
 @Composable
-fun rememberContactoLauncher(prefs: PreferenciasContacto): ContactoLauncher {
+fun rememberContactoLauncher(
+    prefs: PreferenciasContacto,
+    ciudad: String = ""
+): ContactoLauncher {
     val context = LocalContext.current
-    return remember(prefs) { ContactoLauncher(context, prefs) }
+    return remember(prefs, ciudad) { ContactoLauncher(context, prefs, ciudad) }
 }
 
 /**

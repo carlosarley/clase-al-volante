@@ -36,6 +36,8 @@ data class SlotDisponible(
  * Placa y de agenda ocupada sin levantar la app.
  *
  * Reglas que aplica:
+ *  0. Nada en un día congelado por el instructor (ver
+ *     `PreferenciasDiasBloqueados`): ese día no se ofrece, punto.
  *  1. Solo dentro de las franjas que el instructor declaró para ese día.
  *  2. Las clases arrancan cada [HorarioSemanal.MINUTOS_POR_CLASE] minutos
  *     desde el inicio de la franja, y la última tiene que caber completa. Un
@@ -63,6 +65,8 @@ object CalculadorDisponibilidad {
         anticipacionMinimaHoras: Long,
         margenMinutos: Int,
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
+        /** Días que el instructor congeló: no se ofrece ni un bloque en ellos. */
+        diasBloqueados: Set<LocalDate> = emptySet(),
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
         maxClasesPorDia: Int = LimitesReserva.MAX_CLASES_POR_DIA
     ): List<SlotDisponible> {
@@ -75,6 +79,7 @@ object CalculadorDisponibilidad {
 
         for (offset in 0 until diasHaciaAdelante) {
             val fecha = desde.plusDays(offset.toLong())
+            if (fecha in diasBloqueados) continue
             val franjas = horario.franjasDe(fecha.dayOfWeek)
             if (franjas.isEmpty()) continue
 

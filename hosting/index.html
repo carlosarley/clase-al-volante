@@ -3,106 +3,125 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1E88E5" />
+  <meta name="theme-color" content="#1e6fe8" />
   <title>Inscripción · Clase al Volante</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main class="card">
     <header>
+      <span class="marca" aria-hidden="true">🚗</span>
       <h1>Inscripción de alumno</h1>
       <p id="subtitulo">Llena tus datos para que tu instructor te agregue.</p>
     </header>
 
-    <div id="sin-ref" class="aviso aviso-error" hidden>
-      Este enlace no es válido. Pídele a tu instructor que te lo envíe de nuevo.
-    </div>
-
-    <form id="formulario" hidden>
-      <label>
-        Nombre completo *
-        <input id="nombre" type="text" autocomplete="name" required maxlength="80" />
-      </label>
-
-      <label>
-        Teléfono *
-        <input id="telefono" type="tel" autocomplete="tel" required
-               pattern="[0-9 +\-]{7,15}" maxlength="15"
-               placeholder="3001234567" />
-      </label>
-
-      <label>
-        Dirección
-        <input id="direccion" type="text" autocomplete="street-address" maxlength="120" />
-      </label>
-
-      <label>
-        Profesión / ocupación
-        <input id="profesion" type="text" maxlength="60" />
-      </label>
-
-      <div class="grid-2">
-        <label>
-          Categoría carro
-          <select id="categoriaCarro">
-            <option value="">(Ninguna)</option>
-            <option value="B1">B1</option>
-            <option value="C1">C1</option>
-            <option value="C2">C2</option>
-            <option value="C3">C3</option>
-          </select>
-        </label>
-
-        <label>
-          Categoría moto
-          <select id="categoriaMoto">
-            <option value="">(Ninguna)</option>
-            <option value="A2">A2</option>
-          </select>
-        </label>
+    <div class="cuerpo">
+      <div id="sin-ref" class="aviso aviso-error" hidden>
+        Este enlace no es válido. Pídele a tu instructor que te lo envíe de nuevo.
       </div>
 
-      <label>
-        Modalidad
-        <select id="modalidad">
-          <option value="NORMAL">Normal (proceso completo)</option>
-          <option value="REFUERZO">Refuerzo (solo clases adicionales)</option>
-          <option value="RECATEGORIZACION">Recategorización (ya tengo licencia)</option>
-        </select>
-      </label>
+      <form id="formulario" hidden>
+        <h2 class="seccion">Tus datos</h2>
 
-      <section class="terminos">
-        <h2>Términos y condiciones</h2>
-        <ul id="terminosLista">
-          <li>
-            Debes estar <strong>listo 30 minutos antes</strong> de la hora pactada
-            para tu clase (documentos, ubicación y disponibilidad).
-          </li>
-          <li>
-            Para cancelar o reprogramar una clase debes avisar con
-            <strong>mínimo 3 horas de anticipación</strong>.
-          </li>
-          <li>
-            Si cancelas con menos de 3 horas o no te presentas, se
-            <strong>descontará una clase</strong> de tu paquete.
-          </li>
-        </ul>
-        <label class="check">
-          <input id="aceptaTerminos" type="checkbox" required />
-          <span>He leído y acepto los términos y condiciones.</span>
+        <label>
+          Nombre completo *
+          <input id="nombre" type="text" autocomplete="name" required maxlength="80"
+                 placeholder="Como aparece en tu cédula" />
         </label>
-      </section>
 
-      <button id="enviar" type="submit">Enviar mis datos</button>
-      <p class="nota">Se enviará a tu instructor para que apruebe el registro.</p>
-    </form>
+        <label>
+          Teléfono *
+          <input id="telefono" type="tel" autocomplete="tel" required
+                 pattern="[0-9 +\-]{7,15}" maxlength="15"
+                 placeholder="3001234567" />
+        </label>
 
-    <div id="exito" class="aviso aviso-ok" hidden>
-      ✅ ¡Listo! Tu información fue enviada a tu instructor. Te contactará pronto.
+        <label>
+          Dirección
+          <input id="direccion" type="text" autocomplete="street-address" maxlength="120"
+                 placeholder="Calle 45 #23-12, Barrio Laureles" />
+          <!-- Se llena desde registro.js: dice cómo va a quedar guardada la
+               dirección, o qué le falta para que el mapa la encuentre. -->
+          <small class="pista" id="pistaDireccion">
+            Tu instructor navega hasta esta dirección con Waze o Google Maps.
+          </small>
+        </label>
+
+        <label>
+          Profesión / ocupación
+          <input id="profesion" type="text" maxlength="60"
+                 placeholder="Estudiante, comerciante…" />
+        </label>
+
+        <h2 class="seccion">Tu proceso</h2>
+
+        <div class="grid-2">
+          <label>
+            Categoría carro
+            <select id="categoriaCarro">
+              <option value="">(Ninguna)</option>
+              <option value="B1">B1</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+              <option value="C3">C3</option>
+            </select>
+          </label>
+
+          <label>
+            Categoría moto
+            <select id="categoriaMoto">
+              <option value="">(Ninguna)</option>
+              <option value="A2">A2</option>
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Modalidad
+          <select id="modalidad">
+            <option value="NORMAL">Normal (proceso completo)</option>
+            <option value="REFUERZO">Refuerzo (solo clases adicionales)</option>
+            <option value="RECATEGORIZACION">Recategorización (ya tengo licencia)</option>
+          </select>
+        </label>
+
+        <section class="terminos">
+          <h2>Términos y condiciones</h2>
+          <ul id="terminosLista">
+            <li>
+              Debes estar <strong>listo 30 minutos antes</strong> de la hora pactada
+              para tu clase (documentos, ubicación y disponibilidad).
+            </li>
+            <li>
+              Para cancelar o reprogramar una clase debes avisar con
+              <strong>mínimo 3 horas de anticipación</strong>.
+            </li>
+            <li>
+              Si cancelas con menos de 3 horas o no te presentas, se
+              <strong>descontará una clase</strong> de tu paquete.
+            </li>
+          </ul>
+          <label class="check">
+            <input id="aceptaTerminos" type="checkbox" required />
+            <span>He leído y acepto los términos y condiciones.</span>
+          </label>
+        </section>
+
+        <button id="enviar" type="submit">Enviar mis datos</button>
+        <p class="nota">Se enviará a tu instructor para que apruebe el registro.</p>
+      </form>
+
+      <div id="exito" class="aviso aviso-ok" hidden>
+        ✅ ¡Listo! Tu información fue enviada a tu instructor. Te contactará pronto.
+      </div>
+
+      <div id="error" class="aviso aviso-error" hidden></div>
     </div>
-
-    <div id="error" class="aviso aviso-error" hidden></div>
   </main>
+
+  <footer class="pie">
+    Clase al Volante · <a href="privacidad.html">Política de privacidad</a>
+  </footer>
 
   <!-- Firebase Web SDK (modular, vía CDN) -->
   <script type="module" src="registro.js"></script>

@@ -8,6 +8,7 @@ import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.sync.SyncStatus
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import java.time.Instant
 import java.time.ZoneId
 import com.google.firebase.auth.FirebaseAuth
@@ -27,7 +28,8 @@ private const val TAG = "AccesoAgenda"
  * colección), y que lleva lo mínimo: de quién es el instructor, el nombre de
  * pila para saludar, y qué tipos de clase puede pedir ese alumno.
  *
- * Nada de teléfono, dirección, ni cuántas clases lleva.
+ * Nada de teléfono ni dirección. Del paquete solo viaja cuántas clases le
+ * quedan por tipo, para no ofrecerle cantidades que dejen una clase suelta.
  */
 class AccesoAgendaRepository(
     private val firestore: FirebaseFirestore?,
@@ -48,8 +50,17 @@ class AccesoAgendaRepository(
         val token = alumno.tokenAgenda.ifBlank { return }
 
         val desde = System.currentTimeMillis()
-        val clases = runCatching { sesionDao.vivasDeAlumnoDesde(alumnoId, desde) }
+        val todas = runCatching { sesionDao.vivasDeAlumnoDesde(alumnoId, 0L) }
             .getOrElse { return }
+        val clases = todas.filter { it.fechaInicio >= desde }
+
+        // Cuántas le quedan del paquete, por tipo, para que la web no le deje
+        // apartar una cantidad que deje una clase suelta (5 → 2+2+1). Va como
+        // lista y no como mapa: con merge, un mapa conservaría tipos viejos.
+        val restantes = TipoVehiculo.entries.mapNotNull { tipo ->
+            LimitesReserva.restantesDelPaquete(alumno, tipo, todas)
+                ?.let { mapOf("tipo" to tipo.name, "clases" to it) }
+        }
 
         val zona = ZoneId.systemDefault()
         val payload = clases
@@ -70,7 +81,10 @@ class AccesoAgendaRepository(
 
         runCatching {
             fs.collection(COLECCION).document(token)
-                .set(mapOf("proximasClases" to payload), SetOptions.merge()).await()
+                .set(
+                    mapOf("proximasClases" to payload, "restantes" to restantes),
+                    SetOptions.merge()
+                ).await()
         }.onFailure { Log.w(TAG, "No se pudieron publicar las clases del alumno", it) }
     }
 

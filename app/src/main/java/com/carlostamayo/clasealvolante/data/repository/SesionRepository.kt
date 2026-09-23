@@ -17,7 +17,12 @@ import com.carlostamayo.clasealvolante.domain.picoyplaca.PicoYPlacaValidator
 import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
 import kotlinx.coroutines.flow.Flow
 import java.io.File
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
+import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
+import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
+import java.time.DayOfWeek
+import java.time.LocalTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,7 +50,9 @@ class SesionRepository(
      * Mantiene al día la lista de clases que el alumno ve en su página
      * personal, para que pueda pedir cancelar alguna.
      */
-    private val accesoAgenda: AccesoAgendaRepository? = null
+    private val accesoAgenda: AccesoAgendaRepository? = null,
+    /** Horario de trabajo, para advertir clases que se salen de él. */
+    private val preferenciasHorario: PreferenciasHorario? = null
 ) {
     fun observarSesiones(): Flow<List<SesionConDetalle>> = sesionDao.observarSesiones()
 
@@ -76,10 +83,12 @@ class SesionRepository(
         alumnoId: Long,
         fechaInicioMillis: Long,
         numeroClases: Int,
-        excluirId: Long = 0L
+        excluirId: Long = 0L,
+        tipo: TipoVehiculo? = null
     ): List<String> {
         val zona = ZoneId.systemDefault()
-        val dia = Instant.ofEpochMilli(fechaInicioMillis).atZone(zona).toLocalDate()
+        val inicio = Instant.ofEpochMilli(fechaInicioMillis).atZone(zona)
+        val dia = inicio.toLocalDate()
         val desde = LocalDate.now(zona).atStartOfDay(zona).toInstant().toEpochMilli()
 
         val vivas = sesionDao.vivasDeAlumnoDesde(alumnoId, desde)
@@ -89,7 +98,32 @@ class SesionRepository(
             { it.numeroClases }
         ).mapValues { (_, clases) -> clases.sum() }
 
+        val restantes = if (tipo == null) null else alumnoDao.porIdOnce(alumnoId)?.let { alumno ->
+            LimitesReserva.restantesDelPaquete(
+                alumno,
+                tipo,
+                sesionDao.vivasDeAlumnoDesde(alumnoId, 0L).filter { it.id != excluirId }
+            )
+        }
+
         return buildList {
+            fueraDeHorario(inicio.dayOfWeek, inicio.toLocalTime(), numeroClases)?.let(::add)
+            if (restantes != null) {
+                if (numeroClases > restantes) {
+                    add(
+                        "Al alumno solo le quedan $restantes clase(s) de su " +
+                            "paquete y aquí se agendan $numeroClases."
+                    )
+                } else if (!LimitesReserva.dejaSaldoAgendable(numeroClases, restantes)) {
+                    val quedan = restantes - numeroClases
+                    add(
+                        "Le quedan $restantes clases: con $numeroClases sobraría " +
+                            "$quedan suelta que no se puede programar sola. Agenda " +
+                            "las $restantes juntas o deja al menos " +
+                            "${LimitesReserva.MIN_CLASES_POR_RESERVA} para otro día."
+                    )
+                }
+            }
             val yaEseDia = porDia[dia] ?: 0
             if (yaEseDia + numeroClases > LimitesReserva.MAX_CLASES_POR_DIA) {
                 add(
@@ -107,6 +141,27 @@ class SesionRepository(
                 )
             }
         }
+    }
+
+    /**
+     * Aviso si la clase no cabe completa en ninguna franja de ese día (por
+     * ejemplo 12:00 a 13:30 con horario de 6:00 a 13:00). Null si cabe o si
+     * el instructor no tiene horario configurado.
+     */
+    private fun fueraDeHorario(dia: DayOfWeek, inicio: LocalTime, numeroClases: Int): String? {
+        val horario = preferenciasHorario?.obtenerHorario() ?: return null
+        if (horario.estaVacio()) return null
+        val minutos = numeroClases * HorarioSemanal.MINUTOS_POR_CLASE
+        if (horario.cabeEnHorario(dia, inicio, minutos)) return null
+        val nombreDia = HorarioSemanal.NOMBRES_DIA[dia]?.lowercase().orEmpty()
+        val franjas = horario.franjasDe(dia)
+        if (franjas.isEmpty()) return "El $nombreDia no está en tu horario de trabajo."
+        val fin = inicio.plusMinutes(minutos.toLong())
+        val rangos = franjas.joinToString(", ") {
+            "${FranjaHoraria.hhmm(it.inicio)}–${FranjaHoraria.hhmm(it.fin)}"
+        }
+        return "La clase termina a las ${FranjaHoraria.hhmm(fin)} y se sale de " +
+            "tu horario del $nombreDia ($rangos)."
     }
 
     /**
