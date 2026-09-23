@@ -83,95 +83,6 @@ import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
-class CalendarioViewModel(
-    private val sesionRepo: SesionRepository,
-    alumnoRepo: AlumnoRepository,
-    vehiculoRepo: VehiculoRepository,
-    private val prefsDiasBloqueados: PreferenciasDiasBloqueados,
-    private val disponibilidad: DisponibilidadRepository
-) : ViewModel() {
-
-    /** Días congelados: no se ofrecen en la página de reservas. */
-    val diasBloqueados: StateFlow<Set<LocalDate>> = prefsDiasBloqueados.dias
-
-    /** Mensaje para el snackbar (resultado de congelar / descongelar). */
-    var aviso by mutableStateOf<String?>(null)
-        private set
-
-    fun avisoMostrado() { aviso = null }
-
-    /**
-     * Congela o descongela el día y republica la disponibilidad al instante: si
-     * no se republica, el alumno sigue viendo los bloques viejos hasta el
-     * próximo cambio en la agenda.
-     */
-    fun alternarBloqueo(fecha: LocalDate) {
-        val congelado = prefsDiasBloqueados.alternar(fecha)
-        aviso = if (congelado) {
-            "Día congelado. Los alumnos ya no lo ven libre en la web."
-        } else {
-            "Día descongelado. Vuelve a aparecer en la web."
-        }
-        viewModelScope.launch { runCatching { disponibilidad.publicar() } }
-    }
-
-    val sesiones: Flow<List<SesionConDetalle>> = sesionRepo.observarSesiones()
-    /** Todos los alumnos (incluye terminados). Útil para resolver la
-     *  selección al editar una sesión existente. */
-    val alumnos: Flow<List<AlumnoEntity>> = alumnoRepo.observarAlumnos()
-    /** Solo alumnos activos: lo que se ofrece en el dropdown para agendar
-     *  clases nuevas. Los terminados no aparecen. */
-    val alumnosActivos: Flow<List<AlumnoEntity>> = alumnoRepo.observarActivos()
-    val vehiculos: Flow<List<VehiculoEntity>> = vehiculoRepo.observarVehiculos()
-
-    suspend fun validarPicoYPlaca(vehiculoId: Long, fechaMillis: Long, ciudad: String) =
-        sesionRepo.validarPicoYPlaca(vehiculoId, fechaMillis, ciudad)
-
-    suspend fun validarChoqueHorario(
-        fechaInicioMillis: Long,
-        numeroClases: Int,
-        excluirId: Long
-    ): ResultadoChoque =
-        sesionRepo.validarChoqueHorario(fechaInicioMillis, numeroClases, excluirId)
-
-    suspend fun advertenciasDeTopes(
-        alumnoId: Long,
-        fechaInicioMillis: Long,
-        numeroClases: Int,
-        excluirId: Long,
-        tipo: TipoVehiculo
-    ): List<String> =
-        sesionRepo.advertenciasDeTopes(
-            alumnoId, fechaInicioMillis, numeroClases, excluirId, tipo
-        )
-
-    fun agendar(sesion: SesionEntity) {
-        viewModelScope.launch { sesionRepo.agendar(sesion) }
-    }
-
-    fun actualizar(sesion: SesionEntity) {
-        viewModelScope.launch { sesionRepo.actualizar(sesion) }
-    }
-
-    fun cancelar(sesionId: Long) {
-        viewModelScope.launch { sesionRepo.cancelar(sesionId) }
-    }
-
-    fun eliminar(sesionId: Long) {
-        viewModelScope.launch { sesionRepo.eliminar(sesionId) }
-    }
-
-    companion object {
-        fun factory(
-            s: SesionRepository,
-            a: AlumnoRepository,
-            v: VehiculoRepository,
-            b: PreferenciasDiasBloqueados,
-            d: DisponibilidadRepository
-        ) = viewModelFactory { initializer { CalendarioViewModel(s, a, v, b, d) } }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarioScreen(
@@ -370,7 +281,7 @@ fun CalendarioScreen(
 }
 
 @Composable
-private fun CabeceraDiaSeleccionado(
+internal fun CabeceraDiaSeleccionado(
     dia: LocalDate,
     nombreFestivo: String?,
     cantidadClases: Int,
@@ -418,11 +329,11 @@ private fun CabeceraDiaSeleccionado(
     }
 }
 
-private val formatoHora = SimpleDateFormat("hh:mm a", Locale("es", "CO"))
-private val formatoDiaLargo = SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO"))
+internal val formatoHora = SimpleDateFormat("hh:mm a", Locale("es", "CO"))
+internal val formatoDiaLargo = SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO"))
 
 /** Mensaje pre-redactado para recordarle la clase al alumno por WhatsApp. */
-private fun mensajeRecordatorio(nombre: String, s: SesionEntity): String {
+internal fun mensajeRecordatorio(nombre: String, s: SesionEntity): String {
     val dia = formatoDiaLargo.format(Date(s.fechaInicio))
     val hora = formatoHora.format(Date(s.fechaInicio))
     val emoji = if (s.tipoClase ==
@@ -435,7 +346,7 @@ private fun mensajeRecordatorio(nombre: String, s: SesionEntity): String {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SesionCard(
+internal fun SesionCard(
     detalle: SesionConDetalle,
     contacto: ContactoLauncher,
     onTomarEvidencia: () -> Unit,

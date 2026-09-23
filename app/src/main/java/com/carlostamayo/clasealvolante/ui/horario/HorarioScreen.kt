@@ -68,7 +68,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Día para el que se está agregando una franja nueva. */
-private data class AgregandoFranja(val dia: DayOfWeek)
+internal data class AgregandoFranja(val dia: DayOfWeek)
 
 /**
  * Pantalla de horarios, en dos pestañas:
@@ -234,160 +234,9 @@ fun HorarioScreen(
 // Pestaña 1: calendario con los bloques que ve el alumno
 // -----------------------------------------------------------------
 
-@Composable
-private fun PestanaCalendario(
-    slots: List<SlotDisponible>,
-    calculando: Boolean
-) {
-    val hoy = remember { LocalDate.now() }
-    var mes by remember { mutableStateOf(YearMonth.from(hoy)) }
-    var diaSeleccionado by remember { mutableStateOf(hoy) }
-
-    val porDia = remember(slots) { slots.groupBy { it.fecha } }
-    val ultimoDia = remember { hoy.plusDays(DisponibilidadRepository.DIAS_PUBLICADOS.toLong()) }
-    val delDia = porDia[diaSeleccionado].orEmpty()
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                MesCalendario(
-                    mesActual = mes,
-                    diaSeleccionado = diaSeleccionado,
-                    // El punto marca los días que tienen cupo disponible.
-                    diasConClases = porDia.keys,
-                    onMesAnterior = { mes = mes.minusMonths(1) },
-                    onMesSiguiente = { mes = mes.plusMonths(1) },
-                    onSeleccionDia = { diaSeleccionado = it }
-                )
-            }
-        }
-
-        item {
-            Text(
-                "El punto marca los días con cupo libre. Solo se publican los " +
-                    "próximos ${DisponibilidadRepository.DIAS_PUBLICADOS} días " +
-                    "(hasta el ${FMT_CORTO.format(ultimoDia)}).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        item {
-            Text(
-                FMT_LARGO.format(diaSeleccionado).replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        if (calculando) {
-            item { Text("Calculando disponibilidad…") }
-            return@LazyColumn
-        }
-
-        if (delDia.isEmpty()) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        motivoSinCupo(diaSeleccionado, hoy, ultimoDia),
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-            return@LazyColumn
-        }
-
-        // Carro y moto van separados: el alumno escoge uno u otro, y el Pico y
-        // Placa puede dejar libre solo uno de los dos.
-        for (tipo in listOf(TipoVehiculo.CARRO, TipoVehiculo.MOTO)) {
-            val delTipo = delDia.filter { it.tipo == tipo }.sortedBy { it.inicio }
-            if (delTipo.isEmpty()) continue
-
-            item {
-                Text(
-                    (if (tipo == TipoVehiculo.MOTO) "🏍 Moto" else "🚗 Carro") +
-                        " · ${delTipo.first().placa}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            items(delTipo, key = { "${tipo.name}-${it.inicio}" }) { slot ->
-                SlotCard(slot)
-            }
-        }
-
-        item { Spacer(Modifier.height(16.dp)) }
-    }
-}
-
-@Composable
-private fun SlotCard(slot: SlotDisponible) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    hora12(slot.inicio),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "Puede apartar de ${LimitesReserva.MIN_CLASES_POR_RESERVA} a " +
-                        "${slot.maxClases} clases " +
-                        "(${LimitesReserva.duracionTexto(LimitesReserva.MIN_CLASES_POR_RESERVA)}" +
-                        " a ${LimitesReserva.duracionTexto(slot.maxClases)})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                "hasta ${hora12(slot.inicio.plusMinutes(
-                    (slot.maxClases * HorarioSemanal.MINUTOS_POR_CLASE).toLong()
-                ))}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/**
- * Explica por qué un día no tiene cupo. Distinguir el motivo evita que el
- * instructor crea que la app está fallando cuando en realidad el día está
- * fuera de la ventana o es su día de descanso.
- */
-private fun motivoSinCupo(dia: LocalDate, hoy: LocalDate, ultimoDia: LocalDate): String = when {
-    dia.isBefore(hoy) -> "Ese día ya pasó."
-    dia.isAfter(ultimoDia) ->
-        "Ese día todavía no se publica. La página de reservas muestra los " +
-            "próximos ${DisponibilidadRepository.DIAS_PUBLICADOS} días."
-    else ->
-        "Sin cupo ese día. Puede ser porque es tu día libre, porque ya tienes " +
-            "las clases agendadas, porque tus vehículos están en Pico y Placa, " +
-            "o porque queda muy poco tiempo (se necesitan " +
-            "${DisponibilidadRepository.ANTICIPACION_MINIMA_HORAS} horas de " +
-            "anticipación)."
-}
-
-// -----------------------------------------------------------------
-// Pestaña 2: configuración de las franjas
-// -----------------------------------------------------------------
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PestanaHorarios(
+internal fun PestanaHorarios(
     horario: HorarioSemanal,
     margen: Int,
     modoPorTipo: Map<TipoVehiculo, ModoOferta>,
@@ -517,7 +366,7 @@ private fun PestanaHorarios(
     }
 }
 
-private fun etiquetaModo(modo: ModoOferta): String = when (modo) {
+internal fun etiquetaModo(modo: ModoOferta): String = when (modo) {
     ModoOferta.SIEMPRE -> "Siempre"
     ModoOferta.SOLO_DE_RESPALDO -> "Solo de respaldo"
     ModoOferta.NUNCA -> "Nunca"
@@ -528,7 +377,7 @@ private fun etiquetaModo(modo: ModoOferta): String = when (modo) {
  * respaldo" en ambos tipos (o "nunca" en los dos) deja al instructor sin saber
  * qué va a ver el alumno.
  */
-private fun avisoModos(modoPorTipo: Map<TipoVehiculo, ModoOferta>): String {
+internal fun avisoModos(modoPorTipo: Map<TipoVehiculo, ModoOferta>): String {
     val carro = modoPorTipo[TipoVehiculo.CARRO] ?: ModoOferta.SIEMPRE
     val moto = modoPorTipo[TipoVehiculo.MOTO] ?: ModoOferta.SIEMPRE
     if (carro == ModoOferta.NUNCA && moto == ModoOferta.NUNCA) {
@@ -556,14 +405,14 @@ private fun avisoModos(modoPorTipo: Map<TipoVehiculo, ModoOferta>): String {
     }
 }
 
-private val DIAS_EN_ORDEN = listOf(
+internal val DIAS_EN_ORDEN = listOf(
     DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY,
     DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY
 )
 
-private val FMT_LARGO: DateTimeFormatter =
+internal val FMT_LARGO: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale("es", "CO"))
-private val FMT_CORTO: DateTimeFormatter =
+internal val FMT_CORTO: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d 'de' MMMM", Locale("es", "CO"))
 
 /**
@@ -571,7 +420,7 @@ private val FMT_CORTO: DateTimeFormatter =
  * días libres se respetan: copiar un horario no debería hacer trabajar al
  * instructor un día que había marcado como descanso.
  */
-private fun copiarATodos(
+internal fun copiarATodos(
     preferencias: PreferenciasHorario,
     horario: HorarioSemanal,
     origen: DayOfWeek
@@ -584,7 +433,7 @@ private fun copiarATodos(
 }
 
 @Composable
-private fun DiaCard(
+internal fun DiaCard(
     dia: DayOfWeek,
     franjas: List<FranjaHoraria>,
     onAgregar: () -> Unit,
@@ -658,13 +507,13 @@ private fun DiaCard(
  * referencia para el instructor: el número real depende de lo ya agendado y
  * del margen entre alumnos.
  */
-private fun cuantasClases(franja: FranjaHoraria): Int =
+internal fun cuantasClases(franja: FranjaHoraria): Int =
     franja.duracionMinutos / HorarioSemanal.MINUTOS_POR_CLASE
 
-private fun textoFranja(franja: FranjaHoraria): String =
+internal fun textoFranja(franja: FranjaHoraria): String =
     "${hora12(franja.inicio)} a ${hora12(franja.fin)}"
 
-private fun hora12(hora: LocalTime): String {
+internal fun hora12(hora: LocalTime): String {
     val h12 = when {
         hora.hour == 0 -> 12
         hora.hour > 12 -> hora.hour - 12
@@ -672,85 +521,4 @@ private fun hora12(hora: LocalTime): String {
     }
     val sufijo = if (hora.hour < 12) "a. m." else "p. m."
     return "$h12:${hora.minute.toString().padStart(2, '0')} $sufijo"
-}
-
-/**
- * Pide inicio y fin en dos pasos con el mismo [TimePicker]. Valida que la
- * franja quede al derecho y que quepa por lo menos la reserva mínima.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FranjaDialog(
-    dia: DayOfWeek,
-    onConfirmar: (FranjaHoraria) -> Unit,
-    onCancelar: () -> Unit
-) {
-    var inicio by remember { mutableStateOf<LocalTime?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    // Un solo estado para los dos pasos: al pasar a "fin" el reloj arranca
-    // donde quedó el inicio, que es justo lo que se quiere ajustar.
-    val estado = rememberTimePickerState(
-        initialHour = 7,
-        initialMinute = 0,
-        is24Hour = false
-    )
-
-    val minimoMinutos =
-        LimitesReserva.MIN_CLASES_POR_RESERVA * HorarioSemanal.MINUTOS_POR_CLASE
-    val nombreDia = HorarioSemanal.NOMBRES_DIA[dia] ?: dia.name
-
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = {
-            Text(
-                if (inicio == null) "$nombreDia: ¿a qué hora empiezas?"
-                else "$nombreDia: ¿a qué hora terminas?"
-            )
-        },
-        text = {
-            Column {
-                inicio?.let {
-                    Text(
-                        "Empiezas a las ${hora12(it)}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                TimePicker(state = estado)
-                error?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val elegida = LocalTime.of(estado.hour, estado.minute)
-                val yaTieneInicio = inicio
-                if (yaTieneInicio == null) {
-                    inicio = elegida
-                    error = null
-                    return@Button
-                }
-                val franja = FranjaHoraria(yaTieneInicio, elegida)
-                // Una franja donde no cabe la reserva mínima no le sirve a nadie.
-                if (franja.duracionMinutos < minimoMinutos) {
-                    error = "La franja debe durar al menos " +
-                        "${LimitesReserva.duracionTexto(
-                            LimitesReserva.MIN_CLASES_POR_RESERVA
-                        )} (la reserva más corta)."
-                    return@Button
-                }
-                onConfirmar(franja)
-            }) {
-                Text(if (inicio == null) "Siguiente" else "Guardar")
-            }
-        },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
-    )
 }

@@ -80,55 +80,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AlumnoDetalleViewModel(
-    private val alumnoRepo: AlumnoRepository,
-    sesionRepo: SesionRepository,
-    pagoRepo: com.carlostamayo.clasealvolante.data.repository.PagoRepository,
-    claseTeoriaRepo: com.carlostamayo.clasealvolante.data.repository.ClaseTeoriaRepository,
-    alumnoId: Long
-) : ViewModel() {
-    val alumno = alumnoRepo.observarAlumno(alumnoId)
-    val sesiones = sesionRepo.observarSesionesDeAlumno(alumnoId)
-    val conteo = alumnoRepo.clasesPorTipo(alumnoId)
-    val totalPagado = pagoRepo.totalPorAlumno(alumnoId)
-    val clasesTeoria = claseTeoriaRepo.observarPorAlumno(alumnoId)
-
-    fun marcarTerminado(alumno: AlumnoEntity, terminado: Boolean) {
-        viewModelScope.launch { alumnoRepo.marcarTerminado(alumno, terminado) }
-    }
-
-    /**
-     * Marca/desmarca una etapa del checklist actualizando el bitmask y la
-     * fecha: cada vez que se pulsa para marcar se guarda el momento actual;
-     * al desmarcar se borra la fecha de esa etapa.
-     */
-    fun cambiarEtapa(alumno: AlumnoEntity, etapa: EtapaAlumno, completada: Boolean) {
-        viewModelScope.launch {
-            val fechas = fechasDeEtapas(alumno.etapasFechas).toMutableMap()
-            if (completada) fechas[etapa.orden] = System.currentTimeMillis()
-            else fechas.remove(etapa.orden)
-            alumnoRepo.actualizar(
-                alumno.copy(
-                    etapas = etapa.aplicar(alumno.etapas, completada),
-                    etapasFechas = serializarFechasEtapas(fechas)
-                )
-            )
-        }
-    }
-
-    companion object {
-        fun factory(
-            a: AlumnoRepository,
-            s: SesionRepository,
-            p: com.carlostamayo.clasealvolante.data.repository.PagoRepository,
-            c: com.carlostamayo.clasealvolante.data.repository.ClaseTeoriaRepository,
-            alumnoId: Long
-        ) = viewModelFactory {
-            initializer { AlumnoDetalleViewModel(a, s, p, c, alumnoId) }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlumnoDetalleScreen(
@@ -314,7 +265,7 @@ fun AlumnoDetalleScreen(
 }
 
 @Composable
-private fun AvisoRefuerzo() {
+internal fun AvisoRefuerzo() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -334,7 +285,7 @@ private fun AvisoRefuerzo() {
 }
 
 @Composable
-private fun ChecklistEtapas(
+internal fun ChecklistEtapas(
     alumno: AlumnoEntity,
     onCambiar: (EtapaAlumno, Boolean) -> Unit
 ) {
@@ -416,7 +367,7 @@ private fun ChecklistEtapas(
 }
 
 @Composable
-private fun CabeceraAlumno(
+internal fun CabeceraAlumno(
     alumno: AlumnoEntity,
     conteo: com.carlostamayo.clasealvolante.data.repository.ConteoClases,
     totalPagado: Long
@@ -518,16 +469,16 @@ private fun CabeceraAlumno(
     }
 }
 
-private fun formatoCopDetalle(valor: Long): String =
+internal fun formatoCopDetalle(valor: Long): String =
     java.text.NumberFormat.getCurrencyInstance(Locale("es", "CO"))
         .apply { maximumFractionDigits = 0 }.format(valor)
 
-private val fmt = SimpleDateFormat("EEE dd MMM yyyy, hh:mm a", Locale("es", "CO"))
-private val fmtEtapa = SimpleDateFormat("dd MMM yyyy · hh:mm a", Locale("es", "CO"))
-private val fmtRegistro = SimpleDateFormat("dd MMM yyyy", Locale("es", "CO"))
+internal val fmt = SimpleDateFormat("EEE dd MMM yyyy, hh:mm a", Locale("es", "CO"))
+internal val fmtEtapa = SimpleDateFormat("dd MMM yyyy · hh:mm a", Locale("es", "CO"))
+internal val fmtRegistro = SimpleDateFormat("dd MMM yyyy", Locale("es", "CO"))
 
 @Composable
-private fun SesionHistorialCard(detalle: SesionConDetalle) {
+internal fun SesionHistorialCard(detalle: SesionConDetalle) {
     val s = detalle.sesion
     var ampliada by remember { mutableStateOf(false) }
 
@@ -558,71 +509,4 @@ private fun SesionHistorialCard(detalle: SesionConDetalle) {
     if (ampliada && s.fotoEvidenciaPath != null) {
         VisorEvidencia(path = s.fotoEvidenciaPath, onCerrar = { ampliada = false })
     }
-}
-
-@Composable
-private fun EvidenciaThumb(path: String?, onClick: () -> Unit) {
-    val bitmap by cargarBitmap(path)
-    val baseModifier = Modifier
-        .size(72.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant)
-    val clickableModifier = if (bitmap != null) baseModifier.clickable(onClick = onClick)
-    else baseModifier
-    Box(modifier = clickableModifier, contentAlignment = Alignment.Center) {
-        val bmp = bitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = "Evidencia",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-            )
-        } else {
-            Text("Sin\nfoto", style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
-
-@Composable
-private fun VisorEvidencia(path: String, onCerrar: () -> Unit) {
-    val bitmap by cargarBitmap(path)
-    AlertDialog(
-        onDismissRequest = onCerrar,
-        title = { Text("Evidencia") },
-        text = {
-            val bmp = bitmap
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp,
-                    contentDescription = "Evidencia ampliada",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(320.dp)
-                )
-            } else {
-                Text("No se pudo cargar la imagen.")
-            }
-        },
-        confirmButton = { TextButton(onClick = onCerrar) { Text("Cerrar") } }
-    )
-}
-
-/**
- * Decodifica la foto de evidencia desde disco con un sample size razonable
- * para no cargar bitmaps gigantes en memoria. Devuelve un State para que el
- * caller se recomponga cuando termine la carga.
- */
-@Composable
-private fun cargarBitmap(path: String?): androidx.compose.runtime.State<ImageBitmap?> {
-    val state = remember(path) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(path) {
-        if (path.isNullOrBlank()) { state.value = null; return@LaunchedEffect }
-        val archivo = File(path)
-        if (!archivo.exists()) { state.value = null; return@LaunchedEffect }
-        val opciones = BitmapFactory.Options().apply { inSampleSize = 2 }
-        state.value = runCatching {
-            BitmapFactory.decodeFile(archivo.absolutePath, opciones)?.asImageBitmap()
-        }.getOrNull()
-    }
-    return state
 }

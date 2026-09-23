@@ -1,0 +1,183 @@
+package com.carlostamayo.clasealvolante.ui.pagos
+
+import com.carlostamayo.clasealvolante.domain.cuenta.Deudor
+import com.carlostamayo.clasealvolante.domain.cuenta.CuentaAlumno
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Payments
+import com.carlostamayo.clasealvolante.ui.common.EmptyState
+import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.local.entity.MetodoPago
+import com.carlostamayo.clasealvolante.data.local.entity.PagoEntity
+import com.carlostamayo.clasealvolante.data.local.relation.PagoConAlumno
+import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
+import com.carlostamayo.clasealvolante.data.repository.PagoRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FormularioPagoDialog(
+    titulo: String,
+    alumnos: List<AlumnoEntity>,
+    pagoInicial: PagoEntity?,
+    onConfirmar: (Long, Long, String, MetodoPago) -> Unit,
+    onEliminar: (() -> Unit)?,
+    onCancelar: () -> Unit
+) {
+    // Al abrir el diálogo, si estamos editando, precargamos los campos con los
+    // datos actuales del pago (se resuelve el alumno por id).
+    var alumnoSel by remember(pagoInicial?.id) {
+        mutableStateOf(
+            pagoInicial?.let { p -> alumnos.firstOrNull { it.id == p.alumnoId } }
+        )
+    }
+    var montoTexto by remember(pagoInicial?.id) {
+        mutableStateOf(pagoInicial?.monto?.toString() ?: "")
+    }
+    var concepto by remember(pagoInicial?.id) {
+        mutableStateOf(pagoInicial?.concepto ?: "")
+    }
+    var metodo by remember(pagoInicial?.id) {
+        mutableStateOf(pagoInicial?.metodo ?: MetodoPago.EFECTIVO)
+    }
+    var expandido by remember { mutableStateOf(false) }
+
+    val monto = montoTexto.filter { it.isDigit() }.toLongOrNull()
+    val valido = alumnoSel != null && monto != null && monto > 0
+
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(titulo) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExposedDropdownMenuBox(
+                    expanded = expandido,
+                    onExpandedChange = { expandido = !expandido }
+                ) {
+                    OutlinedTextField(
+                        value = alumnoSel?.nombre ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Alumno") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandido,
+                        onDismissRequest = { expandido = false }
+                    ) {
+                        alumnos.forEach { a ->
+                            DropdownMenuItem(
+                                text = { Text(a.nombre) },
+                                onClick = { alumnoSel = a; expandido = false }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = montoTexto,
+                    onValueChange = { montoTexto = it.filter { c -> c.isDigit() } },
+                    label = { Text("Monto (COP)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = concepto,
+                    onValueChange = { concepto = it },
+                    label = { Text("Concepto (opcional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetodoPago.values().forEach { m ->
+                        FilterChip(
+                            selected = metodo == m,
+                            onClick = { metodo = m },
+                            label = { Text(etiquetaMetodo(m)) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmar(alumnoSel!!.id, monto!!, concepto, metodo) },
+                enabled = valido
+            ) { Text("Guardar") }
+        },
+        dismissButton = {
+            Row {
+                if (onEliminar != null) {
+                    TextButton(
+                        onClick = onEliminar,
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) { Text("Eliminar") }
+                }
+                TextButton(onClick = onCancelar) { Text("Cancelar") }
+            }
+        }
+    )
+}

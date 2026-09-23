@@ -71,110 +71,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val LOCALE_CO = Locale("es", "CO")
-
-/** Alumno activo con saldo pendiente (paquete − pagado). */
-class PagosViewModel(
-    private val pagoRepo: PagoRepository,
-    private val alumnoRepo: AlumnoRepository
-) : ViewModel() {
-
-    private val mesActual = MutableStateFlow(YearMonth.now())
-    val mes: Flow<YearMonth> = mesActual
-
-    val alumnos: Flow<List<AlumnoEntity>> = alumnoRepo.observarAlumnos()
-
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val pagosDelMes: Flow<List<PagoConAlumno>> =
-        mesActual.flatMapLatest { pagoRepo.observarMes(it) }
-
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val totalDelMes: Flow<Long> =
-        mesActual.flatMapLatest { pagoRepo.totalMes(it) }
-
-    /** Total del mes anterior al seleccionado, para comparar. */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val totalMesAnterior: Flow<Long> =
-        mesActual.flatMapLatest { pagoRepo.totalMes(it.minusMonths(1)) }
-
-    /**
-     * Alumnos activos con paquete definido y saldo pendiente: valorPaquete
-     * menos lo pagado históricamente. Ordenados de mayor a menor deuda.
-     */
-    val deudores: Flow<List<Deudor>> = kotlinx.coroutines.flow.combine(
-        alumnoRepo.observarActivos(),
-        pagoRepo.totalesPorAlumno()
-    ) { activos, totales ->
-        CuentaAlumno.deudores(activos, totales.associate { it.alumnoId to it.total })
-    }
-
-    /**
-     * Alumnos que terminaron su proceso en el mes seleccionado. Se filtra en
-     * memoria (no es una lista grande y evita un DAO nuevo): mira el
-     * `terminadoAt` y compara con el rango del mes actual.
-     */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val terminadosDelMes: Flow<List<AlumnoEntity>> =
-        mesActual.flatMapLatest { ym ->
-            alumnoRepo.observarTerminados().map { lista ->
-                val zona = ZoneId.systemDefault()
-                lista.filter { a ->
-                    val t = a.terminadoAt ?: return@filter false
-                    val mesDe = Instant.ofEpochMilli(t).atZone(zona).let {
-                        YearMonth.of(it.year, it.month)
-                    }
-                    mesDe == ym
-                }.sortedByDescending { it.terminadoAt ?: 0L }
-            }
-        }
-
-    fun mesAnterior() { mesActual.value = mesActual.value.minusMonths(1) }
-    fun mesSiguiente() { mesActual.value = mesActual.value.plusMonths(1) }
-
-    fun registrar(alumnoId: Long, monto: Long, concepto: String, metodo: MetodoPago) {
-        viewModelScope.launch {
-            pagoRepo.guardar(
-                PagoEntity(
-                    alumnoId = alumnoId,
-                    monto = monto,
-                    fecha = System.currentTimeMillis(),
-                    concepto = concepto,
-                    metodo = metodo
-                )
-            )
-        }
-    }
-
-    /** Reemplaza los campos editables del pago preservando id, fecha y firebaseId. */
-    fun editar(
-        original: PagoEntity,
-        alumnoId: Long,
-        monto: Long,
-        concepto: String,
-        metodo: MetodoPago
-    ) {
-        viewModelScope.launch {
-            pagoRepo.actualizar(
-                original.copy(
-                    alumnoId = alumnoId,
-                    monto = monto,
-                    concepto = concepto,
-                    metodo = metodo
-                )
-            )
-        }
-    }
-
-    fun eliminar(pago: PagoEntity) {
-        viewModelScope.launch { pagoRepo.eliminar(pago) }
-    }
-
-    companion object {
-        fun factory(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) = viewModelFactory {
-            initializer { PagosViewModel(pagoRepo, alumnoRepo) }
-        }
-    }
-}
+internal val LOCALE_CO = Locale("es", "CO")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -322,7 +219,7 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
 }
 
 @Composable
-private fun SelectorMes(mes: YearMonth, onAnterior: () -> Unit, onSiguiente: () -> Unit) {
+internal fun SelectorMes(mes: YearMonth, onAnterior: () -> Unit, onSiguiente: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -341,7 +238,7 @@ private fun SelectorMes(mes: YearMonth, onAnterior: () -> Unit, onSiguiente: () 
 }
 
 @Composable
-private fun ResumenMes(total: Long, cantidad: Int, totalAnterior: Long) {
+internal fun ResumenMes(total: Long, cantidad: Int, totalAnterior: Long) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -369,7 +266,7 @@ private fun ResumenMes(total: Long, cantidad: Int, totalAnterior: Long) {
 }
 
 @Composable
-private fun PagoCard(item: PagoConAlumno, onClick: () -> Unit) {
+internal fun PagoCard(item: PagoConAlumno, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -398,7 +295,7 @@ private fun PagoCard(item: PagoConAlumno, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DeudorCard(d: Deudor) {
+internal fun DeudorCard(d: Deudor) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -429,7 +326,7 @@ private fun DeudorCard(d: Deudor) {
 }
 
 @Composable
-private fun TerminadoCard(alumno: AlumnoEntity) {
+internal fun TerminadoCard(alumno: AlumnoEntity) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -468,131 +365,20 @@ private fun TerminadoCard(alumno: AlumnoEntity) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FormularioPagoDialog(
-    titulo: String,
-    alumnos: List<AlumnoEntity>,
-    pagoInicial: PagoEntity?,
-    onConfirmar: (Long, Long, String, MetodoPago) -> Unit,
-    onEliminar: (() -> Unit)?,
-    onCancelar: () -> Unit
-) {
-    // Al abrir el diálogo, si estamos editando, precargamos los campos con los
-    // datos actuales del pago (se resuelve el alumno por id).
-    var alumnoSel by remember(pagoInicial?.id) {
-        mutableStateOf(
-            pagoInicial?.let { p -> alumnos.firstOrNull { it.id == p.alumnoId } }
-        )
-    }
-    var montoTexto by remember(pagoInicial?.id) {
-        mutableStateOf(pagoInicial?.monto?.toString() ?: "")
-    }
-    var concepto by remember(pagoInicial?.id) {
-        mutableStateOf(pagoInicial?.concepto ?: "")
-    }
-    var metodo by remember(pagoInicial?.id) {
-        mutableStateOf(pagoInicial?.metodo ?: MetodoPago.EFECTIVO)
-    }
-    var expandido by remember { mutableStateOf(false) }
-
-    val monto = montoTexto.filter { it.isDigit() }.toLongOrNull()
-    val valido = alumnoSel != null && monto != null && monto > 0
-
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(titulo) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ExposedDropdownMenuBox(
-                    expanded = expandido,
-                    onExpandedChange = { expandido = !expandido }
-                ) {
-                    OutlinedTextField(
-                        value = alumnoSel?.nombre ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Alumno") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expandido,
-                        onDismissRequest = { expandido = false }
-                    ) {
-                        alumnos.forEach { a ->
-                            DropdownMenuItem(
-                                text = { Text(a.nombre) },
-                                onClick = { alumnoSel = a; expandido = false }
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = montoTexto,
-                    onValueChange = { montoTexto = it.filter { c -> c.isDigit() } },
-                    label = { Text("Monto (COP)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = concepto,
-                    onValueChange = { concepto = it },
-                    label = { Text("Concepto (opcional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetodoPago.values().forEach { m ->
-                        FilterChip(
-                            selected = metodo == m,
-                            onClick = { metodo = m },
-                            label = { Text(etiquetaMetodo(m)) }
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmar(alumnoSel!!.id, monto!!, concepto, metodo) },
-                enabled = valido
-            ) { Text("Guardar") }
-        },
-        dismissButton = {
-            Row {
-                if (onEliminar != null) {
-                    TextButton(
-                        onClick = onEliminar,
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) { Text("Eliminar") }
-                }
-                TextButton(onClick = onCancelar) { Text("Cancelar") }
-            }
-        }
-    )
-}
-
-private fun formatoCop(valor: Long): String =
+internal fun formatoCop(valor: Long): String =
     NumberFormat.getCurrencyInstance(LOCALE_CO).apply { maximumFractionDigits = 0 }.format(valor)
 
-private fun formatoFecha(millis: Long): String =
+internal fun formatoFecha(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("dd MMM", LOCALE_CO))
 
-private fun etiquetaMes(mes: YearMonth): String {
+internal fun etiquetaMes(mes: YearMonth): String {
     val nombre = mes.month.getDisplayName(TextStyle.FULL, LOCALE_CO)
         .replaceFirstChar { it.uppercase(LOCALE_CO) }
     return "$nombre ${mes.year}"
 }
 
-private fun etiquetaMetodo(m: MetodoPago): String = when (m) {
+internal fun etiquetaMetodo(m: MetodoPago): String = when (m) {
     MetodoPago.EFECTIVO -> "Efectivo"
     MetodoPago.TRANSFERENCIA -> "Transferencia"
     MetodoPago.TARJETA -> "Tarjeta"
