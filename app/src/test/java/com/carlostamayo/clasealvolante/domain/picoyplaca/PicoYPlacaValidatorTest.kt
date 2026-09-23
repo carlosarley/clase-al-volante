@@ -1,6 +1,8 @@
 package com.carlostamayo.clasealvolante.domain.picoyplaca
 
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -124,4 +126,14 @@ class PicoYPlacaValidatorTest {
 
     private fun validar(placa: String, fecha: LocalDate) =
         PicoYPlacaValidator.validar(placa, fecha, "Bogotá", TipoVehiculo.CARRO)
+
+    @Test
+    fun `los digitos del dia salen de la misma regla que valida`() {
+        assertEquals(setOf(6, 7, 8, 9, 0), PicoYPlacaValidator.digitosRestringidos(diaImpar, "Bogotá"))
+        assertEquals(setOf(1, 2, 3, 4, 5), PicoYPlacaValidator.digitosRestringidos(diaPar, "bogotá "))
+        // Sábado: no hay Pico y Placa.
+        assertNull(PicoYPlacaValidator.digitosRestringidos(LocalDate.of(2026, 9, 19), "Bogotá"))
+        // Ciudad sin regla configurada.
+        assertNull(PicoYPlacaValidator.digitosRestringidos(diaImpar, "Pasto"))
+    }
 }

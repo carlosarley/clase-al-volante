@@ -36,6 +36,17 @@ object PicoYPlacaValidator {
         reglas = nuevas.associateBy { it.ciudad.trim().uppercase() }
     }
 
+    /**
+     * Dígitos finales de placa con restricción ese día en esa ciudad, para
+     * carros. Null si ese día no hay Pico y Placa (no hay regla para la
+     * ciudad, fin de semana o festivo).
+     */
+    fun digitosRestringidos(fecha: LocalDate, ciudad: String): Set<Int>? {
+        val regla = reglas[ciudad.trim().uppercase()] ?: return null
+        if (!regla.aplicaEn(fecha) || FestivosColombia.esFestivo(fecha)) return null
+        return regla.digitosRestringidos(fecha)
+    }
+
     fun validar(
         placa: String,
         fecha: LocalDate,
