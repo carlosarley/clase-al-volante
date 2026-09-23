@@ -1,5 +1,9 @@
 package com.carlostamayo.clasealvolante.ui.paywall
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,13 +37,27 @@ fun LicenseGate(
     val estado by container.billingManager.estado.collectAsState()
     val pausadaHasta by PublicidadPausada.hastaMillis.collectAsState()
 
+    val pausada = pausadaHasta > System.currentTimeMillis()
+    val conBanner = estado is LicenseState.Inactiva && !LicenciaVitalicia.tiene() && !pausada
     Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // Con el banner abajo, la barra de navegación del sistema queda debajo
+        // del banner y no del contenido: se marca como consumida para que la
+        // barra de pestañas no deje un hueco vacío encima del anuncio.
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(
+                    if (conBanner) Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                    else Modifier
+                )
+        ) {
             contenido()
         }
-        val pausada = pausadaHasta > System.currentTimeMillis()
-        if (estado is LicenseState.Inactiva && !LicenciaVitalicia.tiene() && !pausada) {
-            BannerPublicidad(onQuitarPublicidad = onQuitarPublicidad)
+        if (conBanner) {
+            Box(Modifier.navigationBarsPadding()) {
+                BannerPublicidad(onQuitarPublicidad = onQuitarPublicidad)
+            }
         }
     }
 }
