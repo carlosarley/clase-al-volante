@@ -33,6 +33,23 @@ jobs:
       - name: google-services.json de ejemplo
         run: cp ci/google-services.ejemplo.json app/google-services.json
 
+      # Robolectric baja una imagen de Android (~200 MB) la primera vez. Se
+      # guarda en caché y se descarga aparte, con reintentos, porque si la
+      # conexión se corta a mitad de las pruebas fallan sin ser culpa del código.
+      - name: Caché de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.16-sdk34
+
+      - name: Descargar Android para Robolectric
+        run: |
+          for intento in 1 2 3; do
+            mvn -q dependency:get               -Dartifact=org.robolectric:android-all-instrumented:14-robolectric-10818077-i7               && exit 0
+            sleep 15
+          done
+          exit 1
+
       - name: Pruebas unitarias
         run: ./gradlew testDebugUnitTest --stacktrace
 
