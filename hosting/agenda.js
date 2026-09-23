@@ -185,6 +185,7 @@ async function cargarDisponibilidad() {
   }
 
   leerConfig(snap);
+  pintarSaldo();
   pintarReglaTopes();
 
   // Descartamos los días que ya pasaron: el instructor pudo no abrir la app en
@@ -270,6 +271,121 @@ function textoDuracion(numeroClases) {
 }
 
 // -----------------------------------------------------------------
+// Saldo del paquete
+// -----------------------------------------------------------------
+
+/**
+ * "Te quedan 5 clases de carro". Si le queda menos del mínimo por reserva ya
+ * no puede apartarlas solo desde aquí, así que se le dice que hable con su
+ * instructor en vez de dejarlo buscando un horario que no va a aparecer.
+ */
+function pintarSaldo() {
+  const el = document.getElementById("saldo");
+  if (!el || !acceso) return;
+  el.innerHTML = "";
+  for (const tipo of acceso.tipos) {
+    const n = acceso.restantes?.[tipo];
+    if (!Number.isInteger(n)) continue;
+    const nombre = tipo === "MOTO" ? "moto" : "carro";
+    const fila = document.createElement("div");
+    fila.className = "saldo-fila" + (n < config.minClasesPorReserva ? " saldo-bajo" : "");
+
+    const icono = document.createElement("span");
+    icono.className = "saldo-icono";
+    icono.setAttribute("aria-hidden", "true");
+    icono.textContent = tipo === "MOTO" ? "🏍" : "🚗";
+    fila.appendChild(icono);
+
+    const texto = document.createElement("span");
+    if (n === 0) {
+      texto.textContent = `Ya apartaste todas tus clases de ${nombre}.`;
+    } else if (n < config.minClasesPorReserva) {
+      texto.textContent =
+        `Te queda ${n} clase de ${nombre}. Escríbele a tu instructor para agendarla.`;
+    } else {
+      texto.append("Te quedan ");
+      const fuerte = document.createElement("strong");
+      fuerte.textContent = `${n} clases`;
+      texto.append(fuerte, ` de ${nombre}.`);
+    }
+    fila.appendChild(texto);
+    el.appendChild(fila);
+  }
+  el.hidden = el.childElementCount === 0;
+}
+
+// -----------------------------------------------------------------
+// Agregar al calendario del alumno
+// -----------------------------------------------------------------
+
+/** "2026-09-23" + "07:00" → Date en hora de Colombia (UTC-5, sin horario de verano). */
+function fechaColombia(fecha, hhmm) {
+  return new Date(`${fecha}T${hhmm}:00-05:00`);
+}
+
+/** Date → "20260923T120000Z". */
+function formatoUtcIcs(d) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+/**
+ * Botones para guardar la clase en Google Calendar o en cualquier calendario
+ * (archivo .ics). Si la reserva aún no está confirmada, el título lo dice.
+ */
+function enlacesCalendario({ fecha, inicio, numeroClases, tipo, porConfirmar, compacto }) {
+  const desde = fechaColombia(fecha, inicio);
+  const hasta = new Date(desde.getTime() + numeroClases * config.minutosPorClase * 60000);
+  const titulo = (tipo === "MOTO" ? "Clase de moto" : "Clase de manejo") +
+    (porConfirmar ? " (por confirmar)" : "");
+  const detalle = `${numeroClases} clases (${textoDuracion(numeroClases)}). ` +
+    `Estar listo desde las ${textoHora(sumarMinutos(inicio, -config.minutosListoAntes))}.`;
+
+  const google = new URL("https://calendar.google.com/calendar/render");
+  google.searchParams.set("action", "TEMPLATE");
+  google.searchParams.set("text", titulo);
+  google.searchParams.set("dates", `${formatoUtcIcs(desde)}/${formatoUtcIcs(hasta)}`);
+  google.searchParams.set("details", detalle);
+
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Clase al Volante//ES",
+    "BEGIN:VEVENT",
+    `UID:${fecha}-${inicio.replace(":", "")}-${token}@clase-al-volante`,
+    `DTSTAMP:${formatoUtcIcs(new Date())}`,
+    `DTSTART:${formatoUtcIcs(desde)}`,
+    `DTEND:${formatoUtcIcs(hasta)}`,
+    `SUMMARY:${titulo}`,
+    `DESCRIPTION:${detalle}`,
+    "BEGIN:VALARM",
+    "TRIGGER:-PT60M",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${titulo}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+
+  const cont = document.createElement("div");
+  cont.className = "calendario-links" + (compacto ? " compacto" : "");
+
+  const aGoogle = document.createElement("a");
+  aGoogle.href = google.toString();
+  aGoogle.target = "_blank";
+  aGoogle.rel = "noopener";
+  aGoogle.textContent = compacto ? "📅 Google Calendar" : "📅 Agregar a Google Calendar";
+  cont.appendChild(aGoogle);
+
+  const aIcs = document.createElement("a");
+  aIcs.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  aIcs.download = `clase-${fecha}.ics`;
+  aIcs.textContent = compacto ? "Otro calendario" : "Descargar para otro calendario";
+  cont.appendChild(aIcs);
+
+  return cont;
+}
+
+// -----------------------------------------------------------------
 // Clases ya agendadas (y petición de cancelación)
 // -----------------------------------------------------------------
 
@@ -318,6 +434,15 @@ function filaClase(clase) {
     (clase.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
     ` · ${n} clases (${textoDuracion(n)})`;
   detalle.appendChild(duracion);
+
+  detalle.appendChild(enlacesCalendario({
+    fecha: clase.fecha,
+    inicio: clase.inicio,
+    numeroClases: n,
+    tipo: clase.tipo,
+    porConfirmar: false,
+    compacto: true
+  }));
 
   fila.appendChild(detalle);
 
@@ -810,7 +935,15 @@ elFormulario?.addEventListener("submit", async (ev) => {
       textoDuracion(numeroClases) + ") el " + textoDia(seleccion.fecha) +
       " a las " + textoHora(seleccion.inicio) +
       ". Tu instructor te confirma por WhatsApp.";
+    elExito.appendChild(enlacesCalendario({
+      fecha: seleccion.fecha,
+      inicio: seleccion.inicio,
+      numeroClases,
+      tipo: seleccion.tipo,
+      porConfirmar: true
+    }));
     elExito.hidden = false;
+    pintarSaldo();
   } catch (e) {
     console.error(e);
     // Los errores de Firebase traen un `code`: a esos NO les mostramos el texto
