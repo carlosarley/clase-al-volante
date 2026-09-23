@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.data.repository
 
+import com.carlostamayo.clasealvolante.domain.cuenta.CuentaAlumno
 import android.content.Context
 import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
@@ -351,17 +352,12 @@ class SesionRepository(
     private suspend fun verificarAutoTerminado(alumnoId: Long) {
         val alumno = alumnoDao.porIdOnce(alumnoId) ?: return
         if (alumno.terminado) return
-        val totalAsignadas = alumno.clasesAsignadasCarro + alumno.clasesAsignadasMoto
-        if (totalAsignadas <= 0) return
-
-        val tomadasCarro = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.CARRO.name)
-        val tomadasMoto = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.MOTO.name)
-        val consumidasCarro = alumno.clasesPreviasCarro + tomadasCarro
-        val consumidasMoto = alumno.clasesPreviasMoto + tomadasMoto
-
-        val cumpleCarro = consumidasCarro >= alumno.clasesAsignadasCarro
-        val cumpleMoto = consumidasMoto >= alumno.clasesAsignadasMoto
-        if (cumpleCarro && cumpleMoto) {
+        val completo = CuentaAlumno.completoSuPaquete(
+            alumno,
+            tomadasEnAppCarro = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.CARRO.name),
+            tomadasEnAppMoto = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.MOTO.name)
+        )
+        if (completo) {
             alumnoDao.actualizar(
                 alumno.copy(
                     terminado = true,

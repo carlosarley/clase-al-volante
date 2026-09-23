@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.util
 
+import com.carlostamayo.clasealvolante.domain.cuenta.SaldoDinero
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -87,7 +88,8 @@ object ReportePdf {
         escritor.espacio()
 
         // --- Dinero ---
-        if (alumno.valorPaquete > 0 || totalPagado > 0) {
+        val dinero = SaldoDinero(alumno.valorPaquete, totalPagado)
+        if (dinero.hayMovimiento) {
             escritor.seccion("Pagos")
             val cop = NumberFormat.getCurrencyInstance(LOCALE_CO)
                 .apply { maximumFractionDigits = 0 }
@@ -95,11 +97,10 @@ object ReportePdf {
                 escritor.texto("Valor del paquete: ${cop.format(alumno.valorPaquete)}")
             }
             escritor.texto("Total pagado: ${cop.format(totalPagado)}")
-            if (alumno.valorPaquete > 0) {
-                val saldo = (alumno.valorPaquete - totalPagado).coerceAtLeast(0)
+            if (dinero.tienePaquete) {
                 escritor.texto(
-                    if (saldo == 0L) "Paquete pagado por completo."
-                    else "Saldo pendiente: ${cop.format(saldo)}"
+                    if (dinero.pagadoCompleto) "Paquete pagado por completo."
+                    else "Saldo pendiente: ${cop.format(dinero.saldo)}"
                 )
             }
             escritor.espacio()

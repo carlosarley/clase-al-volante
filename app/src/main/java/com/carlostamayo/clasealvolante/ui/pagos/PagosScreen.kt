@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.pagos
 
+import com.carlostamayo.clasealvolante.domain.cuenta.Deudor
+import com.carlostamayo.clasealvolante.domain.cuenta.CuentaAlumno
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,12 +74,6 @@ import java.util.Locale
 private val LOCALE_CO = Locale("es", "CO")
 
 /** Alumno activo con saldo pendiente (paquete − pagado). */
-data class Deudor(
-    val alumno: AlumnoEntity,
-    val pagado: Long,
-    val saldo: Long
-)
-
 class PagosViewModel(
     private val pagoRepo: PagoRepository,
     private val alumnoRepo: AlumnoRepository
@@ -109,14 +105,7 @@ class PagosViewModel(
         alumnoRepo.observarActivos(),
         pagoRepo.totalesPorAlumno()
     ) { activos, totales ->
-        val pagadoPor = totales.associate { it.alumnoId to it.total }
-        activos.filter { it.valorPaquete > 0 }
-            .map { a ->
-                val pagado = pagadoPor[a.id] ?: 0L
-                Deudor(a, pagado, (a.valorPaquete - pagado).coerceAtLeast(0))
-            }
-            .filter { it.saldo > 0 }
-            .sortedByDescending { it.saldo }
+        CuentaAlumno.deudores(activos, totales.associate { it.alumnoId to it.total })
     }
 
     /**
