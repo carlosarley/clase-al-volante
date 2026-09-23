@@ -311,7 +311,8 @@ fun AppNavigation(
                     prefsContacto = container.preferenciasContacto,
                     prefsDiasBloqueados = container.preferenciasDiasBloqueados,
                     disponibilidad = container.disponibilidadRepository,
-                    ciudad = container.preferenciasPicoYPlaca.ciudad()
+                    ciudad = container.preferenciasPicoYPlaca.ciudad(),
+                    horario = container.preferenciasHorario.horario.collectAsState().value
                 )
             }
             composable(Rutas.ALUMNOS) {

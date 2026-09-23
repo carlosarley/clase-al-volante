@@ -22,6 +22,11 @@ import androidx.compose.material.icons.filled.Navigation
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedCard
@@ -95,7 +100,9 @@ fun CalendarioScreen(
     prefsDiasBloqueados: PreferenciasDiasBloqueados,
     disponibilidad: DisponibilidadRepository,
     /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
-    ciudad: String = ""
+    ciudad: String = "",
+    /** Tu horario de trabajo: se sombrea en la vista de semana. */
+    horario: HorarioSemanal = HorarioSemanal(emptyMap())
 ) {
     val vm: CalendarioViewModel = viewModel(
         factory = CalendarioViewModel.factory(
@@ -107,6 +114,8 @@ fun CalendarioScreen(
 
     var mesActual by remember { mutableStateOf(YearMonth.now()) }
     var diaSel by remember { mutableStateOf(LocalDate.now()) }
+    var verSemana by rememberSaveable { mutableStateOf(false) }
+    var lunes by remember { mutableStateOf(lunesDe(LocalDate.now())) }
     var mostrarFormulario by remember { mutableStateOf(false) }
     var sesionAEditar by remember { mutableStateOf<SesionEntity?>(null) }
     var sesionAConfirmarCancelar by remember { mutableStateOf<SesionEntity?>(null) }
@@ -158,6 +167,40 @@ fun CalendarioScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = !verSemana,
+                        onClick = { verSemana = false },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2)
+                    ) { Text("Mes") }
+                    SegmentedButton(
+                        selected = verSemana,
+                        onClick = {
+                            verSemana = true
+                            lunes = lunesDe(diaSel)
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2)
+                    ) { Text("Semana") }
+                }
+            }
+            if (verSemana) item {
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    SemanaCalendario(
+                        lunes = lunes,
+                        hoy = LocalDate.now(),
+                        diaSeleccionado = diaSel,
+                        horario = horario,
+                        sesiones = sesiones,
+                        diasBloqueados = bloqueados,
+                        onSemanaAnterior = { lunes = lunes.minusWeeks(1) },
+                        onSemanaSiguiente = { lunes = lunes.plusWeeks(1) },
+                        onSeleccionDia = {
+                            diaSel = it
+                            mesActual = YearMonth.from(it)
+                        }
+                    )
+                }
+            } else item {
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     MesCalendario(
                         mesActual = mesActual,
