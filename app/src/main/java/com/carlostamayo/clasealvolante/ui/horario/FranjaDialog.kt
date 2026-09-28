@@ -75,6 +75,7 @@ import java.util.Locale
 @Composable
 internal fun FranjaDialog(
     dia: DayOfWeek,
+    minutosPorClase: Int,
     onConfirmar: (FranjaHoraria) -> Unit,
     onCancelar: () -> Unit
 ) {
@@ -90,7 +91,7 @@ internal fun FranjaDialog(
     )
 
     val minimoMinutos =
-        LimitesReserva.MIN_CLASES_POR_RESERVA * HorarioSemanal.MINUTOS_POR_CLASE
+        LimitesReserva.MIN_CLASES_POR_RESERVA * minutosPorClase
     val nombreDia = HorarioSemanal.NOMBRES_DIA[dia] ?: dia.name
 
     AlertDialog(
@@ -135,7 +136,7 @@ internal fun FranjaDialog(
                 if (franja.duracionMinutos < minimoMinutos) {
                     error = "La franja debe durar al menos " +
                         "${LimitesReserva.duracionTexto(
-                            LimitesReserva.MIN_CLASES_POR_RESERVA
+                            LimitesReserva.MIN_CLASES_POR_RESERVA, minutosPorClase
                         )} (la reserva más corta)."
                     return@Button
                 }

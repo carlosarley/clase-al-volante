@@ -96,6 +96,8 @@ fun HomeScreen(
     onIrAReservas: () -> Unit,
     onIrAAvisos: () -> Unit,
     onIrACuenta: () -> Unit,
+    /** Abre la cámara para la evidencia de esa sesión. */
+    onTomarEvidencia: (Long) -> Unit,
     solicitudRepo: SolicitudRepository,
     reservaRepo: ReservaRepository,
     prefsContacto: PreferenciasContacto,
@@ -169,12 +171,12 @@ fun HomeScreen(
                 Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Filled.Today, requiereAccion = false, onClick = onIrAAvisos)
             ),
             accesos = listOf(
-                Acceso("Reservas", Icons.Filled.EventAvailable, onClick = onIrAReservas),
-                Acceso("Avisos", Icons.AutoMirrored.Filled.Send, onIrAAvisos),
-                Acceso("Registros", Icons.Filled.PhotoLibrary, onIrARegistros),
-                Acceso("Cotizaciones", Icons.Filled.PriceCheck, onIrACotizaciones),
-                Acceso("Teoría", Icons.AutoMirrored.Filled.MenuBook, onIrATeoria),
-                Acceso("Inscripciones", Icons.Filled.PersonAdd, onIrASolicitudes)
+                Acceso("Reservas", Icons.Filled.EventAvailable, insignia = reservas.size, onClick = onIrAReservas),
+                Acceso("Avisos", Icons.AutoMirrored.Filled.Send, onClick = onIrAAvisos),
+                Acceso("Registros", Icons.Filled.PhotoLibrary, onClick = onIrARegistros),
+                Acceso("Cotizaciones", Icons.Filled.PriceCheck, onClick = onIrACotizaciones),
+                Acceso("Teoría", Icons.AutoMirrored.Filled.MenuBook, onClick = onIrATeoria),
+                Acceso("Inscripciones", Icons.Filled.PersonAdd, insignia = solicitudes.size, onClick = onIrASolicitudes)
             ),
             onAprobarSolicitud = { s -> scope.launch { solicitudRepo.aprobar(s) } },
             onRechazarSolicitud = { s -> scope.launch { solicitudRepo.rechazar(s) } },
@@ -182,6 +184,7 @@ fun HomeScreen(
             onLlamar = { AccionesContacto.llamar(context, it.detalle.alumno.telefono) },
             onWhatsApp = { contacto.whatsApp(it.detalle.alumno.telefono) },
             onComoLlegar = { contacto.mapas(it.detalle.alumno.direccion) },
+            onTomarEvidencia = { onTomarEvidencia(it.detalle.sesion.id) },
             onIrACalendario = onIrACalendario,
             contentPadding = padding
         )
@@ -210,6 +213,7 @@ internal fun InicioContenido(
     onWhatsApp: (ClaseDelDia) -> Unit,
     onComoLlegar: (ClaseDelDia) -> Unit,
     onIrACalendario: () -> Unit,
+    onTomarEvidencia: (ClaseDelDia) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val ahoraMillis = remember(solicitudes) { System.currentTimeMillis() }
@@ -233,6 +237,7 @@ internal fun InicioContenido(
                 onLlamar = onLlamar,
                 onWhatsApp = onWhatsApp,
                 onComoLlegar = onComoLlegar,
+                onTomarEvidencia = onTomarEvidencia,
                 onAgendar = onIrACalendario
             )
         }

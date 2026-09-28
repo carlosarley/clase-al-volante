@@ -128,6 +128,7 @@ object RespaldoDatos {
                     put("fechaInicio", s.fechaInicio)
                     put("fechaLegible", FORMATO_FECHA.format(Date(s.fechaInicio)))
                     put("numeroClases", s.numeroClases)
+                    put("minutosPorClase", s.minutosPorClase)
                     put("tipoClase", s.tipoClase.name)
                     put("estado", s.estado.name)
                     put("ciudad", s.ciudad)

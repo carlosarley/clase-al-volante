@@ -90,6 +90,7 @@ fun HorarioScreen(
 ) {
     val horario by preferencias.horario.collectAsState()
     val margen by preferencias.margenMinutos.collectAsState()
+    val minutosPorClase by preferencias.minutosPorClase.collectAsState()
     val modoPorTipo by preferencias.modoPorTipo.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -99,10 +100,11 @@ fun HorarioScreen(
     var copiando by remember { mutableStateOf<DayOfWeek?>(null) }
 
     // Slots calculados para la vista de calendario. Se recalculan cuando cambia
-    // el horario o el margen, que es justo cuando el resultado puede variar.
+    // el horario, el margen o la duración de la clase, que es justo cuando el
+    // resultado puede variar.
     var slots by remember { mutableStateOf<List<SlotDisponible>>(emptyList()) }
     var calculando by remember { mutableStateOf(true) }
-    LaunchedEffect(horario, margen, modoPorTipo) {
+    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo) {
         calculando = true
         slots = disponibilidad.calcular()
         calculando = false
@@ -120,6 +122,7 @@ fun HorarioScreen(
     agregando?.let { estado ->
         FranjaDialog(
             dia = estado.dia,
+            minutosPorClase = minutosPorClase,
             onConfirmar = { franja ->
                 agregando = null
                 guardarYPublicar(
@@ -198,6 +201,7 @@ fun HorarioScreen(
                 PestanaHorarios(
                     horario = horario,
                     margen = margen,
+                    minutosPorClase = minutosPorClase,
                     modoPorTipo = modoPorTipo,
                     onModo = { tipo, modo ->
                         guardarYPublicar(
@@ -223,6 +227,12 @@ fun HorarioScreen(
                             accion = { preferencias.guardarMargenMinutos(opcion) },
                             mensaje = "Margen actualizado"
                         )
+                    },
+                    onMinutosPorClase = { opcion ->
+                        guardarYPublicar(
+                            accion = { preferencias.guardarMinutosPorClase(opcion) },
+                            mensaje = "Duración actualizada: clases de $opcion min"
+                        )
                     }
                 )
             }
@@ -239,12 +249,14 @@ fun HorarioScreen(
 internal fun PestanaHorarios(
     horario: HorarioSemanal,
     margen: Int,
+    minutosPorClase: Int,
     modoPorTipo: Map<TipoVehiculo, ModoOferta>,
     onModo: (TipoVehiculo, ModoOferta) -> Unit,
     onAgregarFranja: (DayOfWeek) -> Unit,
     onEliminarFranja: (DayOfWeek, FranjaHoraria) -> Unit,
     onCopiar: (DayOfWeek) -> Unit,
-    onMargen: (Int) -> Unit
+    onMargen: (Int) -> Unit,
+    onMinutosPorClase: (Int) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -261,15 +273,15 @@ internal fun PestanaHorarios(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Dentro de cada franja se ofrecen clases de " +
-                            "${HorarioSemanal.MINUTOS_POR_CLASE} minutos. Un alumno " +
+                            "$minutosPorClase minutos. Un alumno " +
                             "aparta mínimo ${LimitesReserva.MIN_CLASES_POR_RESERVA} " +
                             "clases seguidas " +
                             "(${LimitesReserva.duracionTexto(
-                                LimitesReserva.MIN_CLASES_POR_RESERVA
+                                LimitesReserva.MIN_CLASES_POR_RESERVA, minutosPorClase
                             )}) y máximo " +
                             "${LimitesReserva.MAX_CLASES_POR_DIA} en un día " +
                             "(${LimitesReserva.duracionTexto(
-                                LimitesReserva.MAX_CLASES_POR_DIA
+                                LimitesReserva.MAX_CLASES_POR_DIA, minutosPorClase
                             )}), y puede tener reservas en máximo " +
                             "${LimitesReserva.MAX_DIAS_CON_RESERVA} días a la vez. " +
                             "Un día sin franjas es día libre.",
@@ -328,6 +340,37 @@ internal fun PestanaHorarios(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
+                    Text("Duración de cada clase", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Es la unidad con la que el alumno aparta. Aplica a las " +
+                            "clases que se agenden de aquí en adelante: las que ya " +
+                            "están en el calendario conservan su duración.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        HorarioSemanal.OPCIONES_MINUTOS_POR_CLASE.forEach { opcion ->
+                            FilterChip(
+                                selected = opcion == minutosPorClase,
+                                onClick = {
+                                    if (opcion != minutosPorClase) onMinutosPorClase(opcion)
+                                },
+                                label = { Text("$opcion min") }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
                     Text("Margen entre alumnos", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -358,6 +401,7 @@ internal fun PestanaHorarios(
             DiaCard(
                 dia = dia,
                 franjas = horario.franjasDe(dia),
+                minutosPorClase = minutosPorClase,
                 onAgregar = { onAgregarFranja(dia) },
                 onEliminar = { onEliminarFranja(dia, it) },
                 onCopiar = { onCopiar(dia) }
@@ -436,6 +480,7 @@ internal fun copiarATodos(
 internal fun DiaCard(
     dia: DayOfWeek,
     franjas: List<FranjaHoraria>,
+    minutosPorClase: Int,
     onAgregar: () -> Unit,
     onEliminar: (FranjaHoraria) -> Unit,
     onCopiar: () -> Unit
@@ -483,8 +528,8 @@ internal fun DiaCard(
                     Column(Modifier.weight(1f)) {
                         Text(textoFranja(franja))
                         Text(
-                            "Caben ${cuantasClases(franja)} clases de " +
-                                "${HorarioSemanal.MINUTOS_POR_CLASE} min",
+                            "Caben ${cuantasClases(franja, minutosPorClase)} clases de " +
+                                "$minutosPorClase min",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -507,8 +552,8 @@ internal fun DiaCard(
  * referencia para el instructor: el número real depende de lo ya agendado y
  * del margen entre alumnos.
  */
-internal fun cuantasClases(franja: FranjaHoraria): Int =
-    franja.duracionMinutos / HorarioSemanal.MINUTOS_POR_CLASE
+internal fun cuantasClases(franja: FranjaHoraria, minutosPorClase: Int): Int =
+    franja.duracionMinutos / minutosPorClase
 
 internal fun textoFranja(franja: FranjaHoraria): String =
     "${hora12(franja.inicio)} a ${hora12(franja.fin)}"

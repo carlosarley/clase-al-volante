@@ -124,25 +124,31 @@ class CalendarioViewModel(
     val alumnosActivos: Flow<List<AlumnoEntity>> = alumnoRepo.observarActivos()
     val vehiculos: Flow<List<VehiculoEntity>> = vehiculoRepo.observarVehiculos()
 
+    /** Duración de cada clase nueva (la que está en la configuración). */
+    fun minutosPorClase(): Int = sesionRepo.minutosPorClase()
+
     suspend fun validarPicoYPlaca(vehiculoId: Long, fechaMillis: Long, ciudad: String) =
         sesionRepo.validarPicoYPlaca(vehiculoId, fechaMillis, ciudad)
 
     suspend fun validarChoqueHorario(
         fechaInicioMillis: Long,
         numeroClases: Int,
-        excluirId: Long
-    ): ResultadoChoque =
-        sesionRepo.validarChoqueHorario(fechaInicioMillis, numeroClases, excluirId)
+        excluirId: Long,
+        minutosPorClase: Int
+    ): ResultadoChoque = sesionRepo.validarChoqueHorario(
+        fechaInicioMillis, numeroClases, excluirId, minutosPorClase
+    )
 
     suspend fun advertenciasDeTopes(
         alumnoId: Long,
         fechaInicioMillis: Long,
         numeroClases: Int,
         excluirId: Long,
-        tipo: TipoVehiculo
+        tipo: TipoVehiculo,
+        minutosPorClase: Int
     ): List<String> =
         sesionRepo.advertenciasDeTopes(
-            alumnoId, fechaInicioMillis, numeroClases, excluirId, tipo
+            alumnoId, fechaInicioMillis, numeroClases, excluirId, tipo, minutosPorClase
         )
 
     fun agendar(sesion: SesionEntity) {

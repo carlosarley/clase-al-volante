@@ -92,6 +92,7 @@ fun AlumnoDetalleScreen(
     accesoAgendaRepo:
         com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository,
     prefsContacto: PreferenciasContacto,
+    mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes,
     onVolver: () -> Unit
 ) {
     val vm: AlumnoDetalleViewModel = viewModel(
@@ -226,11 +227,19 @@ fun AlumnoDetalleScreen(
                                     } else {
                                         contacto.whatsApp(
                                             telefono = actual.telefono,
-                                            mensaje = LinkAgenda.mensaje(url, actual.nombre)
+                                            mensaje = mensajes.linkAgenda(url, actual.nombre)
                                         )
                                     }
                                 }
                             }) { Text("Enviar link de agenda") }
+                        }
+                        // Ya terminó: pedirle la reseña (si no se hizo al
+                        // cerrar su última clase, o si se marcó a mano).
+                        val resena = mensajes.resena(actual.nombre)
+                        if (actual.terminado && actual.telefono.isNotBlank() && resena != null) {
+                            OutlinedButton(onClick = {
+                                contacto.whatsApp(actual.telefono, resena)
+                            }) { Text("Pedir reseña") }
                         }
                         // Solo tiene sentido si ya se le mandó el link alguna
                         // vez: sin token no hay nada que revocar.

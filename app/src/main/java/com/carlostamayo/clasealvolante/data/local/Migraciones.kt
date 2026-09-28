@@ -494,6 +494,19 @@ internal object Migraciones {
     }
 
     /**
+     * `sesiones.minutosPorClase`: la duración de cada clase ahora se
+     * configura. Las sesiones que ya existían se agendaron con 45 minutos.
+     */
+    private val MIGRATION_18_19 = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `sesiones` ADD COLUMN `minutosPorClase` " +
+                    "INTEGER NOT NULL DEFAULT 45"
+            )
+        }
+    }
+
+    /**
      * Todas las migraciones, en orden. Las pruebas verifican que la cadena
      * no tenga huecos y que llegue a la versión actual: si subes la
      * versión y olvidas la migración, falla la prueba y no el teléfono
@@ -505,6 +518,6 @@ internal object Migraciones {
         MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
         MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
         MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-        MIGRATION_17_18
+        MIGRATION_17_18, MIGRATION_18_19
     )
 }

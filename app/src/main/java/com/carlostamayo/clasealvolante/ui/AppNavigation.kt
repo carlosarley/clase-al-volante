@@ -19,7 +19,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -31,6 +37,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,6 +51,9 @@ import com.carlostamayo.clasealvolante.ui.auth.SignInScreen
 import com.carlostamayo.clasealvolante.ui.ayuda.ComoUsarScreen
 import com.carlostamayo.clasealvolante.ui.calendario.CalendarioScreen
 import com.carlostamayo.clasealvolante.ui.camara.CameraCaptureScreen
+import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
+import com.carlostamayo.clasealvolante.ui.contacto.DialogoPedirResena
+import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
 import com.carlostamayo.clasealvolante.ui.cotizaciones.CotizacionesScreen
 import com.carlostamayo.clasealvolante.ui.home.HomeScreen
 import com.carlostamayo.clasealvolante.ui.paywall.CuentaScreen
@@ -58,6 +69,8 @@ import com.carlostamayo.clasealvolante.ui.splash.SplashScreen
 import com.carlostamayo.clasealvolante.ui.teoria.AlumnoTeoriaScreen
 import com.carlostamayo.clasealvolante.ui.teoria.TeoriaScreen
 import com.carlostamayo.clasealvolante.ui.vehiculos.VehiculosScreen
+import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.preferencias.TipoMensaje
 import com.carlostamayo.clasealvolante.data.sync.SyncWorker
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
@@ -182,6 +195,20 @@ fun AppNavigation(
     val navController = rememberNavController()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
+    // Reservas por aprobar e inscripciones nuevas: burbuja con el total en
+    // la pestaña de Inicio, que es donde se atienden las dos.
+    val reservasPendientes by container.reservaRepository.observar()
+        .collectAsState(initial = emptyList())
+    val inscripcionesPendientes by container.solicitudRepository.observar()
+        .collectAsState(initial = emptyList())
+    val pendientesInicio = reservasPendientes.size + inscripcionesPendientes.size
+
+    // Alumno que acaba de terminar su paquete: se le ofrece pedir la reseña.
+    var alumnoParaResena by remember { mutableStateOf<AlumnoEntity?>(null) }
+    val contactoResena = rememberContactoLauncher(container.preferenciasContacto)
+
+    fun tomarEvidencia(sesionId: Long) = navController.navigate("${Rutas.CAMARA}/$sesionId")
+
     // Si la app se abrió desde una notificación que pide una pantalla concreta,
     // se salta allá. Se consume para que al volver atrás no reaparezca.
     LaunchedEffect(destinoInicial) {
@@ -228,36 +255,25 @@ fun AppNavigation(
         bottomBar = {
             if (mostrarBottomBar) {
                 NavigationBar {
-                    NavigationBarItem(
-                        selected = rutaActual.hierarchy.any { it.route == Rutas.HOME },
-                        onClick = { navController.navegarTab(Rutas.HOME) },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text("Inicio") }
-                    )
-                    NavigationBarItem(
-                        selected = rutaActual.hierarchy.any { it.route == Rutas.CALENDARIO },
-                        onClick = { navController.navegarTab(Rutas.CALENDARIO) },
-                        icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
-                        label = { Text("Calendario") }
-                    )
-                    NavigationBarItem(
-                        selected = rutaActual.hierarchy.any { it.route == Rutas.ALUMNOS },
-                        onClick = { navController.navegarTab(Rutas.ALUMNOS) },
-                        icon = { Icon(Icons.Filled.People, contentDescription = null) },
-                        label = { Text("Alumnos") }
-                    )
-                    NavigationBarItem(
-                        selected = rutaActual.hierarchy.any { it.route == Rutas.VEHICULOS },
-                        onClick = { navController.navegarTab(Rutas.VEHICULOS) },
-                        icon = { Icon(Icons.Filled.DirectionsCar, contentDescription = null) },
-                        label = { Text("Vehículos") }
-                    )
-                    NavigationBarItem(
-                        selected = rutaActual.hierarchy.any { it.route == Rutas.PAGOS },
-                        onClick = { navController.navegarTab(Rutas.PAGOS) },
-                        icon = { Icon(Icons.Filled.Payments, contentDescription = null) },
-                        label = { Text("Pagos") }
-                    )
+                    listOf(
+                        Triple(Rutas.HOME, "Inicio", Icons.Filled.Home),
+                        Triple(Rutas.CALENDARIO, "Calendario", Icons.Filled.CalendarMonth),
+                        Triple(Rutas.ALUMNOS, "Alumnos", Icons.Filled.People),
+                        Triple(Rutas.VEHICULOS, "Vehículos", Icons.Filled.DirectionsCar),
+                        Triple(Rutas.PAGOS, "Pagos", Icons.Filled.Payments)
+                    ).forEach { (ruta, titulo, icono) ->
+                        NavigationBarItem(
+                            selected = rutaActual.hierarchy.any { it.route == ruta },
+                            onClick = { navController.navegarTab(ruta) },
+                            icon = {
+                                IconoPestana(
+                                    icono,
+                                    insignia = if (ruta == Rutas.HOME) pendientesInicio else 0
+                                )
+                            },
+                            label = { EtiquetaPestana(titulo) }
+                        )
+                    }
                 }
             }
         }
@@ -294,6 +310,7 @@ fun AppNavigation(
                     onIrAReservas = { navController.navigate(Rutas.RESERVAS) },
                     onIrAAvisos = { navController.navigate(Rutas.AVISOS_DEL_DIA) },
                     onIrACuenta = { navController.navigate(Rutas.CUENTA) },
+                    onTomarEvidencia = ::tomarEvidencia,
                     solicitudRepo = container.solicitudRepository,
                     reservaRepo = container.reservaRepository,
                     prefsContacto = container.preferenciasContacto,
@@ -305,10 +322,9 @@ fun AppNavigation(
                     sesionRepo = container.sesionRepository,
                     alumnoRepo = container.alumnoRepository,
                     vehiculoRepo = container.vehiculoRepository,
-                    onTomarEvidencia = { sesionId ->
-                        navController.navigate("${Rutas.CAMARA}/$sesionId")
-                    },
+                    onTomarEvidencia = ::tomarEvidencia,
                     prefsContacto = container.preferenciasContacto,
+                    mensajes = container.preferenciasMensajes,
                     prefsDiasBloqueados = container.preferenciasDiasBloqueados,
                     disponibilidad = container.disponibilidadRepository,
                     ciudad = container.preferenciasPicoYPlaca.ciudad(),
@@ -323,6 +339,7 @@ fun AppNavigation(
                         navController.navigate("${Rutas.ALUMNO_DETALLE}/$alumnoId")
                     },
                     prefsContacto = container.preferenciasContacto,
+                    mensajes = container.preferenciasMensajes,
                     ciudad = container.preferenciasPicoYPlaca.ciudad()
                 )
             }
@@ -346,6 +363,7 @@ fun AppNavigation(
                     claseTeoriaRepo = container.claseTeoriaRepository,
                     accesoAgendaRepo = container.accesoAgendaRepository,
                     prefsContacto = container.preferenciasContacto,
+                    mensajes = container.preferenciasMensajes,
                     onVolver = { navController.popBackStack() }
                 )
             }
@@ -356,7 +374,15 @@ fun AppNavigation(
                     sesionId = sesionId,
                     onEvidenciaConfirmada = { ruta ->
                         scope.launch {
-                            container.sesionRepository.cerrarComoTomada(sesionId, ruta)
+                            val termino = container.sesionRepository
+                                .cerrarComoTomada(sesionId, ruta)
+                            // Con esta clase completó su paquete: momento de
+                            // pedirle la reseña (si el mensaje está prendido).
+                            if (termino != null && termino.telefono.isNotBlank() &&
+                                container.preferenciasMensajes.estaActivo(TipoMensaje.RESENA)
+                            ) {
+                                alumnoParaResena = termino
+                            }
                         }
                         navController.popBackStack()
                     },
@@ -464,6 +490,7 @@ fun AppNavigation(
                     accesos = container.accesoAgendaRepository,
                     alumnos = container.alumnoRepository,
                     prefsContacto = container.preferenciasContacto,
+                    mensajes = container.preferenciasMensajes,
                     onVolver = { navController.popBackStack() }
                 )
             }
@@ -492,6 +519,51 @@ fun AppNavigation(
         }
     }
     }
+
+    ContactoDialogs(contactoResena)
+    alumnoParaResena?.let { alumno ->
+        val mensaje = container.preferenciasMensajes.resena(alumno.nombre)
+        if (mensaje == null) {
+            alumnoParaResena = null
+        } else {
+            DialogoPedirResena(
+                nombreAlumno = alumno.nombre,
+                mensaje = mensaje,
+                onEnviar = {
+                    contactoResena.whatsApp(alumno.telefono, mensaje)
+                    alumnoParaResena = null
+                },
+                onCerrar = { alumnoParaResena = null }
+            )
+        }
+    }
+}
+
+/** Ícono de una pestaña, con la burbuja del número de pendientes si hay. */
+@Composable
+private fun IconoPestana(icono: ImageVector, insignia: Int) {
+    if (insignia <= 0) {
+        Icon(icono, contentDescription = null)
+        return
+    }
+    BadgedBox(badge = { Badge { Text(if (insignia > 99) "99+" else insignia.toString()) } }) {
+        Icon(icono, contentDescription = "$insignia pendientes")
+    }
+}
+
+/**
+ * Nombre de la pestaña en una sola línea: en pantallas angostas (o con la
+ * letra del sistema grande) se achica en vez de partirse o cortarse.
+ */
+@Composable
+private fun EtiquetaPestana(texto: String) {
+    BasicText(
+        texto,
+        style = LocalTextStyle.current.copy(color = LocalContentColor.current),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
+    )
 }
 
 private fun androidx.navigation.NavController.navegarTab(ruta: String) {

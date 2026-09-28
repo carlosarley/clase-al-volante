@@ -25,8 +25,13 @@ data class SlotDisponible(
     val maxClases: Int,
     val tipo: TipoVehiculo,
     val vehiculoId: Long,
-    val placa: String
-)
+    val placa: String,
+    /** Duración de cada clase con la que se calculó el slot. */
+    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
+) {
+    /** Hora a la que terminaría si aparta todas las clases que caben. */
+    val finMaximo: LocalTime get() = inicio.plusMinutes((maxClases * minutosPorClase).toLong())
+}
 
 /**
  * Calcula qué horas quedan libres para que un alumno aparte desde la web.
@@ -39,7 +44,7 @@ data class SlotDisponible(
  *  0. Nada en un día congelado por el instructor (ver
  *     `PreferenciasDiasBloqueados`): ese día no se ofrece, punto.
  *  1. Solo dentro de las franjas que el instructor declaró para ese día.
- *  2. Las clases arrancan cada [HorarioSemanal.MINUTOS_POR_CLASE] minutos
+ *  2. Las clases arrancan cada `minutosPorClase` minutos
  *     desde el inicio de la franja, y la última tiene que caber completa. Un
  *     hueco donde no quepan al menos [LimitesReserva.MIN_CLASES_POR_RESERVA]
  *     clases seguidas no se ofrece.
@@ -68,13 +73,16 @@ object CalculadorDisponibilidad {
         /** Días que el instructor congeló: no se ofrece ni un bloque en ellos. */
         diasBloqueados: Set<LocalDate> = emptySet(),
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
-        maxClasesPorDia: Int = LimitesReserva.MAX_CLASES_POR_DIA
+        maxClasesPorDia: Int = LimitesReserva.MAX_CLASES_POR_DIA,
+        /** Duración de cada clase nueva (la que configuró el instructor). */
+        minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
     ): List<SlotDisponible> {
-        if (vehiculos.isEmpty() || horario.estaVacio()) return emptyList()
+        if (vehiculos.isEmpty() || horario.estaVacio() || minutosPorClase <= 0) {
+            return emptyList()
+        }
 
         val ocupadas = intervalosOcupados(sesiones, margenMinutos)
         val noAntesDe = ahoraMillis + anticipacionMinimaHoras * 3_600_000L
-        val duracionClase = HorarioSemanal.MINUTOS_POR_CLASE
         val resultado = mutableListOf<SlotDisponible>()
 
         for (offset in 0 until diasHaciaAdelante) {
@@ -94,7 +102,7 @@ object CalculadorDisponibilidad {
             if (vehiculoPorTipo.isEmpty()) continue
 
             for (franja in franjas) {
-                for (inicio in arranquesPosibles(fecha, franja, ocupadas, zona)) {
+                for (inicio in arranquesPosibles(fecha, franja, ocupadas, zona, minutosPorClase)) {
                     val inicioMillis = millisDe(fecha, inicio, zona)
                     if (inicioMillis < noAntesDe) continue
 
@@ -104,7 +112,8 @@ object CalculadorDisponibilidad {
                         franja = franja,
                         zona = zona,
                         ocupadas = ocupadas,
-                        tope = maxClasesPorDia
+                        tope = maxClasesPorDia,
+                        duracionClase = minutosPorClase
                     )
                     // Un hueco donde no cabe la reserva mínima no se ofrece.
                     if (maxClases >= minClasesPorReserva) {
@@ -115,7 +124,8 @@ object CalculadorDisponibilidad {
                                 maxClases = maxClases,
                                 tipo = tipo,
                                 vehiculoId = vehiculo.id,
-                                placa = vehiculo.placa
+                                placa = vehiculo.placa,
+                                minutosPorClase = minutosPorClase
                             )
                         }
                     }
@@ -129,7 +139,8 @@ object CalculadorDisponibilidad {
      * A qué horas puede arrancar una clase dentro de la franja.
      *
      * Son dos series combinadas:
-     *  1. La rejilla desde el inicio de la franja, cada 45 minutos.
+     *  1. La rejilla desde el inicio de la franja, cada clase (45 minutos por
+     *     defecto).
      *  2. El momento en que queda libre después de cada clase ya agendada
      *     (su fin más el margen).
      *
@@ -142,9 +153,9 @@ object CalculadorDisponibilidad {
         fecha: LocalDate,
         franja: FranjaHoraria,
         ocupadas: List<LongRange>,
-        zona: ZoneId
+        zona: ZoneId,
+        duracionClase: Int
     ): List<LocalTime> {
-        val duracionClase = HorarioSemanal.MINUTOS_POR_CLASE
         val candidatos = sortedSetOf<LocalTime>()
 
         var hora = franja.inicio
@@ -176,9 +187,9 @@ object CalculadorDisponibilidad {
         franja: FranjaHoraria,
         zona: ZoneId,
         ocupadas: List<LongRange>,
-        tope: Int
+        tope: Int,
+        duracionClase: Int
     ): Int {
-        val duracionClase = HorarioSemanal.MINUTOS_POR_CLASE
         val inicioMillis = millisDe(fecha, inicio, zona)
         var cabe = 0
         for (n in 1..tope) {
@@ -221,8 +232,9 @@ object CalculadorDisponibilidad {
         return sesiones
             .filter { it.estado != EstadoSesion.CANCELADA }
             .map {
-                val fin = it.fechaInicio +
-                    it.numeroClases * HorarioSemanal.MINUTOS_POR_CLASE * 60_000L
+                // Cada clase ocupa lo que duraba cuando se agendó, aunque el
+                // instructor haya cambiado la duración después.
+                val fin = it.fechaInicio + it.duracionMinutos * 60_000L
                 (it.fechaInicio - margen)..(fin + margen)
             }
     }

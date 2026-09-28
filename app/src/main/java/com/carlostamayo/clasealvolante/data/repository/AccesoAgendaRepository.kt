@@ -80,6 +80,7 @@ class AccesoAgendaRepository(
                     "fecha" to inicio.toLocalDate().toString(),
                     "inicio" to FranjaHoraria.hhmm(inicio.toLocalTime()),
                     "numeroClases" to sesion.numeroClases,
+                    "minutosPorClase" to sesion.minutosPorClase,
                     "tipo" to sesion.tipoClase.name
                 )
             }

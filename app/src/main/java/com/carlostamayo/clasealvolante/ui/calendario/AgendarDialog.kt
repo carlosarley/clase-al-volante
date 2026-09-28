@@ -97,6 +97,11 @@ fun AgendarOEditarDialog(
     var numeroClases by remember(sesionInicial) {
         mutableStateOf(sesionInicial?.numeroClases ?: 1)
     }
+    // Una clase que se edita conserva la duración con la que se agendó; una
+    // nueva toma la que está en la configuración.
+    val minutosPorClase = remember(sesionInicial) {
+        sesionInicial?.minutosPorClase ?: vm.minutosPorClase()
+    }
     var tipoClase by remember(sesionInicial) {
         mutableStateOf(sesionInicial?.tipoClase ?: TipoVehiculo.CARRO)
     }
@@ -147,7 +152,9 @@ fun AgendarOEditarDialog(
 
     // Recalcula choque de horarios al cambiar fecha o # clases.
     LaunchedEffect(fechaMillis, numeroClases) {
-        val res = vm.validarChoqueHorario(fechaMillis, numeroClases, sesionInicial?.id ?: 0L)
+        val res = vm.validarChoqueHorario(
+            fechaMillis, numeroClases, sesionInicial?.id ?: 0L, minutosPorClase
+        )
         avisoChoque = when (res) {
             ResultadoChoque.SinChoque -> null
             is ResultadoChoque.HayChoque -> "Ya hay otra clase programada en ese horario."
@@ -167,7 +174,8 @@ fun AgendarOEditarDialog(
         val a = alumnoSel
         avisosTopes = if (a == null) emptyList()
         else vm.advertenciasDeTopes(
-            a.id, fechaMillis, numeroClases, sesionInicial?.id ?: 0L, tipoClase
+            a.id, fechaMillis, numeroClases, sesionInicial?.id ?: 0L, tipoClase,
+            minutosPorClase
         )
     }
 
@@ -186,6 +194,7 @@ fun AgendarOEditarDialog(
                         vehiculoId = vehiculoSel?.id,
                         fechaInicio = fechaMillis,
                         numeroClases = numeroClases,
+                        minutosPorClase = minutosPorClase,
                         ciudad = ciudad,
                         tipoClase = tipoClase
                     )
@@ -250,7 +259,8 @@ fun AgendarOEditarDialog(
             )
             ContadorFila(
                 etiqueta = "Clases seguidas",
-                valor = "$numeroClases clases · ${numeroClases * 45} min",
+                valor = "$numeroClases clases de $minutosPorClase min · " +
+                    "${numeroClases * minutosPorClase} min",
                 onMenos = { if (numeroClases > 1) numeroClases-- },
                 onMas = { numeroClases++ },
                 habilitarMenos = numeroClases > 1

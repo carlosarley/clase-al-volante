@@ -91,7 +91,9 @@ data class ConfirmacionTope(
 data class CancelacionConDetalle(
     val peticion: CancelacionPendiente,
     val alumnoNombre: String,
-    val cuando: String
+    val cuando: String,
+    /** Inicio de la clase en epoch millis; null si ya no está en la agenda. */
+    val inicioClase: Long?
 )
 
 class ReservasViewModel(
@@ -101,11 +103,16 @@ class ReservasViewModel(
     private val alumnos: AlumnoRepository
 ) : ViewModel() {
 
-    val reservas = repo.observar()
+    /** Reservas de la clase más próxima a la más lejana. */
+    val reservas = repo.observar().map { lista ->
+        lista.sortedWith(compareBy({ it.fecha }, { it.inicio }))
+    }
 
     /**
      * Peticiones de cancelación con el nombre del alumno y la fecha de la
      * clase ya resueltos: el documento de Firestore solo trae referencias.
+     * Van de la clase más próxima a la más lejana; las que apuntan a una
+     * clase que ya no existe, al final.
      */
     val cancelacionesPendientes: Flow<List<CancelacionConDetalle>> =
         cancelaciones.observar().map { lista ->
@@ -115,9 +122,10 @@ class ReservasViewModel(
                     peticion = peticion,
                     alumnoNombre = cancelaciones.alumnoDe(peticion)?.nombre ?: "Un alumno",
                     cuando = sesion?.let { textoDeSesion(it) }
-                        ?: "Esa clase ya no está en tu agenda"
+                        ?: "Esa clase ya no está en tu agenda",
+                    inicioClase = sesion?.fechaInicio
                 )
-            }
+            }.sortedWith(compareBy(nullsLast()) { it.inicioClase })
         }
 
     private fun textoDeSesion(sesion: SesionEntity): String {
@@ -127,11 +135,25 @@ class ReservasViewModel(
             " · ${sesion.numeroClases} clases"
     }
 
-    fun aceptarCancelacion(peticion: CancelacionPendiente) {
+    /**
+     * Cancela la clase y deja escrito en WhatsApp el aviso al alumno de que
+     * quedó cancelada (si ese mensaje no está apagado).
+     */
+    fun aceptarCancelacion(
+        peticion: CancelacionPendiente,
+        contacto: ContactoLauncher,
+        mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
+    ) {
         viewModelScope.launch {
-            aviso = when (cancelaciones.aceptar(peticion)) {
-                is ResultadoCancelacion.Cancelada ->
+            aviso = when (val r = cancelaciones.aceptar(peticion)) {
+                is ResultadoCancelacion.Cancelada -> {
+                    r.alumno?.let { alumno ->
+                        mensajes.cancelacion(alumno.nombre, r.sesion)?.let {
+                            contacto.whatsApp(alumno.telefono, it)
+                        }
+                    }
                     "Clase cancelada. El cupo quedó libre."
+                }
                 ResultadoCancelacion.ClaseNoEncontrada ->
                     "Esa clase ya no existía en tu agenda."
             }
@@ -256,7 +278,11 @@ class ReservasViewModel(
      * guardada (o pregunta). Si no se pudo generar (sin sesión o sin red)
      * avisa en vez de mandar un link roto.
      */
-    fun enviarLink(contacto: ContactoLauncher, alumno: AlumnoEntity) {
+    fun enviarLink(
+        contacto: ContactoLauncher,
+        mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes,
+        alumno: AlumnoEntity
+    ) {
         viewModelScope.launch {
             val url = accesos.linkPara(alumno)
             if (url == null) {
@@ -265,7 +291,7 @@ class ReservasViewModel(
             }
             contacto.whatsApp(
                 telefono = alumno.telefono,
-                mensaje = LinkAgenda.mensaje(url, alumno.nombre)
+                mensaje = mensajes.linkAgenda(url, alumno.nombre)
             )
         }
     }

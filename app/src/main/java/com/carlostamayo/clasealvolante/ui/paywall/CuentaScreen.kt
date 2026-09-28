@@ -114,19 +114,7 @@ fun CuentaScreen(
                 avisoGuardado = "Términos guardados.",
                 guardar = configuracion::guardarTerminos
             )
-            SeccionTextoEditable(
-                titulo = "Mensaje de invitación",
-                descripcion = "Texto con el que compartes el link de inscripción de " +
-                    "un alumno nuevo (por WhatsApp, SMS, etc.). El link " +
-                    "se agrega automáticamente al final del mensaje.",
-                etiqueta = "Mensaje al compartir",
-                textoGuardado = mensajeInvitacion,
-                textoPorDefecto = ConfiguracionRepository.MENSAJE_INVITACION_POR_DEFECTO,
-                lineasMinimas = 3,
-                avisoVacio = "El mensaje no puede estar vacío.",
-                avisoGuardado = "Mensaje guardado.",
-                guardar = configuracion::guardarMensajeInvitacion
-            )
+            SeccionMensajes(container, mensajeInvitacion)
             TarjetaComoUsar(onIrAComoUsar)
             // Solo visible para la cuenta del desarrollador.
             if (LicenciaVitalicia.tiene()) SeccionDesarrollador()
@@ -267,8 +255,9 @@ private fun SeccionEliminarCuenta(container: AppContainer) {
             title = { Text("¿Eliminar tu cuenta?") },
             text = {
                 Text(
-                    "Se borrarán tus alumnos, vehículos, sesiones, pagos y " +
-                        "registros de la nube. Los archivos en tu Drive no se " +
+                    "Se borrarán de la nube tus alumnos, vehículos, sesiones, " +
+                        "pagos, registros, tu agenda publicada y los enlaces de " +
+                        "reserva de tus alumnos. Los archivos en tu Drive no se " +
                         "tocan; bórralos manualmente si lo deseas."
                 )
             },

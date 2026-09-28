@@ -23,6 +23,7 @@ import com.carlostamayo.clasealvolante.data.local.entity.TipoPersona
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.sync.SyncStatus
+import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -195,6 +196,10 @@ internal class DescargaFirebase(
                 vehiculoId = vehiculo?.id,
                 fechaInicio = doc.getLong("fechaInicio") ?: 0L,
                 numeroClases = (doc.getLong("numeroClases") ?: 1L).toInt(),
+                // Las sesiones subidas antes de que la duración fuera
+                // configurable no traen el campo: todas eran de 45 minutos.
+                minutosPorClase = (doc.getLong("minutosPorClase")
+                    ?: HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO.toLong()).toInt(),
                 ciudad = doc.getString("ciudad") ?: "Bogotá",
                 tipoClase = runCatching { TipoVehiculo.valueOf(tipoClaseTxt) }
                     .getOrDefault(TipoVehiculo.CARRO),

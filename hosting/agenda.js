@@ -260,9 +260,12 @@ function pintarReglaTopes() {
     `apartadas en máximo ${config.maxDiasConReserva} días a la vez.`;
 }
 
-/** 2 clases de 45 min → "1 h 30". */
-function textoDuracion(numeroClases) {
-  const minutos = numeroClases * config.minutosPorClase;
+/**
+ * 2 clases de 45 min → "1 h 30". Una clase ya agendada trae su propia duración
+ * por clase: el instructor pudo cambiar la configuración después.
+ */
+function textoDuracion(numeroClases, minutosPorClase = config.minutosPorClase) {
+  const minutos = numeroClases * minutosPorClase;
   const horas = Math.floor(minutos / 60);
   const resto = minutos % 60;
   if (horas === 0) return `${resto} min`;
@@ -332,12 +335,15 @@ function formatoUtcIcs(d) {
  * Botones para guardar la clase en Google Calendar o en cualquier calendario
  * (archivo .ics). Si la reserva aún no está confirmada, el título lo dice.
  */
-function enlacesCalendario({ fecha, inicio, numeroClases, tipo, porConfirmar, compacto }) {
+function enlacesCalendario({
+  fecha, inicio, numeroClases, tipo, porConfirmar, compacto,
+  minutosPorClase = config.minutosPorClase
+}) {
   const desde = fechaColombia(fecha, inicio);
-  const hasta = new Date(desde.getTime() + numeroClases * config.minutosPorClase * 60000);
+  const hasta = new Date(desde.getTime() + numeroClases * minutosPorClase * 60000);
   const titulo = (tipo === "MOTO" ? "Clase de moto" : "Clase de manejo") +
     (porConfirmar ? " (por confirmar)" : "");
-  const detalle = `${numeroClases} clases (${textoDuracion(numeroClases)}). ` +
+  const detalle = `${numeroClases} clases (${textoDuracion(numeroClases, minutosPorClase)}). ` +
     `Estar listo desde las ${textoHora(sumarMinutos(inicio, -config.minutosListoAntes))}.`;
 
   const google = new URL("https://calendar.google.com/calendar/render");
@@ -428,17 +434,21 @@ function filaClase(clase) {
   detalle.appendChild(cuando);
 
   const n = Number(clase.numeroClases) || 1;
+  // Las clases publicadas antes de que la duración fuera configurable no
+  // traen el campo: todas eran de 45 minutos.
+  const minutos = Number(clase.minutosPorClase) || 45;
   const duracion = document.createElement("span");
   duracion.className = "duracion";
   duracion.textContent =
     (clase.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
-    ` · ${n} clases (${textoDuracion(n)})`;
+    ` · ${n} clases (${textoDuracion(n, minutos)})`;
   detalle.appendChild(duracion);
 
   detalle.appendChild(enlacesCalendario({
     fecha: clase.fecha,
     inicio: clase.inicio,
     numeroClases: n,
+    minutosPorClase: minutos,
     tipo: clase.tipo,
     porConfirmar: false,
     compacto: true

@@ -105,7 +105,8 @@ class AvisosDelDiaViewModel(
         alumnoNombre = detalle.alumno.nombre,
         alumnoTelefono = detalle.alumno.telefono,
         horaTexto = FORMATO_HORA.format(Date(detalle.sesion.fechaInicio)),
-        mensaje = MensajeAviso.construir(
+        // Con el aviso apagado el chat se abre vacío: lo escribes tú.
+        mensaje = if (!preferencias.avisoEstaActivo()) "" else MensajeAviso.construir(
             plantilla = preferencias.obtenerPlantillaAviso(),
             alumnoNombre = detalle.alumno.nombre,
             fechaInicioMillis = detalle.sesion.fechaInicio,

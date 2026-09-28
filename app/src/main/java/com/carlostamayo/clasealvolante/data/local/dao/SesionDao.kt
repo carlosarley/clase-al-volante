@@ -70,7 +70,7 @@ interface SesionDao {
         WHERE estado != 'CANCELADA'
           AND id != :excluirId
           AND fechaInicio < :fechaFin
-          AND (fechaInicio + numeroClases * 45 * 60000) > :fechaInicio
+          AND (fechaInicio + numeroClases * minutosPorClase * 60000) > :fechaInicio
         """
     )
     suspend fun buscarSolapadas(

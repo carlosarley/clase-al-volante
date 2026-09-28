@@ -11,6 +11,7 @@ import com.carlostamayo.clasealvolante.data.notifications.RecordatorioEvidenciaD
 import com.carlostamayo.clasealvolante.data.notifications.ResumenDiario
 import com.carlostamayo.clasealvolante.data.preferencias.AvisosEnviados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
@@ -81,6 +82,8 @@ class AppContainer(context: Context) {
     )
     val preferenciasNotificacion = PreferenciasNotificacion(context)
     val preferenciasContacto = PreferenciasContacto(context)
+    /** Textos que se le mandan al alumno y si se mandan o no (Mi cuenta). */
+    val preferenciasMensajes = PreferenciasMensajes(context)
     /** Horas en las que atiendes y margen entre alumnos (editable en Mi cuenta). */
     val preferenciasHorario = PreferenciasHorario(context)
     /**

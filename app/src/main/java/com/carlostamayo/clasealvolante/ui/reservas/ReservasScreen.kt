@@ -76,6 +76,7 @@ fun ReservasScreen(
     accesos: AccesoAgendaRepository,
     alumnos: AlumnoRepository,
     prefsContacto: PreferenciasContacto,
+    mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes,
     onVolver: () -> Unit
 ) {
     val vm: ReservasViewModel = viewModel(
@@ -140,7 +141,7 @@ fun ReservasScreen(
             alumnos = listaAlumnos,
             onElegir = {
                 mandandoLink = false
-                vm.enviarLink(contacto, it)
+                vm.enviarLink(contacto, mensajes, it)
             },
             onCancelar = { mandandoLink = false }
         )
@@ -220,7 +221,9 @@ fun ReservasScreen(
                 items(peticionesCancelacion, key = { it.peticion.id }) { detalle ->
                     CancelacionCard(
                         detalle = detalle,
-                        onAceptar = { vm.aceptarCancelacion(detalle.peticion) },
+                        onAceptar = {
+                            vm.aceptarCancelacion(detalle.peticion, contacto, mensajes)
+                        },
                         onRechazar = { vm.rechazarCancelacion(detalle.peticion) }
                     )
                 }

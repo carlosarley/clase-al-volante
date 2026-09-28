@@ -20,14 +20,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Traffic
 import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,6 +133,7 @@ internal fun ClaseDestacadaCard(
     onLlamar: (ClaseDelDia) -> Unit,
     onWhatsApp: (ClaseDelDia) -> Unit,
     onComoLlegar: (ClaseDelDia) -> Unit,
+    onTomarEvidencia: (ClaseDelDia) -> Unit,
     onAgendar: () -> Unit
 ) {
     if (clase == null) {
@@ -230,8 +235,19 @@ internal fun ClaseDestacadaCard(
                 ) {
                     Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Cómo llegar")
+                    Text("Cómo llegar", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+            // La destacada siempre es de hoy, así que la evidencia ya se puede
+            // tomar: al terminar la clase se cierra desde aquí mismo.
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(
+                onClick = { onTomarEvidencia(clase) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tomar evidencia", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -516,8 +532,16 @@ internal fun EtiquetaEstado(texto: String, fondo: Color, color: Color) {
     )
 }
 
-/** Acceso a una sección que no está en la barra de abajo. */
-data class Acceso(val titulo: String, val icono: ImageVector, val onClick: () -> Unit)
+/**
+ * Acceso a una sección que no está en la barra de abajo. [insignia] > 0 pone
+ * la burbuja con el número de pendientes sobre el ícono.
+ */
+data class Acceso(
+    val titulo: String,
+    val icono: ImageVector,
+    val insignia: Int = 0,
+    val onClick: () -> Unit
+)
 
 /** Accesos de a tres por fila: ícono en un círculo y el nombre debajo. */
 @Composable
@@ -537,18 +561,26 @@ internal fun GrillaAccesos(accesos: List<Acceso>) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
+                            BadgedBox(
+                                badge = {
+                                    if (a.insignia > 0) {
+                                        Badge { Text(if (a.insignia > 99) "99+" else a.insignia.toString()) }
+                                    }
+                                }
                             ) {
-                                Icon(
-                                    a.icono,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                                Box(
+                                    Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        a.icono,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(

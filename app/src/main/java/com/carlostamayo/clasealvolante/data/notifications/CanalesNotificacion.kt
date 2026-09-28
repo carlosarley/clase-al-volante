@@ -17,6 +17,7 @@ object CanalesNotificacion {
     const val SOLICITUDES_NUEVAS = "solicitudes_nuevas"
     const val AVISO_ALUMNO = "aviso_alumno"
     const val RESERVAS_NUEVAS = "reservas_nuevas"
+    const val CANCELACIONES = "cancelaciones_clase"
 
     fun crear(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -75,5 +76,16 @@ object CanalesNotificacion {
             enableVibration(true)
         }
         nm.createNotificationChannel(canalReservas)
+
+        val canalCancelaciones = NotificationChannel(
+            CANCELACIONES,
+            "Clases canceladas",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Aviso cuando un alumno pide cancelar una clase desde " +
+                "su página de agenda."
+            enableVibration(true)
+        }
+        nm.createNotificationChannel(canalCancelaciones)
     }
 }

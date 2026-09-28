@@ -42,6 +42,11 @@ import kotlinx.coroutines.tasks.await
  */
 private const val TAG = "FirebaseSync"
 
+/** Colecciones con un solo documento por instructor, cuyo ID es su uid. */
+private val COLECCIONES_POR_UID = setOf(
+    "configuraciones", "configuraciones_publicas", "disponibilidad_publica"
+)
+
 class FirebaseSync(
     private val firestore: FirebaseFirestore,
     private val alumnoDao: AlumnoDao,
@@ -125,6 +130,7 @@ class FirebaseSync(
             "vehiculoFirebaseId" to vehiculoFbId,
             "fechaInicio" to sesion.fechaInicio,
             "numeroClases" to sesion.numeroClases,
+            "minutosPorClase" to sesion.minutosPorClase,
             "ciudad" to sesion.ciudad,
             "tipoClase" to sesion.tipoClase.name,
             "estado" to sesion.estado.name,
@@ -260,17 +266,38 @@ class FirebaseSync(
      * el Drive del propio usuario y los puede borrar él si quiere.
      */
     suspend fun eliminarTodoDelUsuario(uid: String) {
+        val fallidas = mutableListOf<String>()
+
+        // Los links personales de reserva usan el token como ID y la colección
+        // no se puede listar: se borran uno por uno con los tokens locales.
+        // Se leen antes de borrar porque las reglas rechazan borrar un doc que
+        // no existe (resource es null).
+        runCatching {
+            alumnoDao.todosLosAlumnosOnce()
+                .map { it.tokenAgenda }
+                .filter { it.isNotBlank() }
+                .forEach { token ->
+                    val ref = firestore.collection("accesos_agenda").document(token)
+                    if (ref.get().await().exists()) ref.delete().await()
+                }
+        }.onFailure {
+            Log.e(TAG, "Fallo limpiando accesos_agenda", it)
+            fallidas += "accesos_agenda"
+        }
+
         val colecciones = listOf(
             "alumnos", "vehiculos", "sesiones", "pagos",
             "registros_fotos", "cotizaciones", "clases_teoria",
-            "configuraciones", "configuraciones_publicas"
+            // Lo que mandan los alumnos desde la web (nombres, teléfonos).
+            "alumnos_pendientes", "solicitudes_clase", "cancelaciones_clase",
+            "configuraciones", "configuraciones_publicas", "disponibilidad_publica"
         )
-        val fallidas = mutableListOf<String>()
         colecciones.forEach { col ->
             runCatching {
-                if (col.startsWith("configuraciones")) {
+                if (col in COLECCIONES_POR_UID) {
                     // Estas colecciones usan el uid como ID del documento.
-                    firestore.collection(col).document(uid).delete().await()
+                    val ref = firestore.collection(col).document(uid)
+                    if (ref.get().await().exists()) ref.delete().await()
                 } else {
                     val snap = firestore.collection(col)
                         .whereEqualTo("ownerId", uid).get().await()

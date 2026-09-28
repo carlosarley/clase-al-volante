@@ -5,6 +5,7 @@ import android.content.Context
 import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
+import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
@@ -60,6 +61,10 @@ class SesionRepository(
     fun observarSesionesDeAlumno(alumnoId: Long): Flow<List<SesionConDetalle>> =
         sesionDao.observarSesionesDeAlumno(alumnoId)
 
+    /** Lo que dura cada clase nueva, según la configuración del instructor. */
+    fun minutosPorClase(): Int = preferenciasHorario?.obtenerMinutosPorClase()
+        ?: HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
+
     /** Valida Pico y Placa para el vehículo/fecha de una sesión propuesta (solo advierte). */
     suspend fun validarPicoYPlaca(
         vehiculoId: Long,
@@ -85,7 +90,8 @@ class SesionRepository(
         fechaInicioMillis: Long,
         numeroClases: Int,
         excluirId: Long = 0L,
-        tipo: TipoVehiculo? = null
+        tipo: TipoVehiculo? = null,
+        minutosPorClase: Int = minutosPorClase()
     ): List<String> {
         val zona = ZoneId.systemDefault()
         val inicio = Instant.ofEpochMilli(fechaInicioMillis).atZone(zona)
@@ -108,7 +114,9 @@ class SesionRepository(
         }
 
         return buildList {
-            fueraDeHorario(inicio.dayOfWeek, inicio.toLocalTime(), numeroClases)?.let(::add)
+            fueraDeHorario(
+                inicio.dayOfWeek, inicio.toLocalTime(), numeroClases * minutosPorClase
+            )?.let(::add)
             if (restantes != null) {
                 if (numeroClases > restantes) {
                     add(
@@ -149,10 +157,9 @@ class SesionRepository(
      * ejemplo 12:00 a 13:30 con horario de 6:00 a 13:00). Null si cabe o si
      * el instructor no tiene horario configurado.
      */
-    private fun fueraDeHorario(dia: DayOfWeek, inicio: LocalTime, numeroClases: Int): String? {
+    private fun fueraDeHorario(dia: DayOfWeek, inicio: LocalTime, minutos: Int): String? {
         val horario = preferenciasHorario?.obtenerHorario() ?: return null
         if (horario.estaVacio()) return null
-        val minutos = numeroClases * HorarioSemanal.MINUTOS_POR_CLASE
         if (horario.cabeEnHorario(dia, inicio, minutos)) return null
         val nombreDia = HorarioSemanal.NOMBRES_DIA[dia]?.lowercase().orEmpty()
         val franjas = horario.franjasDe(dia)
@@ -172,9 +179,10 @@ class SesionRepository(
     suspend fun validarChoqueHorario(
         fechaInicioMillis: Long,
         numeroClases: Int,
-        excluirId: Long = 0L
+        excluirId: Long = 0L,
+        minutosPorClase: Int = minutosPorClase()
     ): ResultadoChoque {
-        val fechaFin = fechaInicioMillis + numeroClases * 45L * 60_000L
+        val fechaFin = fechaInicioMillis + numeroClases * minutosPorClase * 60_000L
         val conflictos = sesionDao.buscarSolapadas(fechaInicioMillis, fechaFin, excluirId)
         return if (conflictos.isEmpty()) ResultadoChoque.SinChoque
         else ResultadoChoque.HayChoque(conflictos)
@@ -301,9 +309,12 @@ class SesionRepository(
      * Como efecto colateral: si tras cerrar esta clase el alumno completó
      * todo su paquete de clases asignadas (carro Y moto), lo marca como
      * terminado automáticamente para que salga de la lista principal.
+     *
+     * @return el alumno si con esta clase acaba de terminar su paquete (para
+     * ofrecer pedirle la reseña); null en cualquier otro caso.
      */
-    suspend fun cerrarComoTomada(sesionId: Long, rutaFotoLocal: String) {
-        val detalle = sesionDao.porId(sesionId) ?: return
+    suspend fun cerrarComoTomada(sesionId: Long, rutaFotoLocal: String): AlumnoEntity? {
+        val detalle = sesionDao.porId(sesionId) ?: return null
         // Si quedaba un recordatorio (por ejemplo si cierras la clase un poco
         // antes de la hora pactada) lo cancelamos para no notificar de gusto.
         recordatorios.cancelar(sesionId)
@@ -317,8 +328,9 @@ class SesionRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
-        verificarAutoTerminado(detalle.sesion.alumnoId)
+        val terminado = verificarAutoTerminado(detalle.sesion.alumnoId)
         SyncWorker.encolar(context)
+        return terminado
     }
 
     fun contarFotosEvidenciaDeAlumno(alumnoId: Long): Flow<Int> =
@@ -348,23 +360,24 @@ class SesionRepository(
      * Si el alumno tiene paquete asignado (>0) y ya cubrió todas sus clases
      * en ambos tipos, lo marca como terminado. No revierte si el paquete
      * todavía está incompleto: el instructor puede ajustar manualmente.
+     *
+     * @return el alumno ya marcado si acaba de terminar; null si no.
      */
-    private suspend fun verificarAutoTerminado(alumnoId: Long) {
-        val alumno = alumnoDao.porIdOnce(alumnoId) ?: return
-        if (alumno.terminado) return
+    private suspend fun verificarAutoTerminado(alumnoId: Long): AlumnoEntity? {
+        val alumno = alumnoDao.porIdOnce(alumnoId) ?: return null
+        if (alumno.terminado) return null
         val completo = CuentaAlumno.completoSuPaquete(
             alumno,
             tomadasEnAppCarro = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.CARRO.name),
             tomadasEnAppMoto = sesionDao.contarTomadasPorTipoOnce(alumnoId, TipoVehiculo.MOTO.name)
         )
-        if (completo) {
-            alumnoDao.actualizar(
-                alumno.copy(
-                    terminado = true,
-                    syncStatus = SyncStatus.PENDING_UPLOAD,
-                    updatedAt = System.currentTimeMillis()
-                )
-            )
-        }
+        if (!completo) return null
+        val terminado = alumno.copy(
+            terminado = true,
+            syncStatus = SyncStatus.PENDING_UPLOAD,
+            updatedAt = System.currentTimeMillis()
+        )
+        alumnoDao.actualizar(terminado)
+        return terminado
     }
 }

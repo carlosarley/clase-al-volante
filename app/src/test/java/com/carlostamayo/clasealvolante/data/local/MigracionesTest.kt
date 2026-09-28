@@ -1,6 +1,7 @@
 package com.carlostamayo.clasealvolante.data.local
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,10 +82,7 @@ class MigracionesTest {
                 instrumentation, archivo, AndroidSQLiteDriver(), AppDatabase::class
             )
             paso.createDatabase(migracion.startVersion).apply {
-                execSQL(
-                    "INSERT INTO alumnos (nombre, telefono, direccion, profesion) " +
-                        "VALUES ('Ana', '300', 'Calle 1', 'Docente')"
-                )
+                insertarAlumno(this)
                 close()
             }
             val db = paso.runMigrationsAndValidate(migracion.endVersion, listOf(migracion))
@@ -94,6 +92,55 @@ class MigracionesTest {
             }
             db.close()
         }
+    }
+
+    @Test
+    fun `las sesiones que ya existian quedan con clases de 45 minutos`() {
+        val archivo = instrumentation.targetContext.getDatabasePath("migra-duracion")
+        val paso = MigrationTestHelper(
+            instrumentation, archivo, AndroidSQLiteDriver(), AppDatabase::class
+        )
+        paso.createDatabase(18).apply {
+            insertarAlumno(this)
+            execSQL(
+                "INSERT INTO sesiones (alumnoId, fechaInicio, numeroClases, ciudad, " +
+                    "tipoClase, estado, syncStatus, updatedAt) " +
+                    "VALUES (1, 0, 2, 'Bogotá', 'CARRO', 'PROGRAMADA', 'SYNCED', 0)"
+            )
+            close()
+        }
+        val db = paso.runMigrationsAndValidate(19, AppDatabase.MIGRACIONES.toList())
+        db.prepare("SELECT minutosPorClase FROM sesiones").use {
+            assertTrue(it.step())
+            assertEquals(45L, it.getLong(0))
+        }
+        db.close()
+    }
+
+    /**
+     * Inserta a "Ana" llenando todas las columnas obligatorias que tenga la
+     * tabla en esa versión: cada migración agrega columnas y un INSERT fijo
+     * dejaría de servir para las versiones nuevas.
+     */
+    private fun insertarAlumno(db: SQLiteConnection) {
+        val columnas = mutableListOf<Pair<String, String>>()
+        db.prepare("PRAGMA table_info(alumnos)").use {
+            while (it.step()) {
+                val obligatoria = it.getLong(3) == 1L && it.isNull(4) && it.getLong(5) == 0L
+                if (obligatoria) columnas += it.getText(1) to it.getText(2)
+            }
+        }
+        val valores = columnas.map { (nombre, tipo) ->
+            when {
+                nombre == "nombre" -> "'Ana'"
+                tipo.equals("TEXT", ignoreCase = true) -> "''"
+                else -> "0"
+            }
+        }
+        db.execSQL(
+            "INSERT INTO alumnos (${columnas.joinToString { it.first }}) " +
+                "VALUES (${valores.joinToString()})"
+        )
     }
 
     private fun existeEsquema(version: Int): Boolean = runCatching {

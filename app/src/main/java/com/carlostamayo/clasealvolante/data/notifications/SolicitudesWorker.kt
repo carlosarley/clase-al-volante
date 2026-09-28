@@ -18,6 +18,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.carlostamayo.clasealvolante.ClaseAlVolanteApp
 import com.carlostamayo.clasealvolante.MainActivity
+import com.carlostamayo.clasealvolante.data.repository.CancelacionPendiente
+import com.carlostamayo.clasealvolante.data.repository.CancelacionRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
@@ -47,6 +49,7 @@ class SolicitudesWorker(
 
         revisarInscripciones(firestore, uid)
         revisarReservas(firestore, uid)
+        revisarCancelaciones(firestore, uid)
         republicarDisponibilidad()
         return Result.success()
     }
@@ -153,6 +156,51 @@ class SolicitudesWorker(
         prefs.edit().putStringSet(PREF_RESERVAS_AVISADAS, actuales.keys).apply()
     }
 
+    /** Peticiones de cancelación hechas desde la página del alumno. */
+    private suspend fun revisarCancelaciones(firestore: FirebaseFirestore, uid: String) {
+        val snap = runCatching {
+            firestore.collection(CancelacionRepository.COLECCION)
+                .whereEqualTo("ownerId", uid)
+                .get().await()
+        }.getOrElse {
+            Log.w(TAG, "No se pudieron consultar las cancelaciones", it)
+            return
+        }
+
+        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val avisadas = prefs.getStringSet(PREF_CANCELACIONES_AVISADAS, emptySet()).orEmpty()
+        val actuales = snap.documents.map { it.id }.toSet()
+        val nuevas = snap.documents.filter { it.id !in avisadas }
+
+        if (nuevas.isNotEmpty()) {
+            // El doc solo trae el token del link: el nombre sale de la base local.
+            val cancelaciones = (applicationContext as? ClaseAlVolanteApp)
+                ?.container?.cancelacionRepository
+            val nombre = nuevas.first().getString("token")?.let { token ->
+                runCatching {
+                    cancelaciones?.alumnoDe(
+                        CancelacionPendiente(
+                            id = nuevas.first().id,
+                            token = token.trim().take(64),
+                            sesionRef = "",
+                            motivo = "",
+                            createdAt = 0L
+                        )
+                    )?.nombre
+                }.getOrNull()
+            } ?: "Un alumno"
+            notificar(
+                canal = CanalesNotificacion.CANCELACIONES,
+                notificacionId = NOTIFICACION_ID_CANCELACIONES,
+                titulo = "Piden cancelar una clase",
+                texto = if (nuevas.size == 1)
+                    "$nombre quiere cancelar su clase. Ábrela para aceptar o rechazar."
+                else "${nuevas.size} alumnos quieren cancelar clase. Ábrelas para revisarlas."
+            )
+        }
+        prefs.edit().putStringSet(PREF_CANCELACIONES_AVISADAS, actuales).apply()
+    }
+
     private fun notificar(
         canal: String,
         notificacionId: Int,
@@ -189,10 +237,12 @@ class SolicitudesWorker(
         private const val PREFS = "solicitudes_worker"
         private const val PREF_AVISADAS = "ids_avisadas"
         private const val PREF_RESERVAS_AVISADAS = "ids_reservas_avisadas"
+        private const val PREF_CANCELACIONES_AVISADAS = "ids_cancelaciones_avisadas"
         private const val PREF_ULTIMA_PUBLICACION = "ultima_publicacion_disponibilidad"
         private const val INTERVALO_PUBLICACION_MS = 60 * 60 * 1000L
         private const val NOTIFICACION_ID = 4201
         private const val NOTIFICACION_ID_RESERVAS = 4202
+        private const val NOTIFICACION_ID_CANCELACIONES = 4203
 
         /** Programa la revisión periódica (cada 15 min, mínimo de WorkManager). */
         fun programar(context: Context) {

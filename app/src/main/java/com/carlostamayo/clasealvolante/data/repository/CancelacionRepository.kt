@@ -32,7 +32,10 @@ data class CancelacionPendiente(
 
 /** Desenlace de aceptar una petición de cancelación. */
 sealed interface ResultadoCancelacion {
-    data class Cancelada(val alumno: AlumnoEntity?) : ResultadoCancelacion
+    data class Cancelada(
+        val alumno: AlumnoEntity?,
+        val sesion: SesionEntity
+    ) : ResultadoCancelacion
 
     /** La clase ya no existe (el instructor la borró o la cerró antes). */
     data object ClaseNoEncontrada : ResultadoCancelacion
@@ -111,7 +114,7 @@ class CancelacionRepository(
         val alumno = alumnoDao.porIdOnce(sesion.alumnoId)
         sesionRepository.cancelar(sesion.id)
         borrar(peticion)
-        return ResultadoCancelacion.Cancelada(alumno)
+        return ResultadoCancelacion.Cancelada(alumno, sesion)
     }
 
     /**

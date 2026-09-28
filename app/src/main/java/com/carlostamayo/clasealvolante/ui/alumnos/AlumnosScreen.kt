@@ -119,6 +119,8 @@ fun AlumnosScreen(
     configRepo: com.carlostamayo.clasealvolante.data.repository.ConfiguracionRepository,
     onVerHistorial: (Long) -> Unit,
     prefsContacto: PreferenciasContacto,
+    /** Si la invitación va con texto o solo con el link. */
+    mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes,
     /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
     ciudad: String = ""
 ) {
@@ -289,10 +291,15 @@ fun AlumnosScreen(
 
     ContactoDialogs(contacto)
 
-    val mensajeInvitacion by configRepo.observarMensajeInvitacion().collectAsState(
+    val textoInvitacion by configRepo.observarMensajeInvitacion().collectAsState(
         initial = com.carlostamayo.clasealvolante.data.repository
             .ConfiguracionRepository.MENSAJE_INVITACION_POR_DEFECTO
     )
+    val invitacionActiva by mensajes
+        .activo(com.carlostamayo.clasealvolante.data.preferencias.TipoMensaje.INVITACION)
+        .collectAsState()
+    // Apagada, se comparte solo el link.
+    val mensajeInvitacion = if (invitacionActiva) textoInvitacion else ""
 
     if (mostrarNuevo) {
         FormularioAlumnoDialog(
@@ -380,7 +387,8 @@ internal fun compartirLinkInscripcion(
         return
     }
     val url = "https://clase-al-volante.web.app/registro?ref=$uid"
-    val mensaje = "${mensajeInvitacion.trim()}\n\n$url"
+    // Invitación apagada: llega vacía y se comparte solo el link.
+    val mensaje = if (mensajeInvitacion.isBlank()) url else "${mensajeInvitacion.trim()}\n\n$url"
     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(android.content.Intent.EXTRA_TEXT, mensaje)

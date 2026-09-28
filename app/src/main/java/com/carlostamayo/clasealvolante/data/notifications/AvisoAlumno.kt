@@ -70,9 +70,9 @@ class AvisoAlumno(
     private val alarmas: AlarmManager? = context.getSystemService()
 
     /**
-     * Agenda el aviso. No hace nada si el alumno no tiene teléfono (sin número
-     * el botón de WhatsApp no sirve) o si la clase ya está más cerca que el
-     * intervalo configurado.
+     * Agenda el aviso. No hace nada si el instructor apagó el aviso, si el
+     * alumno no tiene teléfono (sin número el botón de WhatsApp no sirve) o si
+     * la clase ya está más cerca que el intervalo configurado.
      */
     fun programar(
         sesionId: Long,
@@ -81,6 +81,12 @@ class AvisoAlumno(
         alumnoTelefono: String
     ) {
         val am = alarmas ?: return
+        // Apagado: se quita el que hubiera quedado de antes, así reprogramar
+        // tras apagarlo limpia las alarmas ya puestas.
+        if (!preferencias.avisoEstaActivo()) {
+            cancelar(sesionId)
+            return
+        }
         if (alumnoTelefono.isBlank()) return
 
         val minutosAntes = preferencias.obtenerMinutosAvisoAlumno()

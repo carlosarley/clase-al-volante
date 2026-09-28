@@ -72,6 +72,7 @@ import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.local.relation.SesionConDetalle
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
 import com.carlostamayo.clasealvolante.data.repository.DisponibilidadRepository
 import com.carlostamayo.clasealvolante.data.repository.ResultadoChoque
@@ -97,6 +98,8 @@ fun CalendarioScreen(
     vehiculoRepo: VehiculoRepository,
     onTomarEvidencia: (Long) -> Unit,
     prefsContacto: PreferenciasContacto,
+    /** Texto del "Recordar clase" (editable y apagable en Mi cuenta). */
+    mensajes: PreferenciasMensajes,
     prefsDiasBloqueados: PreferenciasDiasBloqueados,
     disponibilidad: DisponibilidadRepository,
     /** Ciudad del instructor: se le agrega a la dirección al abrir el mapa. */
@@ -118,7 +121,7 @@ fun CalendarioScreen(
     var lunes by remember { mutableStateOf(lunesDe(LocalDate.now())) }
     var mostrarFormulario by remember { mutableStateOf(false) }
     var sesionAEditar by remember { mutableStateOf<SesionEntity?>(null) }
-    var sesionAConfirmarCancelar by remember { mutableStateOf<SesionEntity?>(null) }
+    var sesionAConfirmarCancelar by remember { mutableStateOf<SesionConDetalle?>(null) }
     var sesionAConfirmarEliminar by remember { mutableStateOf<SesionEntity?>(null) }
 
     val zona = ZoneId.systemDefault()
@@ -243,9 +246,10 @@ fun CalendarioScreen(
                     SesionCard(
                         detalle = detalle,
                         contacto = contacto,
+                        mensajes = mensajes,
                         onTomarEvidencia = { onTomarEvidencia(detalle.sesion.id) },
                         onEditar = { sesionAEditar = detalle.sesion },
-                        onCancelar = { sesionAConfirmarCancelar = detalle.sesion },
+                        onCancelar = { sesionAConfirmarCancelar = detalle },
                         onEliminar = { sesionAConfirmarEliminar = detalle.sesion }
                     )
                 }
@@ -287,7 +291,7 @@ fun CalendarioScreen(
         )
     }
 
-    sesionAConfirmarCancelar?.let { sesion ->
+    sesionAConfirmarCancelar?.let { detalle ->
         AlertDialog(
             onDismissRequest = { sesionAConfirmarCancelar = null },
             title = { Text("Cancelar clase") },
@@ -296,8 +300,12 @@ fun CalendarioScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    vm.cancelar(sesion.id)
+                    vm.cancelar(detalle.sesion.id)
                     sesionAConfirmarCancelar = null
+                    // Deja escrito en WhatsApp el aviso de que quedó cancelada.
+                    mensajes.cancelacion(detalle.alumno.nombre, detalle.sesion)?.let {
+                        contacto.whatsApp(detalle.alumno.telefono, it)
+                    }
                 }) { Text("Sí, cancelar") }
             },
             dismissButton = {
@@ -376,23 +384,12 @@ internal fun CabeceraDiaSeleccionado(
 internal val formatoHora = SimpleDateFormat("hh:mm a", Locale("es", "CO"))
 internal val formatoDiaLargo = SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO"))
 
-/** Mensaje pre-redactado para recordarle la clase al alumno por WhatsApp. */
-internal fun mensajeRecordatorio(nombre: String, s: SesionEntity): String {
-    val dia = formatoDiaLargo.format(Date(s.fechaInicio))
-    val hora = formatoHora.format(Date(s.fechaInicio))
-    val emoji = if (s.tipoClase ==
-        com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo.MOTO) "🏍" else "🚗"
-    val primerNombre = nombre.trim().substringBefore(' ')
-    return "Hola $primerNombre 👋 Te recuerdo tu clase de conducción $emoji " +
-        "el $dia a las $hora (${s.duracionMinutos} min). " +
-        "Por favor está listo(a) unos minutos antes. ¡Nos vemos!"
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SesionCard(
     detalle: SesionConDetalle,
     contacto: ContactoLauncher,
+    mensajes: PreferenciasMensajes,
     onTomarEvidencia: () -> Unit,
     onEditar: () -> Unit,
     onCancelar: () -> Unit,
@@ -442,10 +439,11 @@ internal fun SesionCard(
                 if (s.estado == EstadoSesion.PROGRAMADA) {
                     // Abre WhatsApp con el recordatorio ya redactado; el
                     // instructor solo revisa y envía. Reduce inasistencias.
+                    // Si apagó el mensaje, el chat se abre vacío.
                     OutlinedButton(onClick = {
                         contacto.whatsApp(
                             detalle.alumno.telefono,
-                            mensajeRecordatorio(detalle.alumno.nombre, s)
+                            mensajes.recordatorio(detalle.alumno.nombre, s)
                         )
                     }) { Text("Recordar clase") }
                 }

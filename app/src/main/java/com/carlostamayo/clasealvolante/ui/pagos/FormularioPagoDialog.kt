@@ -16,6 +16,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import com.carlostamayo.clasealvolante.ui.common.DialogoFormulario
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import androidx.compose.material3.AlertDialog
@@ -102,82 +111,108 @@ internal fun FormularioPagoDialog(
     val monto = montoTexto.filter { it.isDigit() }.toLongOrNull()
     val valido = alumnoSel != null && monto != null && monto > 0
 
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text(titulo) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ExposedDropdownMenuBox(
-                    expanded = expandido,
-                    onExpandedChange = { expandido = !expandido }
-                ) {
-                    OutlinedTextField(
-                        value = alumnoSel?.nombre ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Alumno") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
+    // Formulario ancho (no AlertDialog): en la columna angosta del
+    // AlertDialog los chips del método no cabían y "Tarjeta" quedaba cortado.
+    DialogoFormulario(
+        titulo = titulo,
+        icono = Icons.Filled.Payments,
+        onCerrar = onCancelar,
+        acciones = {
+            if (onEliminar != null) {
+                TextButton(
+                    onClick = onEliminar,
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
                     )
-                    ExposedDropdownMenu(
-                        expanded = expandido,
-                        onDismissRequest = { expandido = false }
-                    ) {
-                        alumnos.forEach { a ->
-                            DropdownMenuItem(
-                                text = { Text(a.nombre) },
-                                onClick = { alumnoSel = a; expandido = false }
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = montoTexto,
-                    onValueChange = { montoTexto = it.filter { c -> c.isDigit() } },
-                    label = { Text("Monto (COP)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = concepto,
-                    onValueChange = { concepto = it },
-                    label = { Text("Concepto (opcional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetodoPago.values().forEach { m ->
-                        FilterChip(
-                            selected = metodo == m,
-                            onClick = { metodo = m },
-                            label = { Text(etiquetaMetodo(m)) }
-                        )
-                    }
-                }
+                ) { Text("Eliminar") }
+                Spacer(Modifier.weight(1f))
             }
-        },
-        confirmButton = {
+            TextButton(onClick = onCancelar) { Text("Cancelar") }
             Button(
                 onClick = { onConfirmar(alumnoSel!!.id, monto!!, concepto, metodo) },
                 enabled = valido
             ) { Text("Guardar") }
-        },
-        dismissButton = {
-            Row {
-                if (onEliminar != null) {
-                    TextButton(
-                        onClick = onEliminar,
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ExposedDropdownMenuBox(
+                expanded = expandido,
+                onExpandedChange = { expandido = !expandido }
+            ) {
+                OutlinedTextField(
+                    value = alumnoSel?.nombre ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Alumno") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = expandido,
+                    onDismissRequest = { expandido = false }
+                ) {
+                    alumnos.forEach { a ->
+                        DropdownMenuItem(
+                            text = { Text(a.nombre) },
+                            onClick = { alumnoSel = a; expandido = false }
                         )
-                    ) { Text("Eliminar") }
+                    }
                 }
-                TextButton(onClick = onCancelar) { Text("Cancelar") }
+            }
+
+            OutlinedTextField(
+                value = montoTexto,
+                onValueChange = { montoTexto = it.filter { c -> c.isDigit() } },
+                label = { Text("Monto (COP)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = concepto,
+                onValueChange = { concepto = it },
+                label = { Text("Concepto (opcional)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Método de a dos por fila, todos del mismo ancho: así ninguno
+            // se sale del borde por largo que sea el nombre.
+            Text("Método de pago", style = MaterialTheme.typography.labelLarge)
+            MetodoPago.entries.chunked(2).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fila.forEach { m ->
+                        FilterChip(
+                            selected = metodo == m,
+                            onClick = { metodo = m },
+                            leadingIcon = {
+                                Icon(
+                                    iconoMetodo(m),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    etiquetaMetodo(m),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (fila.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
-    )
+    }
+}
+
+private fun iconoMetodo(m: MetodoPago): ImageVector = when (m) {
+    MetodoPago.EFECTIVO -> Icons.Filled.Payments
+    MetodoPago.TRANSFERENCIA -> Icons.Filled.AccountBalance
+    MetodoPago.TARJETA -> Icons.Filled.CreditCard
+    MetodoPago.OTRO -> Icons.Filled.MoreHoriz
 }

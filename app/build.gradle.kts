@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,8 +25,25 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // Llave de subida a Play Store. Los datos viven en keystore.properties (en
+    // la raíz del proyecto, fuera de git): storeFile, storePassword, keyAlias
+    // y keyPassword. Sin ese archivo el release sale sin firmar.
+    val archivoFirma = rootProject.file("keystore.properties")
+    if (archivoFirma.exists()) {
+        val firma = Properties().apply { archivoFirma.inputStream().use(::load) }
+        signingConfigs {
+            create("subida") {
+                storeFile = file(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("subida")?.let { signingConfig = it }
             // R8: reduce el tamaño de la APK y ofusca el código. Las reglas
             // keep de proguard-rules.pro protegen Drive/gRPC/Billing.
             isMinifyEnabled = true
@@ -140,7 +159,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.2.0")
 
     // --- Google Play Billing (suscripciones + compra única in-app) ---
-    implementation("com.android.billingclient:billing-ktx:7.0.0")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
     implementation("com.google.android.gms:play-services-ads:23.2.0")

@@ -57,6 +57,31 @@ class CalculadorDisponibilidadTest {
     }
 
     @Test
+    fun `con clases de 60 minutos la rejilla va de hora en hora`() {
+        // 07:00–10:00 = 3 clases de 60. Desde las 09:00 solo cabe 1: no se ofrece.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 10, 0)),
+            minutosPorClase = 60
+        )
+
+        assertEquals(listOf(LocalTime.of(7, 0), LocalTime.of(8, 0)), slots.map { it.inicio })
+        assertEquals(listOf(3, 2), slots.map { it.maxClases })
+        assertTrue(slots.all { it.minutosPorClase == 60 })
+    }
+
+    @Test
+    fun `una clase ya agendada ocupa la duracion con la que se creo`() {
+        // Se agendó con clases de 60 (7:00–9:00) y hoy la duración es de 45:
+        // con 30 de margen la agenda queda libre desde las 9:30, no desde 8:30.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 7, 0), clases = 2, minutosPorClase = 60))
+        )
+
+        assertEquals(LocalTime.of(9, 30), slots.first().inicio)
+    }
+
+    @Test
     fun `una franja donde no cabe el minimo no ofrece nada`() {
         // 60 minutos: cabe una clase de 45, pero la reserva mínima son 2.
         val slots = calcular(franjas = listOf(FranjaHoraria.de(7, 0, 8, 0)))
@@ -70,9 +95,7 @@ class CalculadorDisponibilidadTest {
         val slots = calcular(franjas = listOf(FranjaHoraria(LocalTime.of(7, 0), fin)))
 
         slots.forEach { slot ->
-            val finReal = slot.inicio.plusMinutes(
-                (slot.maxClases * HorarioSemanal.MINUTOS_POR_CLASE).toLong()
-            )
+            val finReal = slot.finMaximo
             assertTrue("$finReal se pasa de $fin", finReal <= fin)
         }
     }
@@ -349,7 +372,8 @@ class CalculadorDisponibilidadTest {
         ahoraMillis: Long = ahoraLejos,
         anticipacionMinimaHoras: Long = 3,
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
-        diasBloqueados: Set<LocalDate> = emptySet()
+        diasBloqueados: Set<LocalDate> = emptySet(),
+        minutosPorClase: Int = 45
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -362,7 +386,8 @@ class CalculadorDisponibilidadTest {
         anticipacionMinimaHoras = anticipacionMinimaHoras,
         margenMinutos = margenMinutos,
         modoPorTipo = modoPorTipo,
-        diasBloqueados = diasBloqueados
+        diasBloqueados = diasBloqueados,
+        minutosPorClase = minutosPorClase
     )
 
     private fun millis(fecha: LocalDate, hora: Int, minuto: Int): Long =
@@ -377,13 +402,15 @@ class CalculadorDisponibilidadTest {
     private fun sesion(
         inicioMillis: Long,
         clases: Int,
-        estado: EstadoSesion = EstadoSesion.PROGRAMADA
+        estado: EstadoSesion = EstadoSesion.PROGRAMADA,
+        minutosPorClase: Int = 45
     ) = SesionEntity(
         id = 1,
         alumnoId = 1,
         vehiculoId = 1,
         fechaInicio = inicioMillis,
         numeroClases = clases,
+        minutosPorClase = minutosPorClase,
         estado = estado
     )
 }

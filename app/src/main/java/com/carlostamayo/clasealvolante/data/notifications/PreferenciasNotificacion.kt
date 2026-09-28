@@ -45,6 +45,19 @@ class PreferenciasNotificacion(context: Context) {
     )
     val resumenActivo: StateFlow<Boolean> = _resumenActivo
 
+    private val _avisoActivo = MutableStateFlow(
+        prefs.getBoolean(KEY_AVISO_ACTIVO, true)
+    )
+    /** Si se le ofrece al instructor mandarle el aviso al alumno antes de la clase. */
+    val avisoActivo: StateFlow<Boolean> = _avisoActivo
+
+    fun avisoEstaActivo(): Boolean = _avisoActivo.value
+
+    fun guardarAvisoActivo(activo: Boolean) {
+        prefs.edit().putBoolean(KEY_AVISO_ACTIVO, activo).apply()
+        _avisoActivo.value = activo
+    }
+
     /** Hora a la que llega el resumen con todos los alumnos del día. */
     fun obtenerResumenHora(): Int = _resumenHora.value
     fun obtenerResumenMinuto(): Int = _resumenMinuto.value
@@ -160,6 +173,7 @@ class PreferenciasNotificacion(context: Context) {
         private const val KEY_RESUMEN_HORA = "resumen_hora"
         private const val KEY_RESUMEN_MINUTO = "resumen_minuto"
         private const val KEY_RESUMEN_ACTIVO = "resumen_activo"
+        private const val KEY_AVISO_ACTIVO = "aviso_alumno_activo"
 
         /** 6:00 a. m.: antes de la primera clase de la jornada más temprana. */
         const val DEFAULT_RESUMEN_HORA = 6

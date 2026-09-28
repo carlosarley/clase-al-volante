@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
 
 /**
- * Las horas en las que el instructor atiende, día por día, y el margen que
- * necesita entre un alumno y el siguiente.
+ * Las horas en las que el instructor atiende, día por día, cuánto dura cada
+ * clase y el margen que necesita entre un alumno y el siguiente.
  *
  * Vive en SharedPreferences y no en Firestore por dos razones: el cálculo de
  * disponibilidad corre en el teléfono (donde también están las sesiones y los
@@ -28,6 +28,9 @@ class PreferenciasHorario(context: Context) {
 
     private val _margenMinutos = MutableStateFlow(leerMargen())
     val margenMinutos: StateFlow<Int> = _margenMinutos
+
+    private val _minutosPorClase = MutableStateFlow(leerMinutosPorClase())
+    val minutosPorClase: StateFlow<Int> = _minutosPorClase
 
     private val _modoPorTipo = MutableStateFlow(leerModos())
     val modoPorTipo: StateFlow<Map<TipoVehiculo, ModoOferta>> = _modoPorTipo
@@ -68,6 +71,21 @@ class PreferenciasHorario(context: Context) {
     }
 
     /**
+     * Lo que dura cada clase nueva. Las ya agendadas conservan la duración con
+     * la que se crearon.
+     */
+    fun obtenerMinutosPorClase(): Int = _minutosPorClase.value
+
+    fun guardarMinutosPorClase(minutos: Int) {
+        val limpio = minutos.coerceIn(
+            HorarioSemanal.MIN_MINUTOS_POR_CLASE,
+            HorarioSemanal.MAX_MINUTOS_POR_CLASE
+        )
+        prefs.edit().putInt(KEY_MINUTOS_POR_CLASE, limpio).apply()
+        _minutosPorClase.value = limpio
+    }
+
+    /**
      * Si nunca se ha guardado nada, arranca con [HorarioSemanal.PREDETERMINADO].
      * Si lo guardado quedó corrupto (o vacío por un borrado a mano), también
      * cae al predeterminado: publicar cero disponibilidad sin que el instructor
@@ -83,7 +101,11 @@ class PreferenciasHorario(context: Context) {
     private fun leerMargen(): Int =
         prefs.getInt(KEY_MARGEN, DEFAULT_MARGEN).coerceIn(0, MAX_MARGEN)
 
-    private fun leerModos(): Map<TipoVehiculo, ModoOferta> =
+    private fun leerMinutosPorClase(): Int = prefs
+        .getInt(KEY_MINUTOS_POR_CLASE, HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO)
+        .coerceIn(HorarioSemanal.MIN_MINUTOS_POR_CLASE, HorarioSemanal.MAX_MINUTOS_POR_CLASE)
+
+    private fun leerModos():Map<TipoVehiculo, ModoOferta> =
         TipoVehiculo.entries.associateWith { tipo ->
             val guardado = prefs.getString(claveModo(tipo), null)
             if (guardado == null) MODOS_POR_DEFECTO.getValue(tipo)
@@ -96,6 +118,7 @@ class PreferenciasHorario(context: Context) {
         private const val ARCHIVO = "preferencias_horario"
         private const val KEY_HORARIO = "horario_semanal"
         private const val KEY_MARGEN = "margen_minutos"
+        private const val KEY_MINUTOS_POR_CLASE = "minutos_por_clase"
 
         /**
          * El carro es el vehículo del día a día; la moto sale solo cuando el

@@ -86,10 +86,10 @@ class HorarioSemanalTest {
     }
 
     @Test
-    fun `una franja mas corta que una clase no es valida`() {
-        // 30 minutos: no cabe ni una clase de 45.
-        assertTrue(!FranjaHoraria.de(7, 0, 7, 30).esValida)
-        assertNull(FranjaHoraria.deTexto("07:00-07:30"))
+    fun `una franja mas corta que la clase mas corta no es valida`() {
+        // 20 minutos: no cabe ni la clase más corta que se puede configurar.
+        assertTrue(!FranjaHoraria.de(7, 0, 7, 20).esValida)
+        assertNull(FranjaHoraria.deTexto("07:00-07:20"))
     }
 
     @Test
@@ -106,11 +106,17 @@ class HorarioSemanalTest {
 
     @Test
     fun `la duracion se muestra en horas y minutos`() {
-        assertEquals("1 h 30", LimitesReserva.duracionTexto(2))
-        assertEquals("2 h 15", LimitesReserva.duracionTexto(3))
-        assertEquals("3 h", LimitesReserva.duracionTexto(4))
-        assertEquals("3 h 45", LimitesReserva.duracionTexto(5))
-        assertEquals("45 min", LimitesReserva.duracionTexto(1))
+        assertEquals("1 h 30", LimitesReserva.duracionTexto(2, 45))
+        assertEquals("2 h 15", LimitesReserva.duracionTexto(3, 45))
+        assertEquals("3 h", LimitesReserva.duracionTexto(4, 45))
+        assertEquals("3 h 45", LimitesReserva.duracionTexto(5, 45))
+        assertEquals("45 min", LimitesReserva.duracionTexto(1, 45))
+    }
+
+    @Test
+    fun `la duracion respeta los minutos por clase configurados`() {
+        assertEquals("2 h", LimitesReserva.duracionTexto(2, 60))
+        assertEquals("1 h 40", LimitesReserva.duracionTexto(2, 50))
     }
 
     @Test

@@ -40,13 +40,15 @@ data class ReservaPendiente(
     val notas: String,
     /** Token del link personal con el que se apartó. Identifica al alumno. */
     val token: String,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Duración de cada clase: la que el instructor tiene configurada. */
+    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
 ) {
     /** Epoch millis del inicio de la clase en la zona horaria del dispositivo. */
     fun inicioMillis(zona: ZoneId = ZoneId.systemDefault()): Long =
         CalculadorDisponibilidad.millisDe(fecha, inicio, zona)
 
-    val duracionMinutos: Int get() = numeroClases * HorarioSemanal.MINUTOS_POR_CLASE
+    val duracionMinutos: Int get() = numeroClases * minutosPorClase
 
     /** Hora a la que termina, para mostrarla en la tarjeta. */
     fun fin(): LocalTime = inicio.plusMinutes(duracionMinutos.toLong())
@@ -181,7 +183,8 @@ class ReservaRepository(
             notas = (doc.getString("notas") ?: "").trim().take(200),
             token = (doc.getString("token") ?: "").trim().take(64),
             createdAt = doc.getTimestamp("createdAt")?.toDate()?.time
-                ?: System.currentTimeMillis()
+                ?: System.currentTimeMillis(),
+            minutosPorClase = sesionRepository.minutosPorClase()
         )
     }
 
@@ -245,7 +248,8 @@ class ReservaRepository(
 
         val choque = sesionRepository.validarChoqueHorario(
             fechaInicioMillis = inicioMillis,
-            numeroClases = reserva.numeroClases
+            numeroClases = reserva.numeroClases,
+            minutosPorClase = reserva.minutosPorClase
         )
         if (choque is ResultadoChoque.HayChoque) return ResultadoAprobacion.HorarioOcupado
 
@@ -262,6 +266,7 @@ class ReservaRepository(
                 vehiculoId = vehiculo.id,
                 fechaInicio = inicioMillis,
                 numeroClases = reserva.numeroClases,
+                minutosPorClase = reserva.minutosPorClase,
                 ciudad = ciudad,
                 tipoClase = reserva.tipoClase
             )

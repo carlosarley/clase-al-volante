@@ -9,7 +9,6 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.domain.agenda.CalculadorDisponibilidad
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
-import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import com.carlostamayo.clasealvolante.domain.agenda.SlotDisponible
 import com.google.firebase.auth.FirebaseAuth
@@ -82,7 +81,8 @@ class DisponibilidadRepository(
                 anticipacionMinimaHoras = ANTICIPACION_MINIMA_HORAS,
                 margenMinutos = preferenciasHorario.obtenerMargenMinutos(),
                 modoPorTipo = preferenciasHorario.obtenerModoPorTipo(),
-                diasBloqueados = preferenciasDiasBloqueados.bloqueados()
+                diasBloqueados = preferenciasDiasBloqueados.bloqueados(),
+                minutosPorClase = preferenciasHorario.obtenerMinutosPorClase()
             )
         }.getOrElse {
             Log.w(TAG, "No se pudo calcular la disponibilidad", it)
@@ -101,7 +101,7 @@ class DisponibilidadRepository(
             "ciudad" to ciudad,
             "minutosListoAntes" to preferencias.obtenerMinutosListoAntes(),
             "anticipacionHoras" to ANTICIPACION_MINIMA_HORAS,
-            "minutosPorClase" to HorarioSemanal.MINUTOS_POR_CLASE,
+            "minutosPorClase" to preferenciasHorario.obtenerMinutosPorClase(),
             "minClasesPorReserva" to LimitesReserva.MIN_CLASES_POR_RESERVA,
             "maxClasesPorDia" to LimitesReserva.MAX_CLASES_POR_DIA,
             "maxDiasConReserva" to LimitesReserva.MAX_DIAS_CON_RESERVA,

@@ -6,12 +6,13 @@ import androidx.room.Index
 import androidx.room.Ignore
 import androidx.room.PrimaryKey
 import com.carlostamayo.clasealvolante.data.sync.SyncStatus
+import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 
 enum class EstadoSesion { PROGRAMADA, CANCELADA, TOMADA }
 
 /**
- * Una "clase" base dura 45 min. Una "sección" agrupa N clases
- * (numeroClases = 2 => 90 min, etc.).
+ * Una "clase" base dura [minutosPorClase] (45 min por defecto). Una "sección"
+ * agrupa N clases (numeroClases = 2 => 90 min con clases de 45, etc.).
  */
 @Entity(
     tableName = "sesiones",
@@ -38,6 +39,11 @@ data class SesionEntity(
 
     val fechaInicio: Long,            // epoch millis del inicio
     val numeroClases: Int = 1,        // 2 => 90 min
+    /**
+     * Lo que duraba cada clase cuando se agendó. Se guarda por sesión para que
+     * cambiar la duración en la configuración no mueva las clases ya hechas.
+     */
+    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO,
     val ciudad: String = "Bogotá",
 
     /** Tipo de clase (independiente del vehículo, que puede ser nulo). */
@@ -56,5 +62,5 @@ data class SesionEntity(
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     @get:Ignore
-    val duracionMinutos: Int get() = numeroClases * 45
+    val duracionMinutos: Int get() = numeroClases * minutosPorClase
 }

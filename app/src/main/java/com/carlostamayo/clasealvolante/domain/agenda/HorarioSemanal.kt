@@ -9,7 +9,8 @@ import java.time.LocalTime
 
 /**
  * Una jornada de trabajo del instructor: "de 7:00 a 1:00 p.m.". Dentro de cada
- * franja se reparten las clases de 45 minutos que el alumno puede apartar.
+ * franja se reparten las clases (de la duración que configure el instructor)
+ * que el alumno puede apartar.
  */
 data class FranjaHoraria(
     val inicio: LocalTime,
@@ -19,7 +20,7 @@ data class FranjaHoraria(
     val duracionMinutos: Int
         get() = (fin.toSecondOfDay() - inicio.toSecondOfDay()) / 60
 
-    val esValida: Boolean get() = duracionMinutos >= HorarioSemanal.MINUTOS_POR_CLASE
+    val esValida: Boolean get() = duracionMinutos >= HorarioSemanal.MIN_MINUTOS_POR_CLASE
 
     /** "07:00-13:00" — formato estable con el que se persiste. */
     fun aTexto(): String = "${hhmm(inicio)}-${hhmm(fin)}"
@@ -91,8 +92,21 @@ data class HorarioSemanal(
         .joinToString(";")
 
     companion object {
-        /** Lo que dura una clase. Es la unidad con la que el alumno aparta. */
-        const val MINUTOS_POR_CLASE = 45
+        /**
+         * Lo que dura una clase si el instructor no ha configurado otra cosa.
+         * Es la unidad con la que el alumno aparta. La duración vigente vive
+         * en `PreferenciasHorario`; cada sesión guarda la suya al agendarse.
+         */
+        const val MINUTOS_POR_CLASE_PREDETERMINADO = 45
+
+        /** La clase más corta que se puede configurar. */
+        const val MIN_MINUTOS_POR_CLASE = 30
+
+        /** La clase más larga que se puede configurar. */
+        const val MAX_MINUTOS_POR_CLASE = 120
+
+        /** Duraciones que se ofrecen en la UI. */
+        val OPCIONES_MINUTOS_POR_CLASE: List<Int> = listOf(30, 40, 45, 50, 60, 90)
 
         /**
          * Reconstruye el horario desde el texto de [aTexto]. Los días o franjas
@@ -180,12 +194,13 @@ enum class ModoOferta {
 
 object LimitesReserva {
     /**
-     * Mínimo de clases por reserva. No se sale a la calle por 45 minutos: la
-     * clase más corta que se agenda son 2 clases seguidas (1 h 30).
+     * Mínimo de clases por reserva. No se sale a la calle por una sola clase:
+     * lo más corto que se agenda son 2 clases seguidas (1 h 30 con clases de
+     * 45 min).
      */
     const val MIN_CLASES_POR_RESERVA = 2
 
-    /** Máximo de clases de 45 min que un alumno puede tomar en un mismo día. */
+    /** Máximo de clases que un alumno puede tomar en un mismo día. */
     const val MAX_CLASES_POR_DIA = 5
 
     /** Máximo de días distintos en los que un alumno puede tener clases apartadas. */
@@ -241,9 +256,9 @@ object LimitesReserva {
         return (asignadas - previas - usadas).coerceAtLeast(0)
     }
 
-    /** "1 h 30" para el mínimo, "3 h 45" para 5 clases. */
-    fun duracionTexto(numeroClases: Int): String {
-        val minutos = numeroClases * HorarioSemanal.MINUTOS_POR_CLASE
+    /** Con clases de 45 min: "1 h 30" para el mínimo, "3 h 45" para 5 clases. */
+    fun duracionTexto(numeroClases: Int, minutosPorClase: Int): String {
+        val minutos = numeroClases * minutosPorClase
         val horas = minutos / 60
         val resto = minutos % 60
         return when {

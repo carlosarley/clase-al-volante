@@ -1,16 +1,13 @@
 package com.carlostamayo.clasealvolante.ui.paywall
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +51,6 @@ internal fun SeccionNotificaciones(
     val resumenActivo by prefs.resumenActivo.collectAsState()
     var mostrarPickerResumen by remember { mutableStateOf(false) }
     var mostrarPickerEvidencia by remember { mutableStateOf(false) }
-    // Borrador editable del mensaje al alumno: se persiste al dar "Guardar".
-    var plantillaAviso by remember { mutableStateOf(prefs.obtenerPlantillaAviso()) }
 
     val reprogramar: () -> Unit = {
         scope.launch { container.sesionRepository.reprogramarRecordatoriosPendientes() }
@@ -117,7 +112,8 @@ internal fun SeccionNotificaciones(
         TextoAyuda(
             "Antes de cada clase te llega una notificación con el " +
                 "mensaje ya escrito y un botón que abre WhatsApp " +
-                "con el alumno: solo le das enviar."
+                "con el alumno: solo le das enviar. El texto se edita " +
+                "(o se apaga) en \"Mensajes a tus alumnos\"."
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,37 +172,6 @@ internal fun SeccionNotificaciones(
                 container.disponibilidadRepository.publicar()
                 container.sesionRepository.reprogramarRecordatoriosPendientes()
             }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = plantillaAviso,
-            onValueChange = { plantillaAviso = it },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 3,
-            label = { Text("Mensaje para el alumno") }
-        )
-        Spacer(Modifier.height(4.dp))
-        TextoAyuda(
-            "Puedes usar {alumno}, {hora}, {listo} y {minutos}: se " +
-                "reemplazan por los datos de cada clase."
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    prefs.guardarPlantillaAviso(plantillaAviso)
-                    reprogramar()
-                    Toast.makeText(context, "Mensaje guardado", Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Guardar mensaje") }
-            OutlinedButton(
-                onClick = {
-                    plantillaAviso = PreferenciasNotificacion.PLANTILLA_AVISO_POR_DEFECTO
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Restaurar") }
         }
 
         SeparadorSeccion()

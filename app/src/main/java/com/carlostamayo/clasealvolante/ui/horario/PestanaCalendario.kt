@@ -179,16 +179,18 @@ internal fun SlotCard(slot: SlotDisponible) {
                 Text(
                     "Puede apartar de ${LimitesReserva.MIN_CLASES_POR_RESERVA} a " +
                         "${slot.maxClases} clases " +
-                        "(${LimitesReserva.duracionTexto(LimitesReserva.MIN_CLASES_POR_RESERVA)}" +
-                        " a ${LimitesReserva.duracionTexto(slot.maxClases)})",
+                        "(${LimitesReserva.duracionTexto(
+                            LimitesReserva.MIN_CLASES_POR_RESERVA, slot.minutosPorClase
+                        )}" +
+                        " a ${LimitesReserva.duracionTexto(
+                            slot.maxClases, slot.minutosPorClase
+                        )})",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
-                "hasta ${hora12(slot.inicio.plusMinutes(
-                    (slot.maxClases * HorarioSemanal.MINUTOS_POR_CLASE).toLong()
-                ))}",
+                "hasta ${hora12(slot.finMaximo)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
