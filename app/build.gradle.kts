@@ -17,7 +17,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.carlostamayo.clasealvolante"
+        // El ID con el que quedó registrada la app en Play Console. No se
+        // puede cambiar nunca más; el paquete del código (namespace) sí.
+        applicationId = "com.clasealvolante"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
