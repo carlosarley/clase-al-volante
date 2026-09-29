@@ -67,6 +67,8 @@ import com.carlostamayo.clasealvolante.domain.picoyplaca.PicoYPlacaValidator
 import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
 import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.util.AccionesContacto
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,17 +140,23 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Inicio") },
                 actions = {
-                    IconButton(onClick = {
-                        SyncWorker.encolar(context)
-                        Toast.makeText(
-                            context,
-                            "Sincronización iniciada. Revisa Drive en 1-2 min.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }) {
+                    IconButton(
+                        onClick = {
+                            SyncWorker.encolar(context)
+                            Toast.makeText(
+                                context,
+                                "Sincronización iniciada. Revisa Drive en 1-2 min.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        },
+                        modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.SINCRONIZAR)
+                    ) {
                         Icon(Icons.Filled.CloudSync, contentDescription = "Sincronizar ahora")
                     }
-                    IconButton(onClick = onIrACuenta) {
+                    IconButton(
+                        onClick = onIrACuenta,
+                        modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.CUENTA)
+                    ) {
                         Icon(Icons.Filled.AccountCircle, contentDescription = "Mi cuenta")
                     }
                 }
@@ -229,6 +237,7 @@ internal fun InicioContenido(
     ) {
         item { CabeceraDia(saludo, dia.hoy) }
         item {
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CLASE_DESTACADA)) {
             ClaseDestacadaCard(
                 clase = dia.destacada,
                 siguienteOtroDia = dia.siguienteOtroDia,
@@ -240,6 +249,7 @@ internal fun InicioContenido(
                 onTomarEvidencia = onTomarEvidencia,
                 onAgendar = onIrACalendario
             )
+            }
         }
         items(solicitudes, key = { "solic-${it.id}" }) { s ->
             SolicitudNotificacionCard(
@@ -250,7 +260,11 @@ internal fun InicioContenido(
                 onClick = onVerSolicitudes
             )
         }
-        item { GrillaPendientes(pendientes) }
+        item {
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PENDIENTES)) {
+                GrillaPendientes(pendientes)
+            }
+        }
         item { PicoYPlacaHoy(ciudad, digitosPicoYPlaca, festivo, placasRestringidas) }
         if (dia.clases.isNotEmpty()) {
             item { TituloSeccion("Tu día", "${dia.clases.size} clases") }

@@ -22,8 +22,9 @@ android {
         applicationId = "com.clasealvolante"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // Súbelo en 1 cada vez que mandes una versión a Play Console.
+        versionCode = 2
+        versionName = "1.1"
         vectorDrawables { useSupportLibrary = true }
     }
 

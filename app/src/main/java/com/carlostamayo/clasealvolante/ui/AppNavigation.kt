@@ -74,6 +74,16 @@ import com.carlostamayo.clasealvolante.data.preferencias.TipoMensaje
 import com.carlostamayo.clasealvolante.data.sync.SyncWorker
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
+import com.carlostamayo.clasealvolante.ui.onboarding.OnboardingScreen
+import com.carlostamayo.clasealvolante.ui.recorrido.CapaRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.EstadoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.LocalRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.pasosRecorridoInicio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private object Rutas {
@@ -246,6 +256,25 @@ fun AppNavigation(
         }
     }
 
+    // Introducción: la primera vez sale la bienvenida (páginas deslizables) y,
+    // al cerrarla, el recorrido guiado sobre Inicio. "Cómo usar la app" la
+    // puede repetir.
+    val bienvenidaVista by container.preferenciasRecorrido.bienvenidaVista.collectAsState()
+    val recorrido = remember {
+        EstadoRecorrido(pasosRecorridoInicio, onTerminado = container.preferenciasRecorrido::marcarVisto)
+    }
+    val recorridoVisto by container.preferenciasRecorrido.visto.collectAsState()
+    val enInicio = rutaActual?.route == Rutas.HOME
+    LaunchedEffect(enInicio, bienvenidaVista, recorridoVisto) {
+        if (enInicio && bienvenidaVista && !recorridoVisto && !recorrido.activo) {
+            // Deja que Inicio se acomode para que los huecos caigan en su sitio.
+            delay(600)
+            recorrido.iniciar()
+        }
+    }
+
+    CompositionLocalProvider(LocalRecorrido provides recorrido) {
+    Box {
     LicenseGate(
         container = container,
         onQuitarPublicidad = { navController.navigate(Rutas.PAYWALL) }
@@ -263,6 +292,7 @@ fun AppNavigation(
                         Triple(Rutas.PAGOS, "Pagos", Icons.Filled.Payments)
                     ).forEach { (ruta, titulo, icono) ->
                         NavigationBarItem(
+                            modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.pestana(ruta)),
                             selected = rutaActual.hierarchy.any { it.route == ruta },
                             onClick = { navController.navegarTab(ruta) },
                             icon = {
@@ -443,7 +473,11 @@ fun AppNavigation(
                     onIrAComoUsar = { navController.navigate(Rutas.COMO_USAR) },
                     onIrAHorario = { navController.navigate(Rutas.HORARIO) },
                     onIrAPicoYPlaca = { navController.navigate(Rutas.PICO_Y_PLACA) },
-                    onIrAPaywall = { navController.navigate(Rutas.PAYWALL) }
+                    onIrAPaywall = { navController.navigate(Rutas.PAYWALL) },
+                    onVerBienvenida = {
+                        container.preferenciasRecorrido.repetir()
+                        navController.navegarTab(Rutas.HOME)
+                    }
                 )
             }
             composable(Rutas.PAYWALL) {
@@ -456,7 +490,13 @@ fun AppNavigation(
                 )
             }
             composable(Rutas.COMO_USAR) {
-                ComoUsarScreen(onVolver = { navController.popBackStack() })
+                ComoUsarScreen(
+                    onVolver = { navController.popBackStack() },
+                    onVerRecorrido = {
+                        container.preferenciasRecorrido.repetir()
+                        navController.navegarTab(Rutas.HOME)
+                    }
+                )
             }
             composable(Rutas.TEORIA) {
                 TeoriaScreen(
@@ -517,6 +557,12 @@ fun AppNavigation(
                 )
             }
         }
+    }
+    }
+    CapaRecorrido(recorrido)
+    if (!bienvenidaVista) {
+        OnboardingScreen(onTerminar = container.preferenciasRecorrido::marcarBienvenidaVista)
+    }
     }
     }
 

@@ -34,3 +34,6 @@ Thumbs.db
 
 # --- Respaldos exportados (llevan datos de alumnos) ---
 clase-al-volante-*.json
+
+# --- Capturas de testers (chats y datos personales) ---
+errores testers/

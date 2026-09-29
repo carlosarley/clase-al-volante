@@ -15,6 +15,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasRecorrido
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
 import com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository
@@ -93,6 +94,8 @@ class AppContainer(context: Context) {
     val preferenciasPicoYPlaca = PreferenciasPicoYPlaca(context).also { it.aplicar() }
     /** Días que congelaste en el calendario: no se ofrecen en la web. */
     val preferenciasDiasBloqueados = PreferenciasDiasBloqueados(context)
+    /** Si ya se mostró el recorrido guiado de Inicio. */
+    val preferenciasRecorrido = PreferenciasRecorrido(context)
     val recordatorioClase = RecordatorioClase(context, preferenciasNotificacion)
     val avisoAlumno = AvisoAlumno(context, preferenciasNotificacion)
     val recordatorioEvidenciaDiaria =

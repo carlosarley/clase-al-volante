@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material.icons.filled.Traffic
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +53,11 @@ import androidx.compose.ui.unit.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ComoUsarScreen(onVolver: () -> Unit) {
+fun ComoUsarScreen(
+    onVolver: () -> Unit,
+    /** Vuelve a Inicio y muestra otra vez la bienvenida y el recorrido. */
+    onVerRecorrido: () -> Unit
+) {
     val secciones = remember { construirSecciones() }
     var abierta by remember { mutableStateOf<String?>(secciones.first().titulo) }
 
@@ -84,6 +90,13 @@ fun ComoUsarScreen(onVolver: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            item {
+                FilledTonalButton(onClick = onVerRecorrido, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Ver de nuevo la bienvenida")
+                }
             }
             items(secciones, key = { it.titulo }) { seccion ->
                 SeccionCard(

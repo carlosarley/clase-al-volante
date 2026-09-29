@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,7 +68,9 @@ fun CuentaScreen(
     onIrAComoUsar: () -> Unit,
     onIrAHorario: () -> Unit = {},
     onIrAPicoYPlaca: () -> Unit = {},
-    onIrAPaywall: () -> Unit = {}
+    onIrAPaywall: () -> Unit = {},
+    /** Vuelve a Inicio y muestra otra vez la bienvenida y el recorrido. */
+    onVerBienvenida: () -> Unit = {}
 ) {
     val configuracion = container.configuracionRepository
     val terminos by configuracion.observarTerminos()
@@ -115,7 +119,18 @@ fun CuentaScreen(
                 guardar = configuracion::guardarTerminos
             )
             SeccionMensajes(container, mensajeInvitacion)
-            TarjetaComoUsar(onIrAComoUsar)
+            TarjetaAccion(
+                icono = Icons.AutoMirrored.Filled.HelpOutline,
+                titulo = "Cómo usar la app",
+                ayuda = "Guía rápida de cada pantalla.",
+                onClick = onIrAComoUsar
+            )
+            TarjetaAccion(
+                icono = Icons.Filled.Replay,
+                titulo = "Ver de nuevo la bienvenida",
+                ayuda = "Repite la introducción y el recorrido por Inicio.",
+                onClick = onVerBienvenida
+            )
             // Solo visible para la cuenta del desarrollador.
             if (LicenciaVitalicia.tiene()) SeccionDesarrollador()
             SeccionEliminarCuenta(container)
@@ -170,24 +185,29 @@ private fun SeccionSesion(container: AppContainer) {
 }
 
 @Composable
-private fun TarjetaComoUsar(onIrAComoUsar: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), onClick = onIrAComoUsar) {
+private fun TarjetaAccion(
+    icono: ImageVector,
+    titulo: String,
+    ayuda: String,
+    onClick: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.HelpOutline,
+                icono,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
             Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
-                    "Cómo usar la app",
+                    titulo,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                TextoAyuda("Guía rápida de cada pantalla.")
+                TextoAyuda(ayuda)
             }
             Icon(
                 Icons.Filled.ChevronRight,
