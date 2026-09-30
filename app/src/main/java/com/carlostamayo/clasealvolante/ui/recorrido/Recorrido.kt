@@ -82,7 +82,7 @@ object ObjetivoRecorrido {
     const val CLASE_DESTACADA = "clase_destacada"
     const val PENDIENTES = "pendientes"
     const val SINCRONIZAR = "sincronizar"
-    const val CUENTA = "cuenta"
+    const val PICO_Y_PLACA = "pico_y_placa"
 
     /** Pestaña de la barra de abajo; [ruta] es la misma de la navegación. */
     fun pestana(ruta: String) = "pestana_$ruta"
@@ -93,7 +93,7 @@ val pasosRecorridoInicio = listOf(
     PasoRecorrido(
         titulo = "Ahora, dónde está cada cosa",
         texto = "Un repaso rápido por la pantalla de Inicio. Si prefieres, " +
-            "sáltalo: lo puedes repetir desde Mi cuenta → Cómo usar la app."
+            "sáltalo: lo puedes repetir desde Cuenta → Ver de nuevo la bienvenida."
     ),
     PasoRecorrido(
         titulo = "Tu próxima clase",
@@ -109,6 +109,12 @@ val pasosRecorridoInicio = listOf(
         objetivo = ObjetivoRecorrido.PENDIENTES
     ),
     PasoRecorrido(
+        titulo = "Pico y Placa de hoy",
+        texto = "Qué placas no salen hoy y si alguno de tus vehículos cae. Si aún " +
+            "no tienes vehículos, toca aquí para agregar tu carro o moto.",
+        objetivo = ObjetivoRecorrido.PICO_Y_PLACA
+    ),
+    PasoRecorrido(
         titulo = "Calendario",
         texto = "Agenda, mueve o cancela clases. Te avisa si ese día el " +
             "vehículo tiene Pico y Placa.",
@@ -119,11 +125,6 @@ val pasosRecorridoInicio = listOf(
         texto = "Inscribe alumnos o compárteles el enlace para que se inscriban " +
             "solos. En cada uno ves su paquete, pagos e historial.",
         objetivo = ObjetivoRecorrido.pestana("alumnos")
-    ),
-    PasoRecorrido(
-        titulo = "Vehículos",
-        texto = "Registra tus carros y motos para saber qué días pueden salir.",
-        objetivo = ObjetivoRecorrido.pestana("vehiculos")
     ),
     PasoRecorrido(
         titulo = "Pagos",
@@ -137,10 +138,10 @@ val pasosRecorridoInicio = listOf(
         objetivo = ObjetivoRecorrido.SINCRONIZAR
     ),
     PasoRecorrido(
-        titulo = "Mi cuenta",
-        texto = "Tu horario de atención, el Pico y Placa de tu ciudad y los " +
-            "mensajes que se les mandan a los alumnos. Aquí también puedes " +
-            "repetir este recorrido.",
-        objetivo = ObjetivoRecorrido.CUENTA
+        titulo = "Cuenta",
+        texto = "Tu foto de perfil (avatar o selfie), tus carros y motos, tu " +
+            "horario de atención y los mensajes para tus alumnos. Aquí también " +
+            "puedes repetir este recorrido.",
+        objetivo = ObjetivoRecorrido.pestana("cuenta")
     )
 )

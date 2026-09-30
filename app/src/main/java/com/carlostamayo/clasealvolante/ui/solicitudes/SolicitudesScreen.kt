@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.solicitudes
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,19 +76,16 @@ fun SolicitudesScreen(
     val solicitudesCargados by vm.solicitudes.collectAsState(initial = null)
     val solicitudes = solicitudesCargados.orEmpty()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Solicitudes (${solicitudes.size})") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Solicitudes (${solicitudes.size})",
+        tema = TemaCabecera.INSCRIPCIONES,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         }
     ) { padding ->
         if (solicitudesCargados == null) {
@@ -103,7 +102,7 @@ fun SolicitudesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            return@Scaffold
+            return@PantallaConCabecera
         }
 
         LazyColumn(
@@ -182,14 +181,14 @@ private fun SolicitudCard(
                     onClick = onRechazar,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
+                    Icon(Icons.Rounded.Close, contentDescription = null)
                     Text(" Rechazar")
                 }
                 Button(
                     onClick = onAprobar,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = null)
+                    Icon(Icons.Rounded.Check, contentDescription = null)
                     Text(" Aprobar")
                 }
             }

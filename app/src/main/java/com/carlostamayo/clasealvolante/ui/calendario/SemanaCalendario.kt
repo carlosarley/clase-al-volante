@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -198,7 +198,7 @@ private fun CabeceraSemana(lunes: LocalDate, onAnterior: () -> Unit, onSiguiente
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         IconButton(onClick = onAnterior) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Semana anterior")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Semana anterior")
         }
         Text(
             texto,
@@ -207,7 +207,7 @@ private fun CabeceraSemana(lunes: LocalDate, onAnterior: () -> Unit, onSiguiente
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onSiguiente) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Semana siguiente")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Semana siguiente")
         }
     }
 }

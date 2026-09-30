@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.home
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,16 +19,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PriceCheck
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PriceCheck
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +38,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.carlostamayo.clasealvolante.ui.common.FondoCabecera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -97,18 +102,22 @@ fun HomeScreen(
     onIrASolicitudes: () -> Unit,
     onIrAReservas: () -> Unit,
     onIrAAvisos: () -> Unit,
-    onIrACuenta: () -> Unit,
     /** Abre la cámara para la evidencia de esa sesión. */
     onTomarEvidencia: (Long) -> Unit,
     solicitudRepo: SolicitudRepository,
     reservaRepo: ReservaRepository,
     prefsContacto: PreferenciasContacto,
     /** Ciudad del instructor: Pico y Placa y la dirección al abrir el mapa. */
-    ciudad: String = ""
+    ciudad: String = "",
+    /** Si toca mostrar (una vez) el aviso de agregar vehículo. */
+    mostrarAvisoVehiculo: Boolean = false,
+    onAvisoVehiculoCerrado: () -> Unit = {}
 ) {
     val contacto = rememberContactoLauncher(prefsContacto, ciudad)
     val sesiones by sesionRepo.observarSesiones().collectAsState(initial = emptyList())
-    val vehiculos by vehiculoRepo.observarVehiculos().collectAsState(initial = emptyList())
+    // Null mientras Room responde, para no confundir "cargando" con "no hay".
+    val vehiculosCargados by vehiculoRepo.observarVehiculos().collectAsState(initial = null)
+    val vehiculos = vehiculosCargados.orEmpty()
     val solicitudes by solicitudRepo.observar().collectAsState(initial = emptyList())
     val reservas by reservaRepo.observar().collectAsState(initial = emptyList())
     val context = LocalContext.current
@@ -135,32 +144,24 @@ fun HomeScreen(
         }.map { it.placa }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Inicio") },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            SyncWorker.encolar(context)
-                            Toast.makeText(
-                                context,
-                                "Sincronización iniciada. Revisa Drive en 1-2 min.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        },
-                        modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.SINCRONIZAR)
-                    ) {
-                        Icon(Icons.Filled.CloudSync, contentDescription = "Sincronizar ahora")
-                    }
-                    IconButton(
-                        onClick = onIrACuenta,
-                        modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.CUENTA)
-                    ) {
-                        Icon(Icons.Filled.AccountCircle, contentDescription = "Mi cuenta")
-                    }
-                }
-            )
+    // Fondo con siluetas detrás de la barra, igual en todas las pestañas.
+    PantallaConCabecera(
+        titulo = "Inicio",
+        tema = TemaCabecera.INICIO,
+        actions = {
+            IconButton(
+                onClick = {
+                    SyncWorker.encolar(context)
+                    Toast.makeText(
+                        context,
+                        "Sincronización iniciada. Revisa Drive en 1-2 min.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                },
+                modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.SINCRONIZAR)
+            ) {
+                Icon(Icons.Rounded.CloudSync, contentDescription = "Sincronizar ahora")
+            }
         }
     ) { padding ->
         InicioContenido(
@@ -173,18 +174,18 @@ fun HomeScreen(
             placasRestringidas = placasRestringidas,
             solicitudes = solicitudes,
             pendientes = listOf(
-                Pendiente("Reservas por aprobar", reservas.size, Icons.Filled.EventAvailable, onClick = onIrAReservas),
-                Pendiente("Inscripciones nuevas", solicitudes.size, Icons.Filled.PersonAdd, onClick = onIrASolicitudes),
-                Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Filled.CameraAlt, onClick = onIrACalendario),
-                Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Filled.Today, requiereAccion = false, onClick = onIrAAvisos)
+                Pendiente("Reservas por aprobar", reservas.size, Icons.Rounded.EventAvailable, onClick = onIrAReservas),
+                Pendiente("Inscripciones nuevas", solicitudes.size, Icons.Rounded.PersonAdd, tono = TonoPendiente.NUEVO, onClick = onIrASolicitudes),
+                Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Rounded.CameraAlt, tono = TonoPendiente.FALTA, onClick = onIrACalendario),
+                Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Rounded.Today, tono = TonoPendiente.INFORMA, onClick = onIrAAvisos)
             ),
             accesos = listOf(
-                Acceso("Reservas", Icons.Filled.EventAvailable, insignia = reservas.size, onClick = onIrAReservas),
-                Acceso("Avisos", Icons.AutoMirrored.Filled.Send, onClick = onIrAAvisos),
-                Acceso("Registros", Icons.Filled.PhotoLibrary, onClick = onIrARegistros),
-                Acceso("Cotizaciones", Icons.Filled.PriceCheck, onClick = onIrACotizaciones),
-                Acceso("Teoría", Icons.AutoMirrored.Filled.MenuBook, onClick = onIrATeoria),
-                Acceso("Inscripciones", Icons.Filled.PersonAdd, insignia = solicitudes.size, onClick = onIrASolicitudes)
+                Acceso("Reservas", Icons.Rounded.EventAvailable, insignia = reservas.size, onClick = onIrAReservas),
+                Acceso("Avisos", Icons.AutoMirrored.Rounded.Send, onClick = onIrAAvisos),
+                Acceso("Registros", Icons.Rounded.PhotoLibrary, onClick = onIrARegistros),
+                Acceso("Cotizaciones", Icons.Rounded.PriceCheck, onClick = onIrACotizaciones),
+                Acceso("Teoría", Icons.AutoMirrored.Rounded.MenuBook, onClick = onIrATeoria),
+                Acceso("Inscripciones", Icons.Rounded.PersonAdd, insignia = solicitudes.size, onClick = onIrASolicitudes)
             ),
             onAprobarSolicitud = { s -> scope.launch { solicitudRepo.aprobar(s) } },
             onRechazarSolicitud = { s -> scope.launch { solicitudRepo.rechazar(s) } },
@@ -194,7 +195,21 @@ fun HomeScreen(
             onComoLlegar = { contacto.mapas(it.detalle.alumno.direccion) },
             onTomarEvidencia = { onTomarEvidencia(it.detalle.sesion.id) },
             onIrACalendario = onIrACalendario,
+            sinVehiculos = vehiculosCargados?.isEmpty() == true,
+            onAgregarVehiculo = onIrAVehiculos,
             contentPadding = padding
+        )
+    }
+
+    // Aviso de una sola vez: sin vehículo no se puede revisar el Pico y Placa.
+    // Espera a que Room responda para no saltar mientras carga.
+    if (mostrarAvisoVehiculo && vehiculosCargados?.isEmpty() == true) {
+        AvisoAgregarVehiculo(
+            onAgregar = {
+                onAvisoVehiculoCerrado()
+                onIrAVehiculos()
+            },
+            onAhoraNo = onAvisoVehiculoCerrado
         )
     }
 
@@ -222,6 +237,9 @@ internal fun InicioContenido(
     onComoLlegar: (ClaseDelDia) -> Unit,
     onIrACalendario: () -> Unit,
     onTomarEvidencia: (ClaseDelDia) -> Unit = {},
+    /** Sin vehículos registrados: la franja de Pico y Placa invita a agregarlos. */
+    sinVehiculos: Boolean = false,
+    onAgregarVehiculo: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val ahoraMillis = remember(solicitudes) { System.currentTimeMillis() }
@@ -265,7 +283,15 @@ internal fun InicioContenido(
                 GrillaPendientes(pendientes)
             }
         }
-        item { PicoYPlacaHoy(ciudad, digitosPicoYPlaca, festivo, placasRestringidas) }
+        item {
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PICO_Y_PLACA)) {
+                PicoYPlacaHoy(
+                    ciudad, digitosPicoYPlaca, festivo, placasRestringidas,
+                    sinVehiculos = sinVehiculos,
+                    onAgregarVehiculo = onAgregarVehiculo
+                )
+            }
+        }
         if (dia.clases.isNotEmpty()) {
             item { TituloSeccion("Tu día", "${dia.clases.size} clases") }
             item { LineaDelDia(dia.clases, onWhatsApp, onComoLlegar) }

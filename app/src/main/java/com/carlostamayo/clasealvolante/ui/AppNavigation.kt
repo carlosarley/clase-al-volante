@@ -13,12 +13,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
+import com.carlostamayo.clasealvolante.ui.theme.IconosPestanas
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -112,7 +113,7 @@ private object Rutas {
 }
 
 private val rutasConBottomBar = setOf(
-    Rutas.HOME, Rutas.CALENDARIO, Rutas.ALUMNOS, Rutas.VEHICULOS, Rutas.PAGOS
+    Rutas.HOME, Rutas.CALENDARIO, Rutas.ALUMNOS, Rutas.PAGOS, Rutas.CUENTA
 )
 
 @Composable
@@ -264,6 +265,7 @@ fun AppNavigation(
         EstadoRecorrido(pasosRecorridoInicio, onTerminado = container.preferenciasRecorrido::marcarVisto)
     }
     val recorridoVisto by container.preferenciasRecorrido.visto.collectAsState()
+    val avisoVehiculoVisto by container.preferenciasRecorrido.avisoVehiculoVisto.collectAsState()
     val enInicio = rutaActual?.route == Rutas.HOME
     LaunchedEffect(enInicio, bienvenidaVista, recorridoVisto) {
         if (enInicio && bienvenidaVista && !recorridoVisto && !recorrido.activo) {
@@ -279,32 +281,44 @@ fun AppNavigation(
         container = container,
         onQuitarPublicidad = { navController.navigate(Rutas.PAYWALL) }
     ) {
+    // Tablets, computador y Android XR: pestañas en un riel a la izquierda y
+    // contenido centrado (ver MarcoAdaptativo).
+    val ancho = anchoVentanaActual()
+    val pestanas = listOf(
+        Pestana(Rutas.HOME, "Inicio", IconosPestanas.Inicio, IconosPestanas.InicioActivo),
+        Pestana(Rutas.CALENDARIO, "Calendario", IconosPestanas.Calendario, IconosPestanas.CalendarioActivo),
+        Pestana(Rutas.ALUMNOS, "Alumnos", IconosPestanas.Alumnos, IconosPestanas.AlumnosActivo),
+        Pestana(Rutas.PAGOS, "Pagos", IconosPestanas.Pagos, IconosPestanas.PagosActivo),
+        Pestana(Rutas.CUENTA, "Cuenta", IconosPestanas.Cuenta, IconosPestanas.CuentaActivo)
+    ).map { it.copy(modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.pestana(it.ruta))) }
+    val esSeleccionada = { ruta: String -> rutaActual?.hierarchy?.any { it.route == ruta } == true }
+    val iconoDe: @Composable (Pestana, Boolean) -> Unit = { p, activa ->
+        IconoPestana(
+            if (activa) p.iconoActivo else p.icono,
+            insignia = if (p.ruta == Rutas.HOME) pendientesInicio else 0
+        )
+    }
+    val rutaTexto = rutaActual?.route.orEmpty()
+    val anchoCompleto = rutaTexto == Rutas.SPLASH || rutaTexto == Rutas.CALENDARIO ||
+        rutaTexto.startsWith(Rutas.CAMARA)
+    MarcoAdaptativo(
+        ancho = ancho,
+        mostrarRiel = mostrarBottomBar,
+        anchoCompleto = anchoCompleto,
+        riel = { RielPestanas(pestanas, esSeleccionada, { navController.navegarTab(it) }, iconoDe) }
+    ) { modificadorContenido ->
     Scaffold(
+        modifier = modificadorContenido,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (mostrarBottomBar) {
-                NavigationBar {
-                    listOf(
-                        Triple(Rutas.HOME, "Inicio", Icons.Filled.Home),
-                        Triple(Rutas.CALENDARIO, "Calendario", Icons.Filled.CalendarMonth),
-                        Triple(Rutas.ALUMNOS, "Alumnos", Icons.Filled.People),
-                        Triple(Rutas.VEHICULOS, "Vehículos", Icons.Filled.DirectionsCar),
-                        Triple(Rutas.PAGOS, "Pagos", Icons.Filled.Payments)
-                    ).forEach { (ruta, titulo, icono) ->
-                        NavigationBarItem(
-                            modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.pestana(ruta)),
-                            selected = rutaActual.hierarchy.any { it.route == ruta },
-                            onClick = { navController.navegarTab(ruta) },
-                            icon = {
-                                IconoPestana(
-                                    icono,
-                                    insignia = if (ruta == Rutas.HOME) pendientesInicio else 0
-                                )
-                            },
-                            label = { EtiquetaPestana(titulo) }
-                        )
-                    }
-                }
+            if (mostrarBottomBar && ancho == AnchoVentana.COMPACTO) {
+                BarraPestanas(
+                    pestanas = pestanas,
+                    seleccionada = esSeleccionada,
+                    onPestana = { navController.navegarTab(it) },
+                    icono = iconoDe,
+                    etiqueta = { EtiquetaPestana(it.titulo) }
+                )
             }
         }
     ) { padding ->
@@ -331,7 +345,7 @@ fun AppNavigation(
                     vehiculoRepo = container.vehiculoRepository,
                     onIrACalendario = { navController.navegarTab(Rutas.CALENDARIO) },
                     onIrAAlumnos = { navController.navegarTab(Rutas.ALUMNOS) },
-                    onIrAVehiculos = { navController.navegarTab(Rutas.VEHICULOS) },
+                    onIrAVehiculos = { navController.navigate(Rutas.VEHICULOS) },
                     onIrAPagos = { navController.navegarTab(Rutas.PAGOS) },
                     onIrARegistros = { navController.navigate(Rutas.REGISTROS) },
                     onIrACotizaciones = { navController.navigate(Rutas.COTIZACIONES) },
@@ -339,12 +353,15 @@ fun AppNavigation(
                     onIrASolicitudes = { navController.navigate(Rutas.SOLICITUDES) },
                     onIrAReservas = { navController.navigate(Rutas.RESERVAS) },
                     onIrAAvisos = { navController.navigate(Rutas.AVISOS_DEL_DIA) },
-                    onIrACuenta = { navController.navigate(Rutas.CUENTA) },
                     onTomarEvidencia = ::tomarEvidencia,
                     solicitudRepo = container.solicitudRepository,
                     reservaRepo = container.reservaRepository,
                     prefsContacto = container.preferenciasContacto,
-                    ciudad = container.preferenciasPicoYPlaca.ciudad()
+                    ciudad = container.preferenciasPicoYPlaca.ciudad(),
+                    // Después de la bienvenida y el recorrido, nunca encima de ellos.
+                    mostrarAvisoVehiculo = bienvenidaVista && recorridoVisto &&
+                        !recorrido.activo && !avisoVehiculoVisto,
+                    onAvisoVehiculoCerrado = container.preferenciasRecorrido::marcarAvisoVehiculoVisto
                 )
             }
             composable(Rutas.CALENDARIO) {
@@ -374,7 +391,10 @@ fun AppNavigation(
                 )
             }
             composable(Rutas.VEHICULOS) {
-                VehiculosScreen(repo = container.vehiculoRepository)
+                VehiculosScreen(
+                    repo = container.vehiculoRepository,
+                    onVolver = { navController.popBackStack() }
+                )
             }
             composable(Rutas.PAGOS) {
                 PagosScreen(
@@ -467,9 +487,11 @@ fun AppNavigation(
                 )
             }
             composable(Rutas.CUENTA) {
+                // Es pestaña: sin flecha de volver en el menú principal.
                 CuentaScreen(
                     container = container,
-                    onVolver = { navController.popBackStack() },
+                    onVolver = null,
+                    onIrAVehiculos = { navController.navigate(Rutas.VEHICULOS) },
                     onIrAComoUsar = { navController.navigate(Rutas.COMO_USAR) },
                     onIrAHorario = { navController.navigate(Rutas.HORARIO) },
                     onIrAPicoYPlaca = { navController.navigate(Rutas.PICO_Y_PLACA) },
@@ -557,6 +579,7 @@ fun AppNavigation(
                 )
             }
         }
+    }
     }
     }
     CapaRecorrido(recorrido)

@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.teoria
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.background
@@ -18,11 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
@@ -105,19 +107,16 @@ fun TeoriaScreen(
             .sortedBy { it.nombre }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Teoría") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Teoría",
+        tema = TemaCabecera.TEORIA,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -139,7 +138,7 @@ fun TeoriaScreen(
             if (enTeoria.isEmpty()) {
                 item {
                     EmptyState(
-                        icono = Icons.Filled.CheckCircle,
+                        icono = Icons.Rounded.CheckCircle,
                         titulo = "Nadie pendiente de teoría",
                         descripcion = "Todos tus alumnos ya pasaron la teoría. ¡Buen trabajo!"
                     )
@@ -183,7 +182,7 @@ private fun ResumenTeoria(pendientes: Int, aprobaron: Int) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Filled.MenuBook,
+                Icons.Rounded.MenuBook,
                 contentDescription = null,
                 tint = EtapaAlumno.TEORIA.color
             )
@@ -209,10 +208,10 @@ private fun AlumnoTeoriaCard(
     // carro, si tiene ambas o ninguna → libro (icono neutral de teoría).
     val icono = when {
         alumno.categoriaCarro.isNotBlank() && alumno.categoriaMoto.isBlank() ->
-            Icons.Filled.DirectionsCar
+            Icons.Rounded.DirectionsCar
         alumno.categoriaMoto.isNotBlank() && alumno.categoriaCarro.isBlank() ->
-            Icons.Filled.TwoWheeler
-        else -> Icons.Filled.MenuBook
+            Icons.Rounded.TwoWheeler
+        else -> Icons.Rounded.MenuBook
     }
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onAbrir)) {
         Column(Modifier.padding(16.dp)) {
@@ -245,7 +244,7 @@ private fun AlumnoTeoriaCard(
                 }
                 if (onCompletar != null) {
                     FilledTonalButton(onClick = onCompletar) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                         Spacer(Modifier.size(6.dp))
                         Text("Aprobó")
                     }

@@ -2,7 +2,7 @@ package com.carlostamayo.clasealvolante.ui
 
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
-import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +63,7 @@ class TemaCapturasTest {
             DeudorCard(Deudor(ana, pagado = 800_000, saldo = 400_000))
             TerminadoCard(ana)
             EmptyState(
-                icono = Icons.Filled.People,
+                icono = Icons.Rounded.People,
                 titulo = "Aún no tienes alumnos",
                 descripcion = "Agrega el primero o comparte tu link de inscripción.",
                 accion = EmptyStateAccion("Agregar alumno", {})

@@ -27,6 +27,10 @@ keystore.properties
 .kotlin/
 .firebase/
 .claude/scheduled_tasks.lock
+__pycache__/
+
+# --- Salida del release de Android Studio (paquetes y mapping) ---
+app/release/
 
 # --- Sistema ---
 .DS_Store

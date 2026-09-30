@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -110,11 +110,11 @@ internal fun CancelacionCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             ) {
                 OutlinedButton(onClick = onRechazar, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
+                    Icon(Icons.Rounded.Close, contentDescription = null)
                     Text(" Descartar")
                 }
                 Button(onClick = onAceptar, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Check, contentDescription = null)
+                    Icon(Icons.Rounded.Check, contentDescription = null)
                     Text(" Cancelar clase")
                 }
             }
@@ -165,11 +165,11 @@ internal fun ReservaCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             ) {
                 OutlinedButton(onClick = onRechazar, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
+                    Icon(Icons.Rounded.Close, contentDescription = null)
                     Text(" Rechazar")
                 }
                 Button(onClick = onAprobar, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Check, contentDescription = null)
+                    Icon(Icons.Rounded.Check, contentDescription = null)
                     Text(" Aprobar")
                 }
             }

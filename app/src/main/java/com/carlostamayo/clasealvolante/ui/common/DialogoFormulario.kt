@@ -13,7 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,7 +100,7 @@ fun DialogoFormulario(
                             }
                         }
                         IconButton(onClick = onCerrar) {
-                            Icon(Icons.Filled.Close, contentDescription = "Cerrar")
+                            Icon(Icons.Rounded.Close, contentDescription = "Cerrar")
                         }
                     }
                 }

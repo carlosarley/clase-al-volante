@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Súbelo en 1 cada vez que mandes una versión a Play Console.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 6
+        versionName = "1.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -138,7 +138,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
 
     // --- CameraX (evidencia fotográfica) ---
-    val cameraX = "1.3.4"
+    // 1.4+ trae sus librerías nativas alineadas a 16 KB, requisito de Play
+    // para apps con targetSdk 35 o más. La 1.3.x no lo cumple.
+    val cameraX = "1.6.2"
     implementation("androidx.camera:camera-core:$cameraX")
     implementation("androidx.camera:camera-camera2:$cameraX")
     implementation("androidx.camera:camera-lifecycle:$cameraX")
@@ -166,6 +168,10 @@ dependencies {
 
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
     implementation("com.google.android.gms:play-services-ads:23.2.0")
+
+    // --- ML Kit: quita el fondo de la foto de perfil en el propio celular ---
+    // Va por Play Services: el modelo se descarga aparte y no engorda el APK.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 
     // --- Google Drive REST API (sincroniza fotos en una carpeta de tu Drive) ---
     // Excluimos protobuf-java porque Firestore usa protobuf-javalite y al

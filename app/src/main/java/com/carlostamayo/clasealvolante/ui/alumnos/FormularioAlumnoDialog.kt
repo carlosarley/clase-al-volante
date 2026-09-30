@@ -16,28 +16,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.StickyNote2
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -148,7 +148,7 @@ internal fun FormularioAlumnoDialog(
         } else {
             inicial.nombre
         },
-        icono = Icons.Filled.Person,
+        icono = Icons.Rounded.Person,
         onCerrar = onCancelar,
         acciones = {
             TextButton(onClick = onCancelar) { Text("Cancelar") }
@@ -204,7 +204,7 @@ internal fun FormularioAlumnoDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
-                            Icons.Filled.Share,
+                            Icons.Rounded.Share,
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp)
                         )
@@ -214,12 +214,12 @@ internal fun FormularioAlumnoDialog(
             }
         }
 
-        SeccionFormulario("Datos personales", Icons.Filled.Person) {
+        SeccionFormulario("Datos personales", Icons.Rounded.Person) {
             OutlinedTextField(
                 value = nombre,
                 onValueChange = { nombre = it },
                 label = { Text("Nombre completo") },
-                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words
@@ -230,7 +230,7 @@ internal fun FormularioAlumnoDialog(
                 value = telefono,
                 onValueChange = { telefono = it },
                 label = { Text("Teléfono") },
-                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
@@ -244,7 +244,7 @@ internal fun FormularioAlumnoDialog(
                 value = direccion,
                 onValueChange = { direccion = it },
                 label = { Text("Dirección") },
-                leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Place, contentDescription = null) },
                 placeholder = { Text(DireccionColombia.EJEMPLO) },
                 supportingText = {
                     val pista = DireccionColombia.pista(direccion)
@@ -262,13 +262,13 @@ internal fun FormularioAlumnoDialog(
                 value = profesion,
                 onValueChange = { profesion = it },
                 label = { Text("Profesión u ocupación") },
-                leadingIcon = { Icon(Icons.Filled.Work, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Work, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        SeccionFormulario("Proceso del alumno", Icons.Filled.School) {
+        SeccionFormulario("Proceso del alumno", Icons.Rounded.School) {
             Text(
                 "Modalidad",
                 style = MaterialTheme.typography.bodySmall,
@@ -315,7 +315,7 @@ internal fun FormularioAlumnoDialog(
             )
         }
 
-        SeccionFormulario("Paquete y clases", Icons.Filled.Payments) {
+        SeccionFormulario("Paquete y clases", Icons.Rounded.Payments) {
             Text(
                 "Clases asignadas (paquete pagado total)",
                 style = MaterialTheme.typography.bodySmall,
@@ -380,7 +380,7 @@ internal fun FormularioAlumnoDialog(
                 }
         }
 
-        SeccionFormulario("Notas", Icons.Filled.StickyNote2) {
+        SeccionFormulario("Notas", Icons.Rounded.StickyNote2) {
             OutlinedTextField(
                 value = notas,
                 onValueChange = { notas = it },
@@ -403,8 +403,8 @@ internal fun SelectorCategoria(
     onCambio: (String) -> Unit
 ) {
     var expandido by remember { mutableStateOf(false) }
-    val icono = if (tipo == TipoVehiculo.MOTO) Icons.Filled.TwoWheeler
-    else Icons.Filled.DirectionsCar
+    val icono = if (tipo == TipoVehiculo.MOTO) Icons.Rounded.TwoWheeler
+    else Icons.Rounded.DirectionsCar
     ExposedDropdownMenuBox(
         expanded = expandido,
         onExpandedChange = { expandido = !expandido }

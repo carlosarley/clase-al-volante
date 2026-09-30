@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.calendario
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,13 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Message
-import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Message
+import androidx.compose.material.icons.rounded.Navigation
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import androidx.compose.material3.AlertDialog
@@ -148,12 +150,13 @@ fun CalendarioScreen(
         }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Calendario de clases") }) },
+    PantallaConCabecera(
+        titulo = "Calendario de clases",
+        tema = TemaCabecera.CALENDARIO,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             FloatingActionButton(onClick = { mostrarFormulario = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Agendar clase")
+                Icon(Icons.Rounded.Add, contentDescription = "Agendar clase")
             }
         }
     ) { padding ->
@@ -231,12 +234,12 @@ fun CalendarioScreen(
             if (sesionesDelDia.isEmpty()) {
                 item {
                     EmptyState(
-                        icono = Icons.Filled.Event,
+                        icono = Icons.Rounded.Event,
                         titulo = "Día libre",
                         descripcion = "No tienes clases este día. Toca + para agendar una.",
                         accion = EmptyStateAccion(
                             texto = "Agendar clase",
-                            icono = Icons.Filled.Add,
+                            icono = Icons.Rounded.Add,
                             onClick = { mostrarFormulario = true }
                         )
                     )
@@ -372,7 +375,7 @@ internal fun CabeceraDiaSeleccionado(
             modifier = Modifier.padding(top = 8.dp)
         ) {
             Icon(
-                if (bloqueado) Icons.Filled.LockOpen else Icons.Filled.AcUnit,
+                if (bloqueado) Icons.Rounded.LockOpen else Icons.Rounded.AcUnit,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 6.dp)
             )
@@ -429,13 +432,13 @@ internal fun SesionCard(
             ) {
                 FilledIconButton(
                     onClick = { AccionesContacto.llamar(context, detalle.alumno.telefono) }
-                ) { Icon(Icons.Filled.Call, contentDescription = "Llamar") }
+                ) { Icon(Icons.Rounded.Call, contentDescription = "Llamar") }
                 FilledIconButton(
                     onClick = { contacto.whatsApp(detalle.alumno.telefono) }
-                ) { Icon(Icons.Filled.Message, contentDescription = "WhatsApp") }
+                ) { Icon(Icons.Rounded.Message, contentDescription = "WhatsApp") }
                 FilledIconButton(
                     onClick = { contacto.mapas(detalle.alumno.direccion) }
-                ) { Icon(Icons.Filled.Navigation, contentDescription = "Abrir en mapa") }
+                ) { Icon(Icons.Rounded.Navigation, contentDescription = "Abrir en mapa") }
                 if (s.estado == EstadoSesion.PROGRAMADA) {
                     // Abre WhatsApp con el recordatorio ya redactado; el
                     // instructor solo revisa y envía. Reduce inasistencias.

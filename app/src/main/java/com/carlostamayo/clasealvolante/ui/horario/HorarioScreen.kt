@@ -1,5 +1,8 @@
 package com.carlostamayo.clasealvolante.ui.horario
 
+import com.carlostamayo.clasealvolante.ui.common.SelectorCapsula
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,10 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,8 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -165,35 +166,27 @@ fun HorarioScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Agenda y horarios") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Agenda y horarios",
+        tema = TemaCabecera.HORARIO,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = pestana) {
-                Tab(
-                    selected = pestana == 0,
-                    onClick = { pestana = 0 },
-                    text = { Text("Calendario") }
-                )
-                Tab(
-                    selected = pestana == 1,
-                    onClick = { pestana = 1 },
-                    text = { Text("Mis horarios") }
-                )
-            }
+            SelectorCapsula(
+                opciones = listOf(0, 1),
+                elegida = pestana,
+                onElegir = { pestana = it },
+                texto = { if (it == 0) "Calendario" else "Mis horarios" },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
 
             if (pestana == 0) {
                 PestanaCalendario(slots = slots, calculando = calculando)
@@ -231,7 +224,7 @@ fun HorarioScreen(
                     onMinutosPorClase = { opcion ->
                         guardarYPublicar(
                             accion = { preferencias.guardarMinutosPorClase(opcion) },
-                            mensaje = "Duración actualizada: clases de $opcion min"
+                            mensaje = "Duración actualizada: clases de ${etiquetaDuracion(opcion)}"
                         )
                     }
                 )
@@ -350,20 +343,7 @@ internal fun PestanaHorarios(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        HorarioSemanal.OPCIONES_MINUTOS_POR_CLASE.forEach { opcion ->
-                            FilterChip(
-                                selected = opcion == minutosPorClase,
-                                onClick = {
-                                    if (opcion != minutosPorClase) onMinutosPorClase(opcion)
-                                },
-                                label = { Text("$opcion min") }
-                            )
-                        }
-                    }
+                    SelectorDuracionClase(minutosPorClase, onMinutosPorClase)
                 }
             }
         }
@@ -500,14 +480,14 @@ internal fun DiaCard(
                 if (franjas.isNotEmpty()) {
                     IconButton(onClick = onCopiar) {
                         Icon(
-                            Icons.Filled.ContentCopy,
+                            Icons.Rounded.ContentCopy,
                             contentDescription = "Copiar este horario a los demás días",
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
                 IconButton(onClick = onAgregar) {
-                    Icon(Icons.Filled.Add, contentDescription = "Agregar franja")
+                    Icon(Icons.Rounded.Add, contentDescription = "Agregar franja")
                 }
             }
 
@@ -536,7 +516,7 @@ internal fun DiaCard(
                     }
                     IconButton(onClick = { onEliminar(franja) }) {
                         Icon(
-                            Icons.Filled.Delete,
+                            Icons.Rounded.Delete,
                             contentDescription = "Eliminar franja",
                             tint = MaterialTheme.colorScheme.error
                         )

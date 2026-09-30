@@ -1,6 +1,8 @@
 package com.carlostamayo.clasealvolante.ui.cotizaciones
 
-import androidx.compose.material.icons.filled.PriceCheck
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
+import androidx.compose.material.icons.rounded.PriceCheck
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import android.content.Context
@@ -25,10 +27,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,16 +117,13 @@ fun CotizacionesScreen(
         uris.forEach { vm.importar(it, titulo = "") }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Cotizaciones") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Cotizaciones",
+        tema = TemaCabecera.COTIZACIONES,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = {
@@ -132,7 +131,7 @@ fun CotizacionesScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             }) {
-                Icon(Icons.Filled.Add, contentDescription = "Agregar cotizaciones")
+                Icon(Icons.Rounded.Add, contentDescription = "Agregar cotizaciones")
             }
         }
     ) { padding ->
@@ -148,7 +147,7 @@ fun CotizacionesScreen(
                 ListaCargando(filas = 3)
             } else if (cotizaciones.isEmpty()) {
                 EmptyState(
-                    icono = Icons.Filled.PriceCheck,
+                    icono = Icons.Rounded.PriceCheck,
                     titulo = "Aún no tienes cotizaciones",
                     descripcion = "Guarda aquí las imágenes de tus precios para mandarlas rápido. Toca el botón + para agregar la primera."
                 )
@@ -296,7 +295,7 @@ private fun VisorCotizacion(
         confirmButton = {
             Button(onClick = onCompartir) {
                 Icon(
-                    Icons.Filled.Share,
+                    Icons.Rounded.Share,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 6.dp)
                 )
@@ -308,7 +307,7 @@ private fun VisorCotizacion(
                 TextButton(onClick = onRenombrar) { Text("Renombrar") }
                 TextButton(onClick = onEliminar) {
                     Icon(
-                        Icons.Filled.Delete,
+                        Icons.Rounded.Delete,
                         contentDescription = null,
                         modifier = Modifier.padding(end = 6.dp)
                     )

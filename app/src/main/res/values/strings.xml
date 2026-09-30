@@ -7,4 +7,8 @@
         en la próxima fase, para autorizar Drive con el mismo intercambio.
     -->
     <string name="default_web_client_id" translatable="false">525290926901-5j178d6edmp7dsrrmbb7jmvfgq019d3r.apps.googleusercontent.com</string>
+
+    <!-- Descripciones de las fotos del hero de Vehículos (las lee TalkBack). -->
+    <string name="hero_carro_descripcion">Carro sedán blanco para clases de conducción</string>
+    <string name="hero_moto_descripcion">Moto blanca tipo naked para clases de conducción</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.carlostamayo.clasealvolante.ui.registros
 
+import com.carlostamayo.clasealvolante.ui.common.SelectorCapsula
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,14 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,8 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -119,41 +120,38 @@ fun RegistrosScreen(
     val enProceso = remember(alumnosFiltrados) { alumnosFiltrados.filter { !it.terminado } }
     val terminados = remember(alumnosFiltrados) { alumnosFiltrados.filter { it.terminado } }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Registros") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Registros",
+        tema = TemaCabecera.REGISTROS,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            }
         },
         floatingActionButton = {
             if (pestana == PestanaRegistros.PROFESORES) {
                 ExtendedFloatingActionButton(
                     onClick = { mostrarNuevoProfesor = true },
-                    icon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
+                    icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = null) },
                     text = { Text("Agregar profesor") }
                 )
             }
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = pestana.ordinal) {
-                PestanaRegistros.entries.forEach { p ->
+            SelectorCapsula(
+                opciones = PestanaRegistros.entries,
+                elegida = pestana,
+                onElegir = { pestana = it },
+                texto = { p ->
                     val conteo = when (p) {
                         PestanaRegistros.ALUMNOS -> alumnos.size
                         PestanaRegistros.PROFESORES -> profesores.size
                     }
-                    Tab(
-                        selected = pestana == p,
-                        onClick = { pestana = p },
-                        text = { Text("${p.titulo} · $conteo") }
-                    )
-                }
-            }
+                    "${p.titulo} · $conteo"
+                },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
 
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 OutlinedTextField(
@@ -167,11 +165,11 @@ fun RegistrosScreen(
                             else "Buscar profesor"
                         )
                     },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (consulta.isNotEmpty()) {
                             IconButton(onClick = { consulta = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Limpiar búsqueda")
+                                Icon(Icons.Rounded.Clear, contentDescription = "Limpiar búsqueda")
                             }
                         }
                     }
@@ -358,7 +356,7 @@ private fun AlumnoRegistroCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
                 Text("  $conteo / 6", modifier = Modifier.padding(start = 4.dp))
             }
         }
@@ -394,10 +392,10 @@ private fun ProfesorRegistroCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
                 Text("  $conteo / 6", modifier = Modifier.padding(start = 4.dp))
                 IconButton(onClick = { menuAbierto = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Opciones del profesor")
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Opciones del profesor")
                 }
                 DropdownMenu(
                     expanded = menuAbierto,
@@ -405,7 +403,7 @@ private fun ProfesorRegistroCard(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Renombrar") },
-                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                         onClick = {
                             menuAbierto = false
                             onEditar()
@@ -413,7 +411,7 @@ private fun ProfesorRegistroCard(
                     )
                     DropdownMenuItem(
                         text = { Text("Eliminar") },
-                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                         onClick = {
                             menuAbierto = false
                             onEliminar()

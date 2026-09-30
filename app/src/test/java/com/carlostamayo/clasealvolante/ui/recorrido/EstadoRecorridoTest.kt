@@ -66,7 +66,7 @@ class EstadoRecorridoTest {
     @Test
     fun cada_pestana_del_recorrido_tiene_objetivo() {
         val objetivos = pasosRecorridoInicio.mapNotNull { it.objetivo }
-        listOf("calendario", "alumnos", "vehiculos", "pagos").forEach { ruta ->
+        listOf("calendario", "alumnos", "pagos", "cuenta").forEach { ruta ->
             assertTrue(ruta, ObjetivoRecorrido.pestana(ruta) in objetivos)
         }
     }

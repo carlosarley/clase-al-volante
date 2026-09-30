@@ -5,19 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PriceCheck
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PriceCheck
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import com.carlostamayo.clasealvolante.ui.home.Acceso
 import com.carlostamayo.clasealvolante.ui.home.InicioContenido
 import com.carlostamayo.clasealvolante.ui.home.Pendiente
+import com.carlostamayo.clasealvolante.ui.home.TonoPendiente
 import com.carlostamayo.clasealvolante.ui.home.armarMiDia
 import com.carlostamayo.clasealvolante.ui.recorrido.CapaRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.EstadoRecorrido
@@ -38,6 +39,7 @@ import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.pasosRecorridoInicio
 import com.carlostamayo.clasealvolante.ui.theme.ClaseAlVolanteTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.carlostamayo.clasealvolante.ui.theme.IconosPestanas
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,7 +56,13 @@ class RecorridoCapturasTest {
 
     @Test fun clase_destacada() = capturarPaso("recorrido_2_clase", 1)
 
-    @Test fun pestana_alumnos() = capturarPaso("recorrido_5_alumnos", 4)
+    @Test fun pico_y_placa() = capturarPaso("recorrido_pico_y_placa", paso(ObjetivoRecorrido.PICO_Y_PLACA))
+
+    @Test fun pestana_alumnos() = capturarPaso("recorrido_alumnos", paso(ObjetivoRecorrido.pestana("alumnos")))
+
+    @Test fun pestana_cuenta() = capturarPaso("recorrido_cuenta", pasosRecorridoInicio.lastIndex)
+
+    private fun paso(objetivo: String) = pasosRecorridoInicio.indexOfFirst { it.objetivo == objetivo }
 
     private fun capturarPaso(nombre: String, paso: Int) {
         for (oscuro in listOf(false, true)) {
@@ -94,18 +102,18 @@ class RecorridoCapturasTest {
             placasRestringidas = emptyList(),
             solicitudes = emptyList(),
             pendientes = listOf(
-                Pendiente("Reservas por aprobar", 2, Icons.Filled.EventAvailable) {},
-                Pendiente("Inscripciones nuevas", 0, Icons.Filled.PersonAdd) {},
-                Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Filled.CameraAlt) {},
-                Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Filled.Today, requiereAccion = false) {}
+                Pendiente("Reservas por aprobar", 2, Icons.Rounded.EventAvailable) {},
+                Pendiente("Inscripciones nuevas", 0, Icons.Rounded.PersonAdd, tono = TonoPendiente.NUEVO) {},
+                Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Rounded.CameraAlt, tono = TonoPendiente.FALTA) {},
+                Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Rounded.Today, tono = TonoPendiente.INFORMA) {}
             ),
             accesos = listOf(
-                Acceso("Reservas", Icons.Filled.EventAvailable) {},
-                Acceso("Avisos", Icons.AutoMirrored.Filled.Send) {},
-                Acceso("Registros", Icons.Filled.PhotoLibrary) {},
-                Acceso("Cotizaciones", Icons.Filled.PriceCheck) {},
-                Acceso("Teoría", Icons.AutoMirrored.Filled.MenuBook) {},
-                Acceso("Inscripciones", Icons.Filled.PersonAdd) {}
+                Acceso("Reservas", Icons.Rounded.EventAvailable) {},
+                Acceso("Avisos", Icons.AutoMirrored.Rounded.Send) {},
+                Acceso("Registros", Icons.Rounded.PhotoLibrary) {},
+                Acceso("Cotizaciones", Icons.Rounded.PriceCheck) {},
+                Acceso("Teoría", Icons.AutoMirrored.Rounded.MenuBook) {},
+                Acceso("Inscripciones", Icons.Rounded.PersonAdd) {}
             ),
             onAprobarSolicitud = {}, onRechazarSolicitud = {}, onVerSolicitudes = {},
             onLlamar = {}, onWhatsApp = {}, onComoLlegar = {}, onIrACalendario = {}
@@ -114,22 +122,17 @@ class RecorridoCapturasTest {
 
     @androidx.compose.runtime.Composable
     private fun BarraPestanas() {
-        NavigationBar(Modifier.fillMaxWidth()) {
-            listOf(
-                Triple("home", "Inicio", Icons.Filled.Home),
-                Triple("calendario", "Calendario", Icons.Filled.CalendarMonth),
-                Triple("alumnos", "Alumnos", Icons.Filled.People),
-                Triple("vehiculos", "Vehículos", Icons.Filled.DirectionsCar),
-                Triple("pagos", "Pagos", Icons.Filled.Payments)
-            ).forEach { (ruta, titulo, icono) ->
-                NavigationBarItem(
-                    modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.pestana(ruta)),
-                    selected = ruta == "home",
-                    onClick = {},
-                    icon = { Icon(icono, contentDescription = null) },
-                    label = { Text(titulo) }
-                )
-            }
-        }
+        BarraPestanas(
+            pestanas = listOf(
+                Pestana("home", "Inicio", IconosPestanas.Inicio, IconosPestanas.InicioActivo),
+                Pestana("calendario", "Calendario", IconosPestanas.Calendario, IconosPestanas.CalendarioActivo),
+                Pestana("alumnos", "Alumnos", IconosPestanas.Alumnos, IconosPestanas.AlumnosActivo),
+                Pestana("pagos", "Pagos", IconosPestanas.Pagos, IconosPestanas.PagosActivo),
+                Pestana("cuenta", "Cuenta", IconosPestanas.Cuenta, IconosPestanas.CuentaActivo)
+            ).map { it.copy(modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.pestana(it.ruta))) },
+            seleccionada = { it == "home" },
+            onPestana = {},
+            icono = { p, activa -> IconoPestanaSimple(p, activa) }
+        )
     }
 }

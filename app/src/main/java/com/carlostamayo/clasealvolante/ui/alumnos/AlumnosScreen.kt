@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,28 +19,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.StickyNote2
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -59,8 +61,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -161,11 +161,12 @@ fun AlumnosScreen(
     // no se reescriba en cada recomposición.
     val ahoraMillis = remember(terminados) { System.currentTimeMillis() }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Alumnos") }) },
+    PantallaConCabecera(
+        titulo = "Alumnos",
+        tema = TemaCabecera.ALUMNOS,
         floatingActionButton = {
             FloatingActionButton(onClick = { mostrarNuevo = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Agregar alumno")
+                Icon(Icons.Rounded.Add, contentDescription = "Agregar alumno")
             }
         }
     ) { padding ->
@@ -174,17 +175,17 @@ fun AlumnosScreen(
         } else if (alumnos.isEmpty() && terminados.isEmpty()) {
             EmptyState(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                icono = Icons.Filled.People,
+                icono = Icons.Rounded.People,
                 titulo = "Aún no tienes alumnos",
                 descripcion = "Agrega tu primer alumno o comparte el link de " +
                     "inscripción para que se registre desde el celular.",
                 accion = EmptyStateAccion(
                     texto = "Agregar alumno",
-                    icono = Icons.Filled.Add,
+                    icono = Icons.Rounded.Add,
                     onClick = { mostrarNuevo = true }
                 )
             )
-            return@Scaffold
+            return@PantallaConCabecera
         }
         Column(
             modifier = Modifier
@@ -192,37 +193,28 @@ fun AlumnosScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
-            TabRow(selectedTabIndex = filtro.ordinal) {
-                FiltroTipo.entries.forEachIndexed { idx, t ->
-                    Tab(
-                        selected = filtro.ordinal == idx,
-                        onClick = { filtro = t },
-                        text = { Text(t.titulo) },
-                        icon = {
-                            when (t) {
-                                FiltroTipo.TODOS -> Icon(Icons.Filled.People, contentDescription = null)
-                                FiltroTipo.CARRO -> Icon(Icons.Filled.DirectionsCar, contentDescription = null)
-                                FiltroTipo.MOTO -> Icon(Icons.Filled.TwoWheeler, contentDescription = null)
-                                FiltroTipo.TERMINADOS -> Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                            }
-                        }
-                    )
-                }
-            }
+            SelectorFiltroAlumnos(filtro = filtro, onFiltro = { filtro = it })
 
             Spacer(Modifier.height(12.dp))
 
+            // Buscador en cápsula, sin borde, como el selector de arriba.
             OutlinedTextField(
                 value = consulta,
                 onValueChange = { consulta = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent
+                ),
                 placeholder = { Text("Buscar por nombre, teléfono, profesión o categoría") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (consulta.isNotEmpty()) {
                         IconButton(onClick = { consulta = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Limpiar búsqueda")
+                            Icon(Icons.Rounded.Clear, contentDescription = "Limpiar búsqueda")
                         }
                     }
                 }

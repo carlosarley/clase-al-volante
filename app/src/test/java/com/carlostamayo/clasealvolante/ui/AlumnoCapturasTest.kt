@@ -18,6 +18,18 @@ import org.robolectric.annotation.GraphicsMode
 class AlumnoCapturasTest {
 
     @Test
+    fun filtro() = capturar("alumnos_filtro") {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+        ) {
+            com.carlostamayo.clasealvolante.ui.alumnos.FiltroTipo.entries.forEach { f ->
+                com.carlostamayo.clasealvolante.ui.alumnos.SelectorFiltroAlumnos(filtro = f, onFiltro = {})
+            }
+        }
+    }
+
+    @Test
     fun cabecera() = capturar("alumno_cabecera") {
         Box(Modifier.padding(16.dp)) {
             CabeceraAlumno(

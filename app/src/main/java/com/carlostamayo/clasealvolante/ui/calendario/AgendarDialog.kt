@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
+import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.repository.ResultadoChoque
@@ -180,9 +181,13 @@ fun AgendarOEditarDialog(
     }
 
     DialogoFormulario(
-        titulo = if (sesionInicial == null) "Agendar clase" else "Editar clase",
+        titulo = when {
+            sesionInicial == null -> "Agendar clase"
+            sesionInicial.estado == EstadoSesion.CANCELADA -> "Reprogramar clase"
+            else -> "Editar clase"
+        },
         subtitulo = alumnoSel?.nombre ?: "Escoge el alumno, el día y la hora",
-        icono = Icons.Filled.EventAvailable,
+        icono = Icons.Rounded.EventAvailable,
         onCerrar = onCancelar,
         acciones = {
             TextButton(onClick = onCancelar) { Text("Cancelar") }
@@ -234,7 +239,7 @@ fun AgendarOEditarDialog(
             }
         }
     ) {
-        SeccionFormulario("Alumno", Icons.Filled.Person) {
+        SeccionFormulario("Alumno", Icons.Rounded.Person) {
             // Si estamos editando una sesión cuyo alumno ya está terminado, lo
             // dejamos visible en el dropdown para que el instructor sepa a
             // quién pertenece la clase y pueda reasignarla si quiere.
@@ -252,7 +257,7 @@ fun AgendarOEditarDialog(
             )
         }
 
-        SeccionFormulario("Cuándo", Icons.Filled.Schedule) {
+        SeccionFormulario("Cuándo", Icons.Rounded.Schedule) {
             SelectorFechaHora(
                 fechaMillis = fechaMillis,
                 onCambio = { fechaMillis = it }
@@ -286,7 +291,7 @@ fun AgendarOEditarDialog(
             }
         }
 
-        SeccionFormulario("Vehículo", Icons.Filled.DirectionsCar) {
+        SeccionFormulario("Vehículo", Icons.Rounded.DirectionsCar) {
             SelectorDropdown(
                 label = "Vehículo",
                 opciones = vehiculos,
@@ -294,6 +299,14 @@ fun AgendarOEditarDialog(
                 textoDe = { "${it.placa} (${it.tipo})" },
                 onSeleccion = { vehiculoSel = it }
             )
+            if (vehiculos.isEmpty()) {
+                Text(
+                    "Aún no tienes vehículos. Agrégalos en Cuenta → Mis vehículos para " +
+                        "que la app te avise si la clase cae en Pico y Placa.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 "Tipo de clase",
                 style = MaterialTheme.typography.bodySmall,
@@ -361,10 +374,10 @@ private fun ContadorFila(
             )
         }
         FilledIconButton(onClick = onMenos, enabled = habilitarMenos) {
-            Icon(Icons.Filled.Remove, contentDescription = "Quitar uno")
+            Icon(Icons.Rounded.Remove, contentDescription = "Quitar uno")
         }
         FilledIconButton(onClick = onMas, enabled = habilitarMas) {
-            Icon(Icons.Filled.Add, contentDescription = "Agregar uno")
+            Icon(Icons.Rounded.Add, contentDescription = "Agregar uno")
         }
     }
 }

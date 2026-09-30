@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.pagos
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.StrokeCap
@@ -19,10 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Payments
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import androidx.compose.material3.AlertDialog
@@ -99,11 +101,12 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
     var pagoAEditar by remember { mutableStateOf<PagoEntity?>(null) }
     var pagoAConfirmarEliminar by remember { mutableStateOf<PagoEntity?>(null) }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Pagos") }) },
+    PantallaConCabecera(
+        titulo = "Pagos",
+        tema = TemaCabecera.PAGOS,
         floatingActionButton = {
             FloatingActionButton(onClick = { mostrarDialogo = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Registrar pago")
+                Icon(Icons.Rounded.Add, contentDescription = "Registrar pago")
             }
         }
     ) { padding ->
@@ -126,14 +129,14 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
                 } else if (pagos.isEmpty()) {
                     item {
                         EmptyState(
-                            icono = Icons.Filled.Payments,
+                            icono = Icons.Rounded.Payments,
                             titulo = "Sin pagos este mes",
                             descripcion = "Toca el botón + para registrar un pago de " +
                                 "un alumno. Cambia de mes con las flechas de arriba para " +
                                 "ver el histórico.",
                             accion = EmptyStateAccion(
                                 texto = "Registrar pago",
-                                icono = Icons.Filled.Add,
+                                icono = Icons.Rounded.Add,
                                 onClick = { mostrarDialogo = true }
                             )
                         )
@@ -240,11 +243,11 @@ internal fun SelectorMes(mes: YearMonth, onAnterior: () -> Unit, onSiguiente: ()
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onAnterior) {
-            Icon(Icons.Filled.ChevronLeft, contentDescription = "Mes anterior")
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Mes anterior")
         }
         Text(etiquetaMes(mes), style = MaterialTheme.typography.titleMedium)
         IconButton(onClick = onSiguiente) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = "Mes siguiente")
+            Icon(Icons.Rounded.ChevronRight, contentDescription = "Mes siguiente")
         }
     }
 }

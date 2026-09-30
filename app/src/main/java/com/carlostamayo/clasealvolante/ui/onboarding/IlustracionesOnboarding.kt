@@ -16,16 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Traffic
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,10 +35,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.PhotoCamera
+import com.carlostamayo.clasealvolante.R
+import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
+import com.carlostamayo.clasealvolante.data.preferencias.TipoFotoPerfil
+import com.carlostamayo.clasealvolante.ui.perfil.AvatarPerfil
 
 /*
  * Dibujos de la bienvenida: versiones simplificadas de las pantallas reales,
@@ -58,18 +63,18 @@ internal fun IlustracionBienvenida() {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Filled.DirectionsCar,
+                painterResource(R.drawable.logo_volante),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(68.dp)
             )
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                Icons.Filled.CalendarMonth to "Agenda",
-                Icons.Filled.People to "Alumnos",
-                Icons.Filled.Payments to "Pagos"
+                Icons.Rounded.CalendarMonth to "Agenda",
+                Icons.Rounded.People to "Alumnos",
+                Icons.Rounded.Payments to "Pagos"
             ).forEach { (icono, texto) -> Insignia(icono, texto) }
         }
     }
@@ -114,7 +119,7 @@ internal fun IlustracionCalendario() {
 internal fun IlustracionPicoYPlaca() {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Traffic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Traffic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Hoy en Bogotá", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
@@ -137,18 +142,38 @@ internal fun IlustracionPicoYPlaca() {
     }
 }
 
+/** Tres avatares en distintos colores y el botón de selfie. */
+@Composable
+internal fun IlustracionPerfil() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AvatarPerfil(FotoPerfil(TipoFotoPerfil.AVATAR, avatar = "instructor_3", color = 3), "C", 64.dp)
+            AvatarPerfil(FotoPerfil(TipoFotoPerfil.AVATAR, avatar = "instructora_1", color = 0), "C", 96.dp)
+            AvatarPerfil(FotoPerfil(TipoFotoPerfil.AVATAR, avatar = "gato", color = 1), "C", 64.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tomar selfie", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun IlustracionIngresos() {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 "Septiembre 2026",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
             )
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
         Column(
@@ -194,8 +219,8 @@ internal fun IlustracionAlumno() {
         Barra(0.6f)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BotonRedondo(Icons.Filled.Phone)
-            BotonRedondo(Icons.AutoMirrored.Filled.Chat)
+            BotonRedondo(Icons.Rounded.Phone)
+            BotonRedondo(Icons.AutoMirrored.Rounded.Chat)
         }
     }
 }
@@ -204,7 +229,7 @@ internal fun IlustracionAlumno() {
 internal fun IlustracionAgendaAlumno() {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.EventAvailable, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.EventAvailable, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Apartar una clase", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }

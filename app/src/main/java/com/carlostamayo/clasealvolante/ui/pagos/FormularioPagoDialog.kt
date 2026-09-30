@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChipDefaults
@@ -115,7 +115,7 @@ internal fun FormularioPagoDialog(
     // AlertDialog los chips del método no cabían y "Tarjeta" quedaba cortado.
     DialogoFormulario(
         titulo = titulo,
-        icono = Icons.Filled.Payments,
+        icono = Icons.Rounded.Payments,
         onCerrar = onCancelar,
         acciones = {
             if (onEliminar != null) {
@@ -211,8 +211,8 @@ internal fun FormularioPagoDialog(
 }
 
 private fun iconoMetodo(m: MetodoPago): ImageVector = when (m) {
-    MetodoPago.EFECTIVO -> Icons.Filled.Payments
-    MetodoPago.TRANSFERENCIA -> Icons.Filled.AccountBalance
-    MetodoPago.TARJETA -> Icons.Filled.CreditCard
-    MetodoPago.OTRO -> Icons.Filled.MoreHoriz
+    MetodoPago.EFECTIVO -> Icons.Rounded.Payments
+    MetodoPago.TRANSFERENCIA -> Icons.Rounded.AccountBalance
+    MetodoPago.TARJETA -> Icons.Rounded.CreditCard
+    MetodoPago.OTRO -> Icons.Rounded.MoreHoriz
 }

@@ -24,21 +24,96 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.AppContainer
 import com.carlostamayo.clasealvolante.data.notifications.PreferenciasNotificacion
+import com.carlostamayo.clasealvolante.ui.horario.SelectorDuracionClase
+import com.carlostamayo.clasealvolante.ui.horario.etiquetaDuracion
 import com.carlostamayo.clasealvolante.util.RespaldoDatos
 import kotlinx.coroutines.launch
 
-/**
- * Recordatorios, horario de atención, respaldo, aviso al alumno y revisión de
- * evidencias. Maneja su propio estado y sus selectores de hora.
- */
+/** Duración de cada clase, horario de atención y Pico y Placa. */
 @Composable
-internal fun SeccionNotificaciones(
+internal fun SeccionClases(
     container: AppContainer,
     onIrAHorario: () -> Unit,
     onIrAPicoYPlaca: () -> Unit
 ) {
-    val prefs = container.preferenciasNotificacion
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val minutosPorClase by container.preferenciasHorario.minutosPorClase.collectAsState()
+
+    TarjetaSeccion(
+        titulo = "Duración de cada clase",
+        descripcion = "Aplica a las clases que agendes de aquí en adelante y a lo que " +
+            "ven tus alumnos en su link de agenda."
+    ) {
+        Spacer(Modifier.height(12.dp))
+        SelectorDuracionClase(minutosPorClase, onCambiar = { minutos ->
+            container.preferenciasHorario.guardarMinutosPorClase(minutos)
+            scope.launch {
+                // Los horarios publicados se arman con la duración: se republican.
+                runCatching { container.disponibilidadRepository.publicar() }
+                Toast.makeText(
+                    context,
+                    "Clases de ${etiquetaDuracion(minutos)}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        })
+    }
+
+    TarjetaSeccion(
+        titulo = "Horarios de atención",
+        descripcion = "Las horas que declares aquí son las únicas que el " +
+            "alumno ve en tu página de reservas."
+    ) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onIrAHorario, modifier = Modifier.fillMaxWidth()) {
+            Text("Configurar mis horarios")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onIrAPicoYPlaca, modifier = Modifier.fillMaxWidth()) {
+            Text("Configurar Pico y Placa")
+        }
+    }
+}
+
+/** Archivo con los datos del instructor para guardarlo o cargarlo en otra cuenta. */
+@Composable
+internal fun SeccionRespaldo() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    TarjetaSeccion(
+        titulo = "Respaldo de tus datos",
+        descripcion = "Genera un archivo con tus alumnos, clases, pagos y " +
+            "teoría para guardarlo donde quieras. Las fotos no " +
+            "van incluidas: esas ya están en tu Drive. Con " +
+            "\"Importar\" lo vuelves a cargar, incluso en otra cuenta."
+    ) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    if (!RespaldoDatos.generarYCompartir(context)) {
+                        Toast.makeText(
+                            context, "No se pudo generar el respaldo.", Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Exportar respaldo") }
+        Spacer(Modifier.height(8.dp))
+        BotonImportarRespaldo()
+    }
+}
+
+/**
+ * Recordatorio de cada clase, aviso al alumno y revisión de evidencias.
+ * Maneja su propio estado y sus selectores de hora.
+ */
+@Composable
+internal fun SeccionRecordatorios(container: AppContainer) {
+    val prefs = container.preferenciasNotificacion
     val scope = rememberCoroutineScope()
 
     val minutosAntes by prefs.minutosAntes.collectAsState()
@@ -57,7 +132,7 @@ internal fun SeccionNotificaciones(
     }
 
     TarjetaSeccion(
-        titulo = "Notificaciones",
+        titulo = "Recordatorio de cada clase",
         descripcion = "¿Cuánto antes quieres recibir el recordatorio de cada clase?"
     ) {
         Spacer(Modifier.height(12.dp))
@@ -68,53 +143,15 @@ internal fun SeccionNotificaciones(
         Spacer(Modifier.height(8.dp))
         TextoAyuda("Actualmente: $minutosAntes minutos antes.")
 
-        SeparadorSeccion()
-        Text("Horarios de atención", fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        TextoAyuda(
-            "Las horas que declares aquí son las únicas que el " +
-                "alumno ve en tu página de reservas."
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onIrAHorario, modifier = Modifier.fillMaxWidth()) {
-            Text("Configurar mis horarios")
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onIrAPicoYPlaca, modifier = Modifier.fillMaxWidth()) {
-            Text("Configurar Pico y Placa")
-        }
+    }
 
-        SeparadorSeccion()
-        Text("Respaldo de tus datos", fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        TextoAyuda(
-            "Genera un archivo con tus alumnos, clases, pagos y " +
-                "teoría para guardarlo donde quieras. Las fotos no " +
-                "van incluidas: esas ya están en tu Drive."
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    if (!RespaldoDatos.generarYCompartir(context)) {
-                        Toast.makeText(
-                            context, "No se pudo generar el respaldo.", Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Exportar respaldo") }
-
-        SeparadorSeccion()
-        Text("Aviso al alumno", fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        TextoAyuda(
-            "Antes de cada clase te llega una notificación con el " +
-                "mensaje ya escrito y un botón que abre WhatsApp " +
-                "con el alumno: solo le das enviar. El texto se edita " +
-                "(o se apaga) en \"Mensajes a tus alumnos\"."
-        )
+    TarjetaSeccion(
+        titulo = "Aviso al alumno",
+        descripcion = "Antes de cada clase te llega una notificación con el " +
+            "mensaje ya escrito y un botón que abre WhatsApp " +
+            "con el alumno: solo le das enviar. El texto se edita " +
+            "(o se apaga) en \"Mensajes a tus alumnos\"."
+    ) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -174,14 +211,14 @@ internal fun SeccionNotificaciones(
             }
         }
 
-        SeparadorSeccion()
-        Text("Revisión de evidencias del día", fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        TextoAyuda(
-            "A la hora que elijas, te preguntamos por las clases " +
-                "del día que siguen sin evidencia: si se tomaron, " +
-                "reprogramaron o cancelaron."
-        )
+    }
+
+    TarjetaSeccion(
+        titulo = "Revisión de evidencias del día",
+        descripcion = "A la hora que elijas, te preguntamos por las clases " +
+            "del día que siguen sin evidencia: si se tomaron, " +
+            "reprogramaron o cancelaron."
+    ) {
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = { mostrarPickerEvidencia = true },

@@ -122,6 +122,19 @@ class BillingManager(context: Context) : PurchasesUpdatedListener, BillingClient
     // Productos
     // -----------------------------------------------------------------
 
+    /**
+     * Vuelve a pedir los planes a Play (botón "Reintentar" del paywall). Si el
+     * cliente no está conectado, reconecta y la carga sigue en
+     * [onBillingSetupFinished].
+     */
+    suspend fun recargarProductos() {
+        if (!billingClient.isReady) {
+            iniciar()
+            return
+        }
+        cargarProducto()
+    }
+
     private suspend fun cargarProducto() {
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(

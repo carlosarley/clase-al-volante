@@ -23,6 +23,18 @@ class PreferenciasRecorrido(context: Context) {
     private val _visto = MutableStateFlow(prefs.getBoolean(KEY_VISTO, false))
     val visto: StateFlow<Boolean> = _visto
 
+    /**
+     * Si ya se mostró (una sola vez) el aviso de agregar vehículo. Después,
+     * el recordatorio queda en la franja de Pico y Placa de Inicio.
+     */
+    private val _avisoVehiculoVisto = MutableStateFlow(prefs.getBoolean(KEY_AVISO_VEHICULO, false))
+    val avisoVehiculoVisto: StateFlow<Boolean> = _avisoVehiculoVisto
+
+    fun marcarAvisoVehiculoVisto() {
+        prefs.edit { putBoolean(KEY_AVISO_VEHICULO, true) }
+        _avisoVehiculoVisto.value = true
+    }
+
     fun marcarBienvenidaVista() {
         prefs.edit { putBoolean(KEY_BIENVENIDA, true) }
         _bienvenidaVista.value = true
@@ -46,5 +58,6 @@ class PreferenciasRecorrido(context: Context) {
         const val ARCHIVO = "preferencias_recorrido"
         const val KEY_BIENVENIDA = "bienvenida_vista"
         const val KEY_VISTO = "visto"
+        const val KEY_AVISO_VEHICULO = "aviso_vehiculo_visto"
     }
 }

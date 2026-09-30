@@ -15,6 +15,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasRecorrido
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
@@ -96,6 +97,8 @@ class AppContainer(context: Context) {
     val preferenciasDiasBloqueados = PreferenciasDiasBloqueados(context)
     /** Si ya se mostró el recorrido guiado de Inicio. */
     val preferenciasRecorrido = PreferenciasRecorrido(context)
+    /** Foto de perfil: inicial, avatar ilustrado o foto sin fondo, y su color. */
+    val preferenciasPerfil = PreferenciasPerfil(context)
     val recordatorioClase = RecordatorioClase(context, preferenciasNotificacion)
     val avisoAlumno = AvisoAlumno(context, preferenciasNotificacion)
     val recordatorioEvidenciaDiaria =

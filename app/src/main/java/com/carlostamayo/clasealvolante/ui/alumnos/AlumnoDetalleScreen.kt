@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -20,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -150,16 +152,13 @@ fun AlumnoDetalleScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(alumno?.nombre ?: "Alumno") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = alumno?.nombre ?: "Alumno",
+        tema = TemaCabecera.ALUMNO,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            }
         }
     ) { padding ->
         LazyColumn(

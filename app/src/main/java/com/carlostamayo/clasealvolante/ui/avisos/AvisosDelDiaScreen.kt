@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.avisos
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,9 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -197,19 +199,16 @@ fun AvisosDelDiaScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Avisos de hoy") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Avisos de hoy",
+        tema = TemaCabecera.AVISOS,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         }
     ) { padding ->
         if (avisosCargados == null) {
@@ -228,7 +227,7 @@ fun AvisosDelDiaScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            return@Scaffold
+            return@PantallaConCabecera
         }
 
         LazyColumn(
@@ -261,7 +260,7 @@ fun AvisosDelDiaScreen(
                                 onClick = { pendientes.firstOrNull()?.let { enviar(it) } },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Filled.Send, contentDescription = null)
+                                Icon(Icons.Rounded.Send, contentDescription = null)
                                 Text(
                                     "  Avisarle a " +
                                         pendientes.first().alumnoNombre
@@ -316,7 +315,7 @@ private fun AvisoCard(
                 }
                 if (aviso.yaEnviado) {
                     Icon(
-                        Icons.Filled.Check,
+                        Icons.Rounded.Check,
                         contentDescription = "Ya avisado",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -340,7 +339,7 @@ private fun AvisoCard(
                     onClick = onEnviar,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                 ) {
-                    Icon(Icons.Filled.Send, contentDescription = null)
+                    Icon(Icons.Rounded.Send, contentDescription = null)
                     Text("  Enviar por WhatsApp")
                 }
             }

@@ -29,6 +29,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+/**
+ * Estado con que se guarda una sesión editada. Una clase cancelada solo se
+ * edita desde "Reprogramar", así que al guardarla vuelve a quedar programada;
+ * las demás conservan su estado.
+ */
+internal fun estadoAlGuardarCambios(estado: EstadoSesion): EstadoSesion =
+    if (estado == EstadoSesion.CANCELADA) EstadoSesion.PROGRAMADA else estado
+
 /** Resultado de la validación de choque de horarios. */
 sealed class ResultadoChoque {
     data object SinChoque : ResultadoChoque()
@@ -202,8 +210,13 @@ class SesionRepository(
         return id
     }
 
-    /** Persiste cambios sobre una sesión existente (editar horario, vehículo, etc.). */
-    suspend fun actualizar(sesion: SesionEntity) {
+    /**
+     * Persiste cambios sobre una sesión existente (editar horario, vehículo,
+     * etc.). Si estaba cancelada, guardarla es reprogramarla: vuelve a quedar
+     * programada, con su recordatorio.
+     */
+    suspend fun actualizar(editada: SesionEntity) {
+        val sesion = editada.copy(estado = estadoAlGuardarCambios(editada.estado))
         sesionDao.upsert(
             sesion.copy(
                 syncStatus = SyncStatus.PENDING_UPLOAD,

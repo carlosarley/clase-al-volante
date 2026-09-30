@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +69,7 @@ fun MesCalendario(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(onClick = onMesAnterior) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Mes anterior")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Mes anterior")
             }
             Text(
                 text = mesActual.month
@@ -79,7 +79,7 @@ fun MesCalendario(
                 fontWeight = FontWeight.SemiBold
             )
             IconButton(onClick = onMesSiguiente) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Mes siguiente")
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Mes siguiente")
             }
         }
 

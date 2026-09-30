@@ -105,8 +105,8 @@ data class HorarioSemanal(
         /** La clase más larga que se puede configurar. */
         const val MAX_MINUTOS_POR_CLASE = 120
 
-        /** Duraciones que se ofrecen en la UI. */
-        val OPCIONES_MINUTOS_POR_CLASE: List<Int> = listOf(30, 40, 45, 50, 60, 90)
+        /** Duraciones comunes que se ofrecen como atajo; cualquier otra se escribe. */
+        val OPCIONES_MINUTOS_POR_CLASE: List<Int> = listOf(30, 45, 60, 90)
 
         /**
          * Reconstruye el horario desde el texto de [aTexto]. Los días o franjas

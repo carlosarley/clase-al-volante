@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,14 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Traffic
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -106,7 +110,7 @@ internal fun EtiquetaTipo(tipo: TipoVehiculo, placa: String? = null) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            if (tipo == TipoVehiculo.MOTO) Icons.Filled.TwoWheeler else Icons.Filled.DirectionsCar,
+            if (tipo == TipoVehiculo.MOTO) Icons.Rounded.TwoWheeler else Icons.Rounded.DirectionsCar,
             contentDescription = null,
             modifier = Modifier.size(14.dp),
             tint = texto
@@ -188,7 +192,7 @@ internal fun ClaseDestacadaCard(
             if (alumno.direccion.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Place, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         alumno.direccion,
@@ -223,17 +227,17 @@ internal fun ClaseDestacadaCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledTonalIconButton(onClick = { onLlamar(clase) }) {
-                    Icon(Icons.Filled.Call, contentDescription = "Llamar")
+                    Icon(Icons.Rounded.Call, contentDescription = "Llamar")
                 }
                 FilledTonalIconButton(onClick = { onWhatsApp(clase) }) {
-                    Icon(Icons.AutoMirrored.Filled.Message, contentDescription = "WhatsApp")
+                    Icon(Icons.AutoMirrored.Rounded.Message, contentDescription = "WhatsApp")
                 }
                 Button(
                     onClick = { onComoLlegar(clase) },
                     modifier = Modifier.weight(1f),
                     enabled = alumno.direccion.isNotBlank()
                 ) {
-                    Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Cómo llegar", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -245,7 +249,7 @@ internal fun ClaseDestacadaCard(
                 onClick = { onTomarEvidencia(clase) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Tomar evidencia", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -292,18 +296,36 @@ data class Pendiente(
     val titulo: String,
     val cantidad: Int,
     val icono: ImageVector,
-    /** Si pide acción (se resalta en naranja) o solo informa. */
-    val requiereAccion: Boolean = true,
+    /** Color según lo que indica: por aprobar, nuevo, falta algo o solo informa. */
+    val tono: TonoPendiente = TonoPendiente.POR_APROBAR,
     val onClick: () -> Unit
 )
 
-/** Pendientes en una grilla de a dos. Los que están en cero se apagan. */
+enum class TonoPendiente {
+    /** Espera tu visto bueno (reservas): naranja. */
+    POR_APROBAR,
+    /** Algo nuevo que llegó (inscripciones): violeta. */
+    NUEVO,
+    /** Falta algo por hacer (evidencia): rojo suave. */
+    FALTA,
+    /** Solo informa (clases por delante): verde azulado. */
+    INFORMA
+}
+
+/**
+ * Pendientes en una grilla de a dos. Los que están en cero se apagan. Todas
+ * las tarjetas miden lo mismo: el título reserva dos líneas aunque use una, y
+ * en cada fila las dos se estiran a la más alta (por si la letra es grande).
+ */
 @Composable
 internal fun GrillaPendientes(pendientes: List<Pendiente>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         pendientes.chunked(2).forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                fila.forEach { p -> TarjetaPendiente(p, Modifier.weight(1f)) }
+            Row(
+                Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                fila.forEach { p -> TarjetaPendiente(p, Modifier.weight(1f).fillMaxHeight()) }
                 if (fila.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -312,13 +334,15 @@ internal fun GrillaPendientes(pendientes: List<Pendiente>) {
 
 @Composable
 private fun TarjetaPendiente(p: Pendiente, modifier: Modifier) {
-    val (fondo, texto) = when {
-        p.cantidad == 0 -> MaterialTheme.colorScheme.surfaceContainerLow to
-            MaterialTheme.colorScheme.onSurfaceVariant
-        p.requiereAccion -> MaterialTheme.coloresApp.avisoContainer to
+    val esquema = MaterialTheme.colorScheme
+    val (fondo, texto) = if (p.cantidad == 0) {
+        esquema.surfaceContainerLow to esquema.onSurfaceVariant
+    } else when (p.tono) {
+        TonoPendiente.POR_APROBAR -> MaterialTheme.coloresApp.avisoContainer to
             MaterialTheme.coloresApp.onAvisoContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer to
-            MaterialTheme.colorScheme.onSecondaryContainer
+        TonoPendiente.NUEVO -> esquema.tertiaryContainer to esquema.onTertiaryContainer
+        TonoPendiente.FALTA -> esquema.errorContainer to esquema.onErrorContainer
+        TonoPendiente.INFORMA -> esquema.secondaryContainer to esquema.onSecondaryContainer
     }
     Card(
         onClick = p.onClick,
@@ -336,32 +360,43 @@ private fun TarjetaPendiente(p: Pendiente, modifier: Modifier) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            Text(p.titulo, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+            Text(p.titulo, style = MaterialTheme.typography.labelLarge, minLines = 2, maxLines = 2)
         }
     }
 }
 
-/** Una línea con el Pico y Placa de hoy y cuáles de tus vehículos caen. */
+/**
+ * Una línea con el Pico y Placa de hoy y cuáles de tus vehículos caen. Sin
+ * vehículos registrados se vuelve el recordatorio de agregarlos: toda la
+ * franja lleva a Mis vehículos.
+ */
 @Composable
 internal fun PicoYPlacaHoy(
     ciudad: String,
     digitos: Set<Int>?,
     festivo: String?,
-    placasRestringidas: List<String>
+    placasRestringidas: List<String>,
+    sinVehiculos: Boolean = false,
+    onAgregarVehiculo: () -> Unit = {}
 ) {
     val restringe = digitos != null && placasRestringidas.isNotEmpty()
+    val (fondo, texto) = when {
+        restringe -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        sinVehiculos -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow to MaterialTheme.colorScheme.onSurface
+    }
     Surface(
+        onClick = onAgregarVehiculo,
+        enabled = sinVehiculos,
         shape = MaterialTheme.shapes.medium,
-        color = if (restringe) MaterialTheme.colorScheme.errorContainer
-        else MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = if (restringe) MaterialTheme.colorScheme.onErrorContainer
-        else MaterialTheme.colorScheme.onSurface
+        color = fondo,
+        contentColor = texto
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Traffic, contentDescription = null)
+            Icon(Icons.Rounded.Traffic, contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -375,11 +410,21 @@ internal fun PicoYPlacaHoy(
                 )
                 Text(
                     when {
+                        sinVehiculos -> "Agrega tu carro o moto para saber cada día si puede salir."
                         digitos == null -> ciudad.ifBlank { "Tu ciudad" }
                         placasRestringidas.isEmpty() -> "Todos tus vehículos pueden salir."
                         else -> "No puede salir: " + placasRestringidas.joinToString(", ")
                     },
                     style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (sinVehiculos) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Agregar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -505,13 +550,13 @@ private fun FilaLinea(
                 }
                 if (!pasada) {
                     IconButton(onClick = { onWhatsApp(clase) }) {
-                        Icon(Icons.AutoMirrored.Filled.Message, contentDescription = "WhatsApp")
+                        Icon(Icons.AutoMirrored.Rounded.Message, contentDescription = "WhatsApp")
                     }
                     IconButton(
                         onClick = { onComoLlegar(clase) },
                         enabled = clase.detalle.alumno.direccion.isNotBlank()
                     ) {
-                        Icon(Icons.Filled.Navigation, contentDescription = "Cómo llegar")
+                        Icon(Icons.Rounded.Navigation, contentDescription = "Cómo llegar")
                     }
                 }
             }
@@ -548,11 +593,12 @@ data class Acceso(
 internal fun GrillaAccesos(accesos: List<Acceso>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         accesos.chunked(3).forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Mismo alto en toda la fila, aunque algún nombre ocupe más.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 fila.forEach { a ->
                     Card(
                         onClick = a.onClick,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         )
@@ -583,12 +629,21 @@ internal fun GrillaAccesos(accesos: List<Acceso>) {
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text(
+                            // En celulares angostos la letra se achica en vez de
+                            // cortar "Cotizaciones" o "Inscripciones" con puntos.
+                            BasicText(
                                 a.titulo,
-                                style = MaterialTheme.typography.labelLarge,
-                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = LocalContentColor.current,
+                                    textAlign = TextAlign.Center
+                                ),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 10.sp,
+                                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                                    stepSize = 0.5.sp
+                                )
                             )
                         }
                     }

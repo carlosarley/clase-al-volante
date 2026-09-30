@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.ayuda
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,19 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MarkEmailUnread
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MarkEmailUnread
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material.icons.filled.Traffic
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,19 +65,16 @@ fun ComoUsarScreen(
     val secciones = remember { construirSecciones() }
     var abierta by remember { mutableStateOf<String?>(secciones.first().titulo) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Cómo usar la app") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Cómo usar la app",
+        tema = TemaCabecera.AYUDA,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -93,7 +94,7 @@ fun ComoUsarScreen(
             }
             item {
                 FilledTonalButton(onClick = onVerRecorrido, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
                     Text("Ver de nuevo la bienvenida")
                 }
@@ -151,7 +152,7 @@ private fun SeccionCard(
                     )
                 }
                 Icon(
-                    if (expandida) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    if (expandida) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = if (expandida) "Contraer" else "Expandir"
                 )
             }
@@ -190,22 +191,23 @@ private fun SeccionCard(
 
 private fun construirSecciones(): List<Seccion> = listOf(
     Seccion(
-        icono = Icons.Filled.Home,
+        icono = Icons.Rounded.Home,
         titulo = "Inicio",
         resumen = "Resumen del día y atajos rápidos.",
         pasos = listOf(
-            "Arriba ves el saludo y las solicitudes nuevas pendientes con " +
-                "botones Aprobar / Eliminar.",
-            "El resumen muestra Pico y Placa de hoy y cuáles de tus vehículos " +
-                "tienen restricción.",
-            "Debajo aparecen tus clases del día con accesos a Llamar, " +
-                "WhatsApp y Waze.",
-            "El botón \"Sincronizar ahora\" empuja todo a Drive y Firestore."
+            "Arriba sale la clase en curso o la siguiente, con botones para " +
+                "llamar, escribir por WhatsApp, abrir el mapa y tomar la evidencia.",
+            "Las tarjetas de colores son lo pendiente: reservas por aprobar, " +
+                "inscripciones nuevas, clases sin evidencia y lo que queda hoy. " +
+                "Toca cualquiera para ir directo.",
+            "La franja de Pico y Placa dice qué placas no salen hoy. Si aún no " +
+                "tienes vehículos, tócala para agregar tu carro o moto.",
+            "El botón de la nube, arriba a la derecha, sincroniza todo al instante."
         ),
-        tip = "Toca tu foto de perfil arriba a la derecha para entrar a tu cuenta."
+        tip = "Tu cuenta, tu foto de perfil y tus vehículos están en la pestaña Cuenta."
     ),
     Seccion(
-        icono = Icons.Filled.CalendarMonth,
+        icono = Icons.Rounded.CalendarMonth,
         titulo = "Calendario",
         resumen = "Agendar, editar, cancelar y registrar evidencia.",
         pasos = listOf(
@@ -215,12 +217,14 @@ private fun construirSecciones(): List<Seccion> = listOf(
             "Cada tarjeta de clase tiene botones para llamar al alumno, abrir " +
                 "WhatsApp o ir a su dirección en Waze.",
             "Cuando termines la clase, toca \"Tomar evidencia\" para subir " +
-                "una foto a Drive y marcarla como tomada."
+                "una foto a Drive y marcarla como tomada.",
+            "Si cancelas una clase, queda en el calendario: toca \"Reprogramar\", " +
+                "elige la nueva fecha y vuelve a quedar programada."
         ),
         tip = "La app te avisa si la fecha tiene Pico y Placa para ese vehículo."
     ),
     Seccion(
-        icono = Icons.Filled.People,
+        icono = Icons.Rounded.People,
         titulo = "Alumnos",
         resumen = "Inscribir, editar y ver el progreso.",
         pasos = listOf(
@@ -228,7 +232,7 @@ private fun construirSecciones(): List<Seccion> = listOf(
                 "link de inscripción\" para que lo haga desde el celular.",
             "Cuando un alumno se inscriba por el link, te aparecerá una " +
                 "notificación en Inicio para Aprobar o Eliminar la solicitud.",
-            "Filtra con las pestañas Todos / Carro / Moto y busca por " +
+            "Filtra con Todos / Carro / Moto / Terminados y busca por " +
                 "nombre, teléfono, profesión o categoría.",
             "Toca una tarjeta para ver el historial completo del alumno; " +
                 "el menú de tres puntos te deja marcarlo como terminado o eliminarlo."
@@ -236,18 +240,20 @@ private fun construirSecciones(): List<Seccion> = listOf(
         tip = "La barra de progreso muestra en qué etapa va (1 de 6, 2 de 6...)."
     ),
     Seccion(
-        icono = Icons.Filled.DirectionsCar,
+        icono = Icons.Rounded.DirectionsCar,
         titulo = "Vehículos",
         resumen = "Registrar carros y motos para Pico y Placa.",
         pasos = listOf(
-            "Toca + y escribe la placa y el tipo (Carro o Moto).",
+            "Entra desde Cuenta → Mis vehículos. Hay una pestaña para carros " +
+                "y otra para motos.",
+            "Toca + y escribe la placa; el tipo sale elegido según la pestaña.",
             "Cada vehículo se evalúa contra el Pico y Placa de Bogotá " +
                 "para avisarte qué día puede salir.",
             "Para eliminar un vehículo, usa el icono de papelera de la tarjeta."
         )
     ),
     Seccion(
-        icono = Icons.Filled.Payments,
+        icono = Icons.Rounded.Payments,
         titulo = "Pagos",
         resumen = "Registrar pagos y ver totales por mes.",
         pasos = listOf(
@@ -259,7 +265,7 @@ private fun construirSecciones(): List<Seccion> = listOf(
         )
     ),
     Seccion(
-        icono = Icons.Filled.Traffic,
+        icono = Icons.Rounded.Traffic,
         titulo = "Pico y Placa",
         resumen = "Cómo se calcula la restricción.",
         pasos = listOf(
@@ -273,7 +279,7 @@ private fun construirSecciones(): List<Seccion> = listOf(
         tip = "Si el esquema cambia, se actualiza con la próxima versión de la app."
     ),
     Seccion(
-        icono = Icons.Filled.MarkEmailUnread,
+        icono = Icons.Rounded.MarkEmailUnread,
         titulo = "Solicitudes de alumnos",
         resumen = "Cómo entran los alumnos por el formulario web.",
         pasos = listOf(
@@ -286,14 +292,41 @@ private fun construirSecciones(): List<Seccion> = listOf(
         )
     ),
     Seccion(
-        icono = Icons.Filled.CloudSync,
+        icono = Icons.Rounded.AccountCircle,
+        titulo = "Tu cuenta y tu perfil",
+        resumen = "Foto de perfil, vehículos y ajustes.",
+        pasos = listOf(
+            "En la pestaña Cuenta, toca tu foto (el botón de la cámara) para " +
+                "cambiarla.",
+            "Puedes tomarte una selfie o elegir una foto: le quitamos el fondo " +
+                "y la ponemos sobre el color que elijas. También hay avatares " +
+                "de instructores y de animales.",
+            "Debajo están Mis vehículos y los ajustes: horarios, recordatorios, " +
+                "mensajes a tus alumnos, formulario, contacto y respaldo."
+        )
+    ),
+    Seccion(
+        icono = Icons.Rounded.Campaign,
+        titulo = "Quitar la publicidad",
+        resumen = "Planes y la opción gratis del video.",
+        pasos = listOf(
+            "Toca \"Con publicidad · toca para quitarla\" en tu tarjeta de Cuenta.",
+            "Elige un plan: anual, mensual o un solo mes. Se paga con tu cuenta " +
+                "de Google Play y se cancela cuando quieras desde Play Store.",
+            "Si solo la quieres quitar un rato, mira un video corto y tienes " +
+                "30 minutos sin publicidad."
+        ),
+        tip = "Si ya pagaste y sigue saliendo publicidad, toca \"Ya pagué, restaurar compra\"."
+    ),
+    Seccion(
+        icono = Icons.Rounded.CloudSync,
         titulo = "Sincronización y Drive",
         resumen = "Cómo se guardan tus datos.",
         pasos = listOf(
             "La app sincroniza automáticamente con Firestore y sube las " +
                 "fotos de evidencia a tu Google Drive.",
-            "Si sospechas que algo no se subió, pulsa \"Sincronizar ahora\" " +
-                "en Inicio.",
+            "Si sospechas que algo no se subió, toca el botón de la nube " +
+                "arriba a la derecha en Inicio.",
             "Tus datos siguen visibles sin internet y se reenvían cuando " +
                 "vuelvas a tener conexión."
         ),

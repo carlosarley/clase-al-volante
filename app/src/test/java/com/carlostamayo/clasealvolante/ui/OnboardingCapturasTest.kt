@@ -3,6 +3,7 @@ package com.carlostamayo.clasealvolante.ui
 import com.carlostamayo.clasealvolante.ui.onboarding.OnboardingScreen
 import com.carlostamayo.clasealvolante.ui.theme.ClaseAlVolanteTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.carlostamayo.clasealvolante.ui.onboarding.paginasOnboarding
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,7 +18,7 @@ class OnboardingCapturasTest {
 
     @Test
     fun paginas() {
-        for (pagina in 0 until 6) {
+        for (pagina in paginasOnboarding.indices) {
             for (oscuro in listOf(false, true)) {
                 val sufijo = if (oscuro) "oscuro" else "claro"
                 captureRoboImage("build/outputs/roborazzi/bienvenida_${pagina + 1}_$sufijo.png") {

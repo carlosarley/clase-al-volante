@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.teoria
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -137,19 +139,16 @@ fun AlumnoTeoriaScreen(
 
     var slotEditando by remember { mutableStateOf<SlotEditando?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Teoría · ${alumno?.nombre ?: ""}") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
-                        )
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = "Teoría · ${alumno?.nombre ?: ""}",
+        tema = TemaCabecera.TEORIA,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver"
+                )
+            }
         }
     ) { padding ->
         val actual = alumno
@@ -160,7 +159,7 @@ fun AlumnoTeoriaScreen(
             ) {
                 Text("Cargando…")
             }
-            return@Scaffold
+            return@PantallaConCabecera
         }
 
         val esRecat = actual.modalidad == ModalidadAlumno.RECATEGORIZACION
@@ -199,7 +198,7 @@ fun AlumnoTeoriaScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
-            return@Scaffold
+            return@PantallaConCabecera
         }
 
         LazyColumn(
@@ -227,7 +226,7 @@ fun AlumnoTeoriaScreen(
                 item {
                     GrupoClases(
                         titulo = "Clases de teoría",
-                        icono = Icons.Filled.MenuBook,
+                        icono = Icons.Rounded.MenuBook,
                         fase = FaseTeoria.TEORIA,
                         total = plan.teoria,
                         clasesExistentes = clasesTipo.filter { it.fase == FaseTeoria.TEORIA },
@@ -240,7 +239,7 @@ fun AlumnoTeoriaScreen(
                     item {
                         GrupoClases(
                             titulo = "Clases de taller",
-                            icono = Icons.Filled.Build,
+                            icono = Icons.Rounded.Build,
                             fase = FaseTeoria.TALLER,
                             total = plan.taller,
                             clasesExistentes = clasesTipo.filter { it.fase == FaseTeoria.TALLER },
@@ -290,7 +289,7 @@ private fun EncabezadoSeccion(
         tipo == TipoVehiculo.MOTO -> Color(0xFFFB8C00)
         else -> Color(0xFF1E88E5)
     }
-    val icono = if (tipo == TipoVehiculo.MOTO) Icons.Filled.TwoWheeler else Icons.Filled.DirectionsCar
+    val icono = if (tipo == TipoVehiculo.MOTO) Icons.Rounded.TwoWheeler else Icons.Rounded.DirectionsCar
     ElevatedCard(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -423,13 +422,13 @@ private fun SlotFila(
         }
         if (completo) {
             Icon(
-                Icons.Filled.Edit,
+                Icons.Rounded.Edit,
                 contentDescription = "Editar módulo",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             Icon(
-                Icons.Filled.Check,
+                Icons.Rounded.Check,
                 contentDescription = "Registrar módulo",
                 tint = baseColor
             )

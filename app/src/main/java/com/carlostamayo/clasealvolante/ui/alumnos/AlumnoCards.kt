@@ -17,28 +17,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.StickyNote2
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -154,10 +154,10 @@ internal fun AlumnoCard(
                 }
                 Row {
                     IconButton(onClick = onEditar) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Editar alumno")
+                        Icon(Icons.Rounded.Edit, contentDescription = "Editar alumno")
                     }
                     IconButton(onClick = { menuAbierto = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones")
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Más opciones")
                     }
                     DropdownMenu(
                         expanded = menuAbierto,
@@ -166,7 +166,7 @@ internal fun AlumnoCard(
                         DropdownMenuItem(
                             text = { Text("Marcar como terminó") },
                             leadingIcon = {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                             },
                             onClick = {
                                 menuAbierto = false
@@ -176,7 +176,7 @@ internal fun AlumnoCard(
                         DropdownMenuItem(
                             text = { Text("Eliminar") },
                             leadingIcon = {
-                                Icon(Icons.Filled.Delete, contentDescription = null)
+                                Icon(Icons.Rounded.Delete, contentDescription = null)
                             },
                             onClick = {
                                 menuAbierto = false
@@ -220,16 +220,16 @@ internal fun AlumnoCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 FilledIconButton(onClick = { AccionesContacto.llamar(context, alumno.telefono) }) {
-                    Icon(Icons.Filled.Call, contentDescription = "Llamar")
+                    Icon(Icons.Rounded.Call, contentDescription = "Llamar")
                 }
                 FilledIconButton(onClick = { contacto.whatsApp(alumno.telefono) }) {
-                    Icon(Icons.AutoMirrored.Filled.Message, contentDescription = "WhatsApp")
+                    Icon(Icons.AutoMirrored.Rounded.Message, contentDescription = "WhatsApp")
                 }
                 FilledIconButton(onClick = { contacto.mapas(alumno.direccion) }) {
-                    Icon(Icons.Filled.Navigation, contentDescription = "Abrir en mapa")
+                    Icon(Icons.Rounded.Navigation, contentDescription = "Abrir en mapa")
                 }
                 FilledIconButton(onClick = onVerHistorial) {
-                    Icon(Icons.Filled.History, contentDescription = "Ver historial")
+                    Icon(Icons.Rounded.History, contentDescription = "Ver historial")
                 }
             }
         }
@@ -250,8 +250,8 @@ internal fun CategoriaChip(categoria: String, tipo: TipoVehiculo) {
         onClick = {},
         label = { Text(categoria, fontWeight = FontWeight.SemiBold) },
         leadingIcon = {
-            val icono = if (tipo == TipoVehiculo.MOTO) Icons.Filled.TwoWheeler
-            else Icons.Filled.DirectionsCar
+            val icono = if (tipo == TipoVehiculo.MOTO) Icons.Rounded.TwoWheeler
+            else Icons.Rounded.DirectionsCar
             Icon(icono, contentDescription = null, modifier = Modifier.size(16.dp))
         },
         colors = AssistChipDefaults.assistChipColors(
@@ -376,14 +376,14 @@ internal fun AlumnoTerminadoCard(
             ) {
                 FilledIconButton(
                     onClick = { AccionesContacto.llamar(context, alumno.telefono) }
-                ) { Icon(Icons.Filled.Call, contentDescription = "Llamar") }
+                ) { Icon(Icons.Rounded.Call, contentDescription = "Llamar") }
                 FilledIconButton(
                     onClick = { contacto.whatsApp(alumno.telefono) }
-                ) { Icon(Icons.AutoMirrored.Filled.Message, contentDescription = "WhatsApp") }
+                ) { Icon(Icons.AutoMirrored.Rounded.Message, contentDescription = "WhatsApp") }
                 if (alumno.direccion.isNotBlank()) {
                     FilledIconButton(
                         onClick = { contacto.mapas(alumno.direccion) }
-                    ) { Icon(Icons.Filled.Navigation, contentDescription = "Abrir en mapa") }
+                    ) { Icon(Icons.Rounded.Navigation, contentDescription = "Abrir en mapa") }
                 }
             }
         }

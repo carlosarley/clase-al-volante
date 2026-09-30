@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -122,7 +122,7 @@ fun CameraCaptureScreen(
                 .padding(16.dp)
         ) {
             Icon(
-                Icons.Filled.Cameraswitch,
+                Icons.Rounded.Cameraswitch,
                 contentDescription = "Cambiar cámara"
             )
         }

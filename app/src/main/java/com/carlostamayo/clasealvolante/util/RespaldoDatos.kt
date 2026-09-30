@@ -21,7 +21,7 @@ import java.util.Locale
  * igual para consultarlo a mano en una hoja de cálculo.
  *
  * NO incluye las fotos (pesan y ya viven en Drive): incluye los datos, que son
- * lo irrecuperable.
+ * lo irrecuperable. [ImportarRespaldo] lo vuelve a cargar.
  */
 object RespaldoDatos {
 
@@ -54,7 +54,7 @@ object RespaldoDatos {
     private suspend fun generar(context: Context): File {
         val db = AppDatabase.obtener(context)
         val raiz = JSONObject().apply {
-            put("version", 1)
+            put("version", VERSION)
             put("generadoEn", System.currentTimeMillis())
             put("app", "Clase al Volante")
             put("alumnos", alumnos(db))
@@ -94,6 +94,10 @@ object RespaldoDatos {
                     put("clasesAsignadasMoto", a.clasesAsignadasMoto)
                     put("valorPaquete", a.valorPaquete)
                     put("terminado", a.terminado)
+                    put("terminadoAt", a.terminadoAt ?: JSONObject.NULL)
+                    put("tipo", a.tipo.name)
+                    put("etapas", a.etapas)
+                    put("etapasFechas", a.etapasFechas)
                     put("createdAt", a.createdAt)
                 }
             )
@@ -132,6 +136,8 @@ object RespaldoDatos {
                     put("tipoClase", s.tipoClase.name)
                     put("estado", s.estado.name)
                     put("ciudad", s.ciudad)
+                    put("fotoEvidenciaUrl", s.fotoEvidenciaUrl ?: JSONObject.NULL)
+                    put("fotoEvidenciaDriveId", s.fotoEvidenciaDriveId ?: JSONObject.NULL)
                 }
             )
         }
@@ -175,13 +181,20 @@ object RespaldoDatos {
         return array
     }
 
+    /**
+     * 2 agregó los campos que faltaban para poder importar el archivo
+     * (etapas, tipo de persona, enlaces a la foto en Drive). [ImportarRespaldo]
+     * lee las dos versiones.
+     */
+    const val VERSION = 2
+
     private val FORMATO_NOMBRE = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US)
     private val FORMATO_FECHA =
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale("es", "CO"))
 
     /** 1 de enero de 2020. */
-    private const val DESDE_SIEMPRE = 1_577_836_800_000L
+    internal const val DESDE_SIEMPRE = 1_577_836_800_000L
 
     /** 1 de enero de 2040: no hay agenda más allá. */
-    private const val HASTA_SIEMPRE = 2_208_988_800_000L
+    internal const val HASTA_SIEMPRE = 2_208_988_800_000L
 }

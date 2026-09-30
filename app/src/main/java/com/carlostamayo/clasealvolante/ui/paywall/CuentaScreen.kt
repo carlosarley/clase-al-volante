@@ -1,10 +1,12 @@
 package com.carlostamayo.clasealvolante.ui.paywall
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,14 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,17 +35,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.AppContainer
 import com.carlostamayo.clasealvolante.data.billing.BillingIds
 import com.carlostamayo.clasealvolante.data.billing.LicenciaVitalicia
 import com.carlostamayo.clasealvolante.data.billing.LicenseState
+import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import com.carlostamayo.clasealvolante.ui.perfil.EditorFotoPerfil
 import com.carlostamayo.clasealvolante.data.repository.ConfiguracionRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
@@ -55,17 +53,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 /**
- * Pantalla de gestión de cuenta: muestra el estado de la suscripción, lleva al
- * usuario a Play Store para cancelar y ofrece eliminar la cuenta por completo
- * (requisito obligatorio de Google Play). Cada bloque de ajustes vive en su
- * propio composable (ver `SeccionesCuenta.kt` y `SeccionNotificaciones.kt`).
+ * Pantalla "Mi cuenta": un menú agrupado ([MenuCuenta]) donde cada opción abre
+ * su propia sección, para no tener que hacer scroll por todos los ajustes.
+ * Incluye eliminar la cuenta por completo (requisito obligatorio de Google
+ * Play). Cada bloque vive en su propio composable (ver `SeccionesCuenta.kt`,
+ * `SeccionNotificaciones.kt` y `SeccionMensajes.kt`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CuentaScreen(
     container: AppContainer,
-    onVolver: () -> Unit,
+    /** Null cuando Cuenta es pestaña: el menú principal va sin flecha de volver. */
+    onVolver: (() -> Unit)?,
     onIrAComoUsar: () -> Unit,
+    onIrAVehiculos: () -> Unit = {},
     onIrAHorario: () -> Unit = {},
     onIrAPicoYPlaca: () -> Unit = {},
     onIrAPaywall: () -> Unit = {},
@@ -82,16 +83,20 @@ fun CuentaScreen(
     // los tenía desde antes de separar la config pública de la privada).
     LaunchedEffect(Unit) { configuracion.respaldarTerminosPublicos() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Mi cuenta") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
+    var abierta by rememberSaveable { mutableStateOf<AjusteCuenta?>(null) }
+    var editandoFoto by rememberSaveable { mutableStateOf(false) }
+    // Con una sección abierta, "atrás" vuelve al menú en vez de salir.
+    BackHandler(enabled = abierta != null) { abierta = null }
+
+    PantallaConCabecera(
+        titulo = abierta?.titulo ?: "Mi cuenta",
+        tema = abierta?.tema ?: TemaCabecera.CUENTA,
+        navigationIcon = {
+            if (abierta != null || onVolver != null) {
+                IconButton(onClick = { if (abierta != null) abierta = null else onVolver?.invoke() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
                 }
-            )
+            }
         }
     ) { padding ->
         Column(
@@ -102,38 +107,64 @@ fun CuentaScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SeccionLicencia(container, onIrAPaywall)
-            SeccionSesion(container)
-            SeccionNotificaciones(container, onIrAHorario, onIrAPicoYPlaca)
-            SeccionContacto(container.preferenciasContacto)
-            SeccionTextoEditable(
-                titulo = "Términos del formulario",
-                descripcion = "Texto que ven tus alumnos al inscribirse desde el enlace " +
-                    "público. Cada línea es un punto en la lista.",
-                etiqueta = "Términos y condiciones",
-                textoGuardado = terminos,
-                textoPorDefecto = ConfiguracionRepository.TERMINOS_POR_DEFECTO,
-                lineasMinimas = 4,
-                avisoVacio = "El texto no puede estar vacío.",
-                avisoGuardado = "Términos guardados.",
-                guardar = configuracion::guardarTerminos
-            )
-            SeccionMensajes(container, mensajeInvitacion)
-            TarjetaAccion(
-                icono = Icons.AutoMirrored.Filled.HelpOutline,
-                titulo = "Cómo usar la app",
-                ayuda = "Guía rápida de cada pantalla.",
-                onClick = onIrAComoUsar
-            )
-            TarjetaAccion(
-                icono = Icons.Filled.Replay,
-                titulo = "Ver de nuevo la bienvenida",
-                ayuda = "Repite la introducción y el recorrido por Inicio.",
-                onClick = onVerBienvenida
-            )
-            // Solo visible para la cuenta del desarrollador.
-            if (LicenciaVitalicia.tiene()) SeccionDesarrollador()
-            SeccionEliminarCuenta(container)
+            when (abierta) {
+                null -> {
+                    val estado by container.billingManager.estado.collectAsState()
+                    val vehiculos by container.vehiculoRepository.observarVehiculos()
+                        .collectAsState(initial = emptyList())
+                    val usuario = container.authRepository.usuarioActual()
+                    val fotoPerfil by container.preferenciasPerfil.foto.collectAsState()
+                    val titulo = usuario?.displayName?.takeIf { it.isNotBlank() }
+                        ?: usuario?.email?.substringBefore('@').orEmpty()
+                    if (editandoFoto) {
+                        EditorFotoPerfil(
+                            prefs = container.preferenciasPerfil,
+                            inicial = titulo,
+                            onCerrar = { editandoFoto = false }
+                        )
+                    }
+                    InicioCuenta(
+                        foto = fotoPerfil,
+                        archivoFoto = container.preferenciasPerfil.archivoFoto,
+                        onEditarFoto = { editandoFoto = true },
+                        exclusivosPermitidos = LicenciaVitalicia.tiene(),
+                        nombre = usuario?.displayName,
+                        correo = usuario?.email ?: "Mi cuenta",
+                        estadoLicencia = resumenLicencia(estado),
+                        sinPublicidad = LicenciaVitalicia.tiene() || estado is LicenseState.Activa,
+                        carros = vehiculos.count { it.tipo == TipoVehiculo.CARRO },
+                        motos = vehiculos.count { it.tipo == TipoVehiculo.MOTO },
+                        onAbrir = { abierta = it },
+                        onIrAVehiculos = onIrAVehiculos,
+                        onIrAComoUsar = onIrAComoUsar,
+                        onVerBienvenida = onVerBienvenida
+                    )
+                }
+                AjusteCuenta.CUENTA -> {
+                    SeccionLicencia(container, onIrAPaywall)
+                    SeccionSesion(container)
+                    // Solo visible para la cuenta del desarrollador.
+                    if (LicenciaVitalicia.tiene()) SeccionDesarrollador()
+                    SeccionEliminarCuenta(container)
+                }
+                AjusteCuenta.CLASES -> SeccionClases(container, onIrAHorario, onIrAPicoYPlaca)
+                AjusteCuenta.RECORDATORIOS -> SeccionRecordatorios(container)
+                AjusteCuenta.MENSAJES -> SeccionMensajes(container, mensajeInvitacion)
+                AjusteCuenta.FORMULARIO -> SeccionTextoEditable(
+                    titulo = "Términos del formulario",
+                    descripcion = "Texto que ven tus alumnos al inscribirse desde el enlace " +
+                        "público. Cada línea es un punto en la lista.",
+                    etiqueta = "Términos y condiciones",
+                    textoGuardado = terminos,
+                    textoPorDefecto = ConfiguracionRepository.TERMINOS_POR_DEFECTO,
+                    lineasMinimas = 4,
+                    avisoVacio = "El texto no puede estar vacío.",
+                    avisoGuardado = "Términos guardados.",
+                    guardar = configuracion::guardarTerminos
+                )
+                AjusteCuenta.CONTACTO -> SeccionContacto(container.preferenciasContacto)
+                AjusteCuenta.RESPALDO -> SeccionRespaldo()
+            }
         }
     }
 }
@@ -181,40 +212,6 @@ private fun SeccionSesion(container: AppContainer) {
             onClick = { scope.launch { container.authRepository.logout() } },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Cerrar sesión") }
-    }
-}
-
-@Composable
-private fun TarjetaAccion(
-    icono: ImageVector,
-    titulo: String,
-    ayuda: String,
-    onClick: () -> Unit
-) {
-    Card(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                icono,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(
-                    titulo,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                TextoAyuda(ayuda)
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
@@ -305,6 +302,15 @@ private fun SeccionEliminarCuenta(container: AppContainer) {
             }
         )
     }
+}
+
+/** Una línea para el menú: si la app tiene publicidad o no. */
+private fun resumenLicencia(estado: LicenseState): String = when {
+    LicenciaVitalicia.tiene() -> "Licencia vitalicia · sin publicidad"
+    estado is LicenseState.Activa -> "Licencia activa · sin publicidad"
+    estado is LicenseState.Inactiva -> "Con publicidad · toca para quitarla"
+    estado is LicenseState.Cargando -> "Consultando licencia…"
+    else -> "Licencia, sesión y eliminar cuenta"
 }
 
 private fun textoEstado(estado: LicenseState): String = when (estado) {

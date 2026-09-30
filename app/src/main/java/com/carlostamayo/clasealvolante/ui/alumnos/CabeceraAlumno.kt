@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -61,7 +61,7 @@ internal fun CabeceraAlumno(
         if (dinero.hayMovimiento) TarjetaDinero(dinero)
         if (alumno.notas.isNotBlank()) {
             TarjetaFicha {
-                FilaDato(Icons.AutoMirrored.Filled.Notes, alumno.notas)
+                FilaDato(Icons.AutoMirrored.Rounded.Notes, alumno.notas)
             }
         }
     }
@@ -136,9 +136,9 @@ private fun TarjetaIdentidad(alumno: AlumnoEntity) {
                 }
             }
         }
-        FilaDato(Icons.Filled.Phone, alumno.telefono.ifBlank { "Sin teléfono" })
-        FilaDato(Icons.Filled.Place, alumno.direccion.ifBlank { "Sin dirección" })
-        if (alumno.profesion.isNotBlank()) FilaDato(Icons.Filled.Work, alumno.profesion)
+        FilaDato(Icons.Rounded.Phone, alumno.telefono.ifBlank { "Sin teléfono" })
+        FilaDato(Icons.Rounded.Place, alumno.direccion.ifBlank { "Sin dirección" })
+        if (alumno.profesion.isNotBlank()) FilaDato(Icons.Rounded.Work, alumno.profesion)
     }
 }
 

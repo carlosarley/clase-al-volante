@@ -13,6 +13,11 @@
     <!-- Reprogramar recordatorios al reiniciar el dispositivo -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!--
+        Sin pantalla táctil obligatoria: así Play la ofrece en Chromebook y
+        computador (mouse y teclado) y en Android XR, además de celulares y tablets.
+    -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!--
         Android 11+ exige declarar las apps externas que podemos intentar abrir
@@ -48,6 +53,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ClaseAlVolante">
 
+        <!-- Que Play baje al instalar el modelo que quita el fondo de la foto de perfil. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
+
         <!-- ID de aplicación de AdMob (cuenta real de Clase al Volante). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
@@ -65,6 +75,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:resizeableActivity="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.ClaseAlVolante">
             <intent-filter>

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,45 +50,45 @@ internal data class PaginaOnboarding(
 
 internal val paginasOnboarding = listOf(
     PaginaOnboarding(
-        etiqueta = "Bienvenida",
-        titulo = "Tus clases, en orden",
-        texto = "Clase al Volante te ayuda a llevar la agenda, los alumnos y los " +
-            "pagos desde el celular. Te lo mostramos en un minuto.",
+        etiqueta = "Para instructores",
+        titulo = "Tu trabajo, en orden",
+        texto = "Agenda, alumnos, pagos y Pico y Placa en un solo lugar.",
         ilustracion = { IlustracionBienvenida() }
     ),
     PaginaOnboarding(
         etiqueta = "Calendario",
         titulo = "Organiza tus clases",
-        texto = "Agenda cada clase con alumno, vehículo y hora. Míralas por mes o " +
-            "por semana, y muévelas o cancélalas con un toque.",
+        texto = "Agenda por alumno, vehículo y hora. Mueve o cancela con un toque.",
         ilustracion = { IlustracionCalendario() }
     ),
     PaginaOnboarding(
         etiqueta = "Pico y Placa",
-        titulo = "Pico y Placa, sin sorpresas",
-        texto = "Cada mañana ves qué placas no pueden salir en tu ciudad y cuáles " +
-            "de tus vehículos tienen restricción. Al agendar, la app te avisa.",
+        titulo = "Sal sin sorpresas",
+        texto = "Registra tu carro o moto en Cuenta y cada mañana sabes cuál puede salir.",
         ilustracion = { IlustracionPicoYPlaca() }
     ),
     PaginaOnboarding(
         etiqueta = "Ingresos",
-        titulo = "Revisa tus ingresos",
-        texto = "Anota cada pago y mira cuánto llevas cobrado en el mes. Cambia " +
-            "de mes con las flechas para comparar.",
+        titulo = "Cuánto llevas cobrado",
+        texto = "Anota cada pago y mira el total del mes.",
         ilustracion = { IlustracionIngresos() }
     ),
     PaginaOnboarding(
         etiqueta = "Alumnos",
-        titulo = "Todo sobre tus alumnos",
-        texto = "Datos de contacto, paquete, clases tomadas, pagos e historial. " +
-            "Llámalos o escríbeles por WhatsApp desde su ficha.",
+        titulo = "Tus alumnos, a la mano",
+        texto = "Paquete, clases, pagos y contacto de cada uno.",
         ilustracion = { IlustracionAlumno() }
     ),
     PaginaOnboarding(
-        etiqueta = "Para tus alumnos",
-        titulo = "Tus alumnos ven su agenda",
-        texto = "Envíale a cada uno su link de agenda. Ahí ve sus próximas clases " +
-            "y tus horarios libres, y aparta la que le sirva. Tú la apruebas.",
+        etiqueta = "Tu perfil",
+        titulo = "Hazla tuya",
+        texto = "Elige un avatar o tómate una selfie: le quitamos el fondo y la ponemos en tu color.",
+        ilustracion = { IlustracionPerfil() }
+    ),
+    PaginaOnboarding(
+        etiqueta = "Tus alumnos reservan",
+        titulo = "Ellos apartan, tú apruebas",
+        texto = "Mándales su link: ven tus horarios libres sin instalar nada.",
         ilustracion = { IlustracionAgendaAlumno() }
     )
 )
@@ -153,24 +154,55 @@ fun OnboardingScreen(
 
 @Composable
 private fun Pagina(pagina: PaginaOnboarding) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // Dibujo de alto fijo y texto de mínimo 4 líneas: así todo queda en el
-        // mismo sitio en todas las páginas y nada salta al deslizar.
-        Box(
-            Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth()
-                .height(250.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) { pagina.ilustracion() }
-        Spacer(Modifier.height(32.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Pantalla ancha y baja (tablet o celular acostado, computador): el
+        // dibujo a la izquierda y el texto a la derecha, para que quepa todo.
+        if (maxWidth >= 600.dp && maxHeight < 480.dp) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Dibujo(pagina, Modifier.widthIn(max = 360.dp).weight(1f, fill = false))
+                Textos(pagina, Alignment.Start, TextAlign.Start, Modifier.widthIn(max = 420.dp).weight(1f, fill = false))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Dibujo(pagina, Modifier.widthIn(max = 360.dp))
+                Spacer(Modifier.height(32.dp))
+                Textos(pagina, Alignment.CenterHorizontally, TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Dibujo de alto fijo: así queda en el mismo sitio en todas las páginas. */
+@Composable
+private fun Dibujo(pagina: PaginaOnboarding, modifier: Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(250.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) { pagina.ilustracion() }
+}
+
+/** Etiqueta, título y texto de mínimo 2 líneas, para que nada salte al deslizar. */
+@Composable
+private fun Textos(
+    pagina: PaginaOnboarding,
+    alineacion: Alignment.Horizontal,
+    alineacionTexto: TextAlign,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier, horizontalAlignment = alineacion) {
         Text(
             pagina.etiqueta.uppercase(),
             style = MaterialTheme.typography.labelMedium,
@@ -182,15 +214,15 @@ private fun Pagina(pagina: PaginaOnboarding) {
             pagina.titulo,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
+            textAlign = alineacionTexto
         )
         Spacer(Modifier.height(12.dp))
         Text(
             pagina.texto,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            minLines = 4,
+            textAlign = alineacionTexto,
+            minLines = 2,
             modifier = Modifier.widthIn(max = 420.dp)
         )
     }

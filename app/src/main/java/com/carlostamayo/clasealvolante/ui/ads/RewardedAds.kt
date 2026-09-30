@@ -18,7 +18,7 @@ private const val REWARDED_AD_UNIT_ID = "ca-app-pub-3782143514944816/5100998022"
 
 /**
  * Anuncio recompensado: el usuario ve un video completo (~30 s, lo decide
- * AdMob) y a cambio gana 24 horas sin publicidad (ver [PublicidadPausada]).
+ * AdMob) y a cambio gana 30 minutos sin publicidad (ver [PublicidadPausada]).
  * A diferencia del intersticial, este SIEMPRE es voluntario: solo se muestra
  * cuando el usuario toca el botón en el paywall.
  */
@@ -50,7 +50,7 @@ object RewardedAds {
     }
 
     /**
-     * Muestra el video. Si el usuario lo completa, activa las 24 h sin
+     * Muestra el video. Si el usuario lo completa, activa los 30 minutos sin
      * publicidad. Si aún no hay anuncio cargado, avisa y precarga.
      */
     fun mostrar(activity: Activity) {
@@ -75,10 +75,10 @@ object RewardedAds {
         }
         cargado = null
         ad.show(activity) {
-            PublicidadPausada.activar24h(activity)
+            PublicidadPausada.activar(activity)
             Toast.makeText(
                 activity,
-                "¡Listo! 24 horas sin publicidad 🎉",
+                "¡Listo! ${PublicidadPausada.DURACION_MINUTOS} minutos sin publicidad 🎉",
                 Toast.LENGTH_LONG
             ).show()
         }

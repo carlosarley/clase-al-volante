@@ -2,6 +2,8 @@
 
 package com.carlostamayo.clasealvolante.ui.registros
 
+import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
+import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -34,13 +36,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -150,16 +152,13 @@ fun RegistroAlumnoScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(alumno?.nombre ?: "Registro") },
-                navigationIcon = {
-                    IconButton(onClick = onVolver) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                }
-            )
+    PantallaConCabecera(
+        titulo = alumno?.nombre ?: "Registro",
+        tema = TemaCabecera.REGISTROS,
+        navigationIcon = {
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            }
         }
     ) { padding ->
         val scroll = rememberScrollState()
@@ -205,7 +204,7 @@ fun RegistroAlumnoScreen(
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
                     Icon(
-                        Icons.Filled.Delete,
+                        Icons.Rounded.Delete,
                         contentDescription = null,
                         modifier = Modifier.padding(end = 6.dp)
                     )
@@ -259,7 +258,7 @@ fun RegistroAlumnoScreen(
                 Column {
                     ListItem(
                         leadingContent = {
-                            Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
                         },
                         headlineContent = { Text("Tomar foto con la cámara") },
                         modifier = Modifier.clickable {
@@ -269,7 +268,7 @@ fun RegistroAlumnoScreen(
                     )
                     ListItem(
                         leadingContent = {
-                            Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
                         },
                         headlineContent = { Text("Elegir foto o video de la galería") },
                         modifier = Modifier.clickable {
@@ -381,7 +380,7 @@ internal fun SlotMedio(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Filled.PlayArrow,
+                        Icons.Rounded.PlayArrow,
                         contentDescription = null,
                         tint = Color.White
                     )
@@ -392,7 +391,7 @@ internal fun SlotMedio(
                 modifier = Modifier.align(Alignment.TopEnd)
             ) {
                 Icon(
-                    Icons.Filled.Delete,
+                    Icons.Rounded.Delete,
                     contentDescription = "Eliminar",
                     modifier = Modifier.padding(2.dp)
                 )
@@ -404,7 +403,7 @@ internal fun SlotMedio(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Agregar")
+                Icon(Icons.Rounded.Add, contentDescription = "Agregar")
                 Text(
                     if (perdido) "Volver a agregar" else "Agregar",
                     style = MaterialTheme.typography.bodySmall

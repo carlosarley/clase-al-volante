@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -246,7 +246,7 @@ private fun OpcionApp(paquete: String, onClick: () -> Unit) {
 }
 
 private fun iconoDe(paquete: String): ImageVector = when (paquete) {
-    AccionesContacto.PAQUETE_WAZE -> Icons.Filled.Navigation
-    AccionesContacto.PAQUETE_MAPS -> Icons.Filled.Map
-    else -> Icons.AutoMirrored.Filled.Message
+    AccionesContacto.PAQUETE_WAZE -> Icons.Rounded.Navigation
+    AccionesContacto.PAQUETE_MAPS -> Icons.Rounded.Map
+    else -> Icons.AutoMirrored.Rounded.Message
 }
