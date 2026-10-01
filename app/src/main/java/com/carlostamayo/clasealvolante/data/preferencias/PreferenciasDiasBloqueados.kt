@@ -54,10 +54,48 @@ class PreferenciasDiasBloqueados(context: Context) {
     private fun guardar(nuevos: Set<LocalDate>) {
         val vigentes = soloVigentes(nuevos)
         prefs.edit()
-            .putString(KEY_DIAS, vigentes.sorted().joinToString(",") { it.toString() })
+            .putString(KEY_DIAS, aTexto(vigentes))
+            .putLong(KEY_MARCA, System.currentTimeMillis())
             .apply()
         _dias.value = vigentes
+        alCambiar?.invoke()
     }
+
+    // ------------------------------------------------------------------
+    // Respaldo en la nube (ver AgendaEnLaNube)
+    // ------------------------------------------------------------------
+
+    /** Se llama después de cada día que se congela o descongela, para subirlo. */
+    var alCambiar: (() -> Unit)? = null
+
+    /**
+     * Cuándo se congeló o descongeló el último día (epoch millis); 0 si nunca.
+     * Días congelados en versiones anteriores (sin marca) cuentan como 1, para
+     * que se respalden en la primera sincronización.
+     */
+    fun marcaCambio(): Long =
+        prefs.getLong(KEY_MARCA, if (prefs.getString(KEY_DIAS, null).isNullOrBlank()) 0L else 1L)
+
+    /** Los días congelados vigentes, en el mismo texto que se guarda. */
+    fun comoTexto(): String = aTexto(_dias.value)
+
+    /** Pone lo que vino de la nube con su misma marca y sin avisar a [alCambiar]. */
+    fun aplicarDesdeNube(texto: String, marca: Long) {
+        val fechas = soloVigentes(deTexto(texto))
+        prefs.edit()
+            .putString(KEY_DIAS, aTexto(fechas))
+            .putLong(KEY_MARCA, marca)
+            .apply()
+        _dias.value = fechas
+    }
+
+    private fun aTexto(fechas: Set<LocalDate>): String =
+        fechas.sorted().joinToString(",") { it.toString() }
+
+    private fun deTexto(texto: String): Set<LocalDate> =
+        texto.split(",")
+            .mapNotNull { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+            .toSet()
 
     /**
      * Lee lo guardado. Una fecha corrupta se ignora en vez de tumbar la
@@ -66,10 +104,7 @@ class PreferenciasDiasBloqueados(context: Context) {
     private fun leer(): Set<LocalDate> {
         val texto = prefs.getString(KEY_DIAS, null).orEmpty()
         if (texto.isBlank()) return emptySet()
-        val leidas = texto.split(",")
-            .mapNotNull { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
-            .toSet()
-        return soloVigentes(leidas)
+        return soloVigentes(deTexto(texto))
     }
 
     /** Un día que ya pasó no hay que seguirlo congelando. */
@@ -81,5 +116,6 @@ class PreferenciasDiasBloqueados(context: Context) {
     private companion object {
         const val ARCHIVO = "dias_bloqueados"
         const val KEY_DIAS = "dias"
+        const val KEY_MARCA = "actualizado_en"
     }
 }

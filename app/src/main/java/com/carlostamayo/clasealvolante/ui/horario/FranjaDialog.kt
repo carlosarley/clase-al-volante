@@ -70,6 +70,9 @@ import java.util.Locale
 /**
  * Pide inicio y fin en dos pasos con el mismo [TimePicker]. Valida que la
  * franja quede al derecho y que quepa por lo menos la reserva mínima.
+ *
+ * Con [inicial] sirve para cambiar una franja que ya existe: cada paso arranca
+ * en su hora actual, así basta con aceptar la que no cambia.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,16 +80,18 @@ internal fun FranjaDialog(
     dia: DayOfWeek,
     minutosPorClase: Int,
     onConfirmar: (FranjaHoraria) -> Unit,
-    onCancelar: () -> Unit
+    onCancelar: () -> Unit,
+    inicial: FranjaHoraria? = null
 ) {
     var inicio by remember { mutableStateOf<LocalTime?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     // Un solo estado para los dos pasos: al pasar a "fin" el reloj arranca
-    // donde quedó el inicio, que es justo lo que se quiere ajustar.
+    // donde quedó el inicio, que es justo lo que se quiere ajustar (o en la
+    // hora de fin original, si se está cambiando una franja).
     val estado = rememberTimePickerState(
-        initialHour = 7,
-        initialMinute = 0,
+        initialHour = inicial?.inicio?.hour ?: 7,
+        initialMinute = inicial?.inicio?.minute ?: 0,
         is24Hour = false
     )
 
@@ -98,12 +103,20 @@ internal fun FranjaDialog(
         onDismissRequest = onCancelar,
         title = {
             Text(
-                if (inicio == null) "$nombreDia: ¿a qué hora empiezas?"
-                else "$nombreDia: ¿a qué hora terminas?"
+                if (inicio == null) "$nombreDia: ¿a qué hora ${if (inicial == null) "empiezas" else "empieza ahora"}?"
+                else "$nombreDia: ¿a qué hora ${if (inicial == null) "terminas" else "termina ahora"}?"
             )
         },
         text = {
             Column {
+                inicial?.let {
+                    Text(
+                        "Antes: de ${hora12(it.inicio)} a ${hora12(it.fin)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
                 inicio?.let {
                     Text(
                         "Empiezas a las ${hora12(it)}.",
@@ -129,6 +142,11 @@ internal fun FranjaDialog(
                 if (yaTieneInicio == null) {
                     inicio = elegida
                     error = null
+                    // Al cambiar una franja, el segundo paso arranca en su fin actual.
+                    inicial?.let {
+                        estado.hour = it.fin.hour
+                        estado.minute = it.fin.minute
+                    }
                     return@Button
                 }
                 val franja = FranjaHoraria(yaTieneInicio, elegida)

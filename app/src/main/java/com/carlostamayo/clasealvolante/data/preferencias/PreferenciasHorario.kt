@@ -14,9 +14,11 @@ import java.time.DayOfWeek
  * Las horas en las que el instructor atiende, día por día, cuánto dura cada
  * clase y el margen que necesita entre un alumno y el siguiente.
  *
- * Vive en SharedPreferences y no en Firestore por dos razones: el cálculo de
- * disponibilidad corre en el teléfono (donde también están las sesiones y los
- * vehículos), y el SyncWorker puede necesitarlo sin red.
+ * Se lee de SharedPreferences por dos razones: el cálculo de disponibilidad
+ * corre en el teléfono (donde también están las sesiones y los vehículos), y
+ * el SyncWorker puede necesitarlo sin red. Además se respalda en la nube
+ * ([com.carlostamayo.clasealvolante.data.remote.AgendaEnLaNube]) para que no
+ * se pierda al reinstalar la app o cambiar de celular.
  */
 class PreferenciasHorario(context: Context) {
 
@@ -44,6 +46,7 @@ class PreferenciasHorario(context: Context) {
     fun guardarModo(tipo: TipoVehiculo, modo: ModoOferta) {
         prefs.edit().putString(claveModo(tipo), modo.name).apply()
         _modoPorTipo.value = _modoPorTipo.value + (tipo to modo)
+        marcarCambio()
     }
 
     fun obtenerHorario(): HorarioSemanal = _horario.value
@@ -51,6 +54,67 @@ class PreferenciasHorario(context: Context) {
     fun guardarHorario(nuevo: HorarioSemanal) {
         prefs.edit().putString(KEY_HORARIO, nuevo.aTexto()).apply()
         _horario.value = nuevo
+        marcarCambio()
+    }
+
+    // ------------------------------------------------------------------
+    // Respaldo en la nube (ver AgendaEnLaNube)
+    // ------------------------------------------------------------------
+
+    /** Se llama después de cada cambio hecho por el instructor, para subirlo. */
+    var alCambiar: (() -> Unit)? = null
+
+    /**
+     * Cuándo cambió el instructor algo del horario (epoch millis); 0 si nunca.
+     * Un horario guardado por versiones anteriores (sin marca) cuenta como 1:
+     * es un cambio real, aunque viejo, y así se respalda en la primera
+     * sincronización en vez de quedarse solo en el teléfono.
+     */
+    fun marcaCambio(): Long {
+        val anterior = if (TODAS_LAS_CLAVES.any { prefs.contains(it) }) 1L else 0L
+        return prefs.getLong(KEY_MARCA, anterior)
+    }
+
+    /** De qué cuenta es la configuración guardada en este teléfono. */
+    fun dueno(): String? = prefs.getString(KEY_DUENO, null)
+
+    fun fijarDueno(uid: String) {
+        prefs.edit().putString(KEY_DUENO, uid).apply()
+    }
+
+    /**
+     * Pone lo que vino de la nube, con su misma marca de tiempo (así no se
+     * vuelve a subir) y sin avisar a [alCambiar].
+     */
+    fun aplicarDesdeNube(
+        horario: HorarioSemanal,
+        margen: Int,
+        minutosPorClase: Int,
+        modos: Map<TipoVehiculo, ModoOferta>,
+        marca: Long
+    ) {
+        val margenLimpio = margen.coerceIn(0, MAX_MARGEN)
+        val minutosLimpio = minutosPorClase.coerceIn(
+            HorarioSemanal.MIN_MINUTOS_POR_CLASE,
+            HorarioSemanal.MAX_MINUTOS_POR_CLASE
+        )
+        val todosLosModos = MODOS_POR_DEFECTO + modos
+        prefs.edit().apply {
+            putString(KEY_HORARIO, horario.aTexto())
+            putInt(KEY_MARGEN, margenLimpio)
+            putInt(KEY_MINUTOS_POR_CLASE, minutosLimpio)
+            todosLosModos.forEach { (tipo, modo) -> putString(claveModo(tipo), modo.name) }
+            putLong(KEY_MARCA, marca)
+        }.apply()
+        _horario.value = horario
+        _margenMinutos.value = margenLimpio
+        _minutosPorClase.value = minutosLimpio
+        _modoPorTipo.value = todosLosModos
+    }
+
+    private fun marcarCambio() {
+        prefs.edit().putLong(KEY_MARCA, System.currentTimeMillis()).apply()
+        alCambiar?.invoke()
     }
 
     /** Reemplaza las franjas de un solo día, dejando el resto de la semana igual. */
@@ -68,6 +132,7 @@ class PreferenciasHorario(context: Context) {
         val limpio = minutos.coerceIn(0, MAX_MARGEN)
         prefs.edit().putInt(KEY_MARGEN, limpio).apply()
         _margenMinutos.value = limpio
+        marcarCambio()
     }
 
     /**
@@ -83,6 +148,7 @@ class PreferenciasHorario(context: Context) {
         )
         prefs.edit().putInt(KEY_MINUTOS_POR_CLASE, limpio).apply()
         _minutosPorClase.value = limpio
+        marcarCambio()
     }
 
     /**
@@ -119,6 +185,12 @@ class PreferenciasHorario(context: Context) {
         private const val KEY_HORARIO = "horario_semanal"
         private const val KEY_MARGEN = "margen_minutos"
         private const val KEY_MINUTOS_POR_CLASE = "minutos_por_clase"
+        private const val KEY_MARCA = "agenda_actualizada_en"
+        private const val KEY_DUENO = "agenda_dueno"
+        private val TODAS_LAS_CLAVES = listOf(
+            KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE,
+            "modo_oferta_${TipoVehiculo.CARRO.name}", "modo_oferta_${TipoVehiculo.MOTO.name}"
+        )
 
         /**
          * El carro es el vehículo del día a día; la moto sale solo cuando el

@@ -226,6 +226,12 @@ class SyncWorker(
             // -------- PASO 3: pull de Firestore --------
             firebase.bajarTodo()
 
+            // -------- PASO 3b: horario y días congelados --------
+            // Si la app se reinstaló o es otro celular, baja la copia de la
+            // nube; si hubo cambios sin red, los sube. La disponibilidad se
+            // republica en el paso 5 con lo que quede.
+            container.agendaEnLaNube.sincronizar()
+
             // -------- PASO 4: descargar fotos faltantes desde Drive --------
             if (driveOk) {
                 descargarFotosFaltantes(applicationContext, drive, db)

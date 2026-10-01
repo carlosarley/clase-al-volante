@@ -1,5 +1,8 @@
 package com.carlostamayo.clasealvolante.ui.horario
 
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import com.carlostamayo.clasealvolante.ui.common.SelectorCapsula
 import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
 import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
@@ -69,7 +72,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Día para el que se está agregando una franja nueva. */
-internal data class AgregandoFranja(val dia: DayOfWeek)
+/** Franja que se está agregando, o editando si trae la [original]. */
+internal data class AgregandoFranja(val dia: DayOfWeek, val original: FranjaHoraria? = null)
 
 /**
  * Pantalla de horarios, en dos pestañas:
@@ -124,16 +128,16 @@ fun HorarioScreen(
         FranjaDialog(
             dia = estado.dia,
             minutosPorClase = minutosPorClase,
+            inicial = estado.original,
             onConfirmar = { franja ->
                 agregando = null
                 guardarYPublicar(
                     accion = {
-                        preferencias.guardarDia(
-                            estado.dia,
-                            horario.franjasDe(estado.dia) + franja
-                        )
+                        // Al editar, la nueva reemplaza a la original en su lugar.
+                        val otras = horario.franjasDe(estado.dia) - setOfNotNull(estado.original)
+                        preferencias.guardarDia(estado.dia, otras + franja)
                     },
-                    mensaje = "Horario actualizado"
+                    mensaje = if (estado.original == null) "Horario actualizado" else "Franja cambiada"
                 )
             },
             onCancelar = { agregando = null }
@@ -203,6 +207,7 @@ fun HorarioScreen(
                         )
                     },
                     onAgregarFranja = { agregando = AgregandoFranja(it) },
+                    onEditarFranja = { dia, franja -> agregando = AgregandoFranja(dia, franja) },
                     onEliminarFranja = { dia, franja ->
                         guardarYPublicar(
                             accion = {
@@ -246,6 +251,7 @@ internal fun PestanaHorarios(
     modoPorTipo: Map<TipoVehiculo, ModoOferta>,
     onModo: (TipoVehiculo, ModoOferta) -> Unit,
     onAgregarFranja: (DayOfWeek) -> Unit,
+    onEditarFranja: (DayOfWeek, FranjaHoraria) -> Unit,
     onEliminarFranja: (DayOfWeek, FranjaHoraria) -> Unit,
     onCopiar: (DayOfWeek) -> Unit,
     onMargen: (Int) -> Unit,
@@ -383,6 +389,7 @@ internal fun PestanaHorarios(
                 franjas = horario.franjasDe(dia),
                 minutosPorClase = minutosPorClase,
                 onAgregar = { onAgregarFranja(dia) },
+                onEditar = { onEditarFranja(dia, it) },
                 onEliminar = { onEliminarFranja(dia, it) },
                 onCopiar = { onCopiar(dia) }
             )
@@ -463,7 +470,9 @@ internal fun DiaCard(
     minutosPorClase: Int,
     onAgregar: () -> Unit,
     onEliminar: (FranjaHoraria) -> Unit,
-    onCopiar: () -> Unit
+    onCopiar: () -> Unit,
+    /** Toca la franja (o el lápiz) para cambiar sus horas sin borrarla. */
+    onEditar: (FranjaHoraria) -> Unit = {}
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -502,7 +511,10 @@ internal fun DiaCard(
 
             franjas.forEach { franja ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { onEditar(franja) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -512,6 +524,13 @@ internal fun DiaCard(
                                 "$minutosPorClase min",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onEditar(franja) }) {
+                        Icon(
+                            Icons.Rounded.Edit,
+                            contentDescription = "Cambiar franja de ${textoFranja(franja)}",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(onClick = { onEliminar(franja) }) {

@@ -1,0 +1,85 @@
+package com.carlostamayo.clasealvolante.domain.agenda
+
+/**
+ * La configuración de agenda del instructor tal como se respalda en la nube:
+ * horario por día, días congelados, margen entre alumnos, duración de clase y
+ * cuándo se ofrece cada tipo. Va en el campo `agenda` de
+ * `configuraciones/{uid}` para que sobreviva a reinstalar la app, borrar
+ * datos o cambiar de celular.
+ *
+ * [actualizadoEn] es la hora (epoch millis) del último cambio hecho por el
+ * instructor; sirve para saber qué copia es la más nueva.
+ */
+data class AgendaGuardada(
+    /** [HorarioSemanal.aTexto]. */
+    val horario: String,
+    /** Fechas ISO separadas por coma, como las guarda el teléfono. */
+    val diasCongelados: String,
+    val margenMinutos: Int,
+    val minutosPorClase: Int,
+    /** Tipo de vehículo (nombre del enum) → modo de oferta (nombre del enum). */
+    val modos: Map<String, String>,
+    val actualizadoEn: Long
+) {
+    fun aMapa(): Map<String, Any> = mapOf(
+        CAMPO_VERSION to VERSION,
+        CAMPO_HORARIO to horario,
+        CAMPO_DIAS to diasCongelados,
+        CAMPO_MARGEN to margenMinutos,
+        CAMPO_MINUTOS to minutosPorClase,
+        CAMPO_MODOS to modos,
+        CAMPO_ACTUALIZADO to actualizadoEn
+    )
+
+    companion object {
+        /** Sube si algún día cambia la forma de guardar, para poder migrar. */
+        const val VERSION = 1
+
+        private const val CAMPO_VERSION = "version"
+        private const val CAMPO_HORARIO = "horario"
+        private const val CAMPO_DIAS = "diasCongelados"
+        private const val CAMPO_MARGEN = "margenMinutos"
+        private const val CAMPO_MINUTOS = "minutosPorClase"
+        private const val CAMPO_MODOS = "modos"
+        private const val CAMPO_ACTUALIZADO = "actualizadoEn"
+
+        /**
+         * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
+         * viene incompleta: mejor no tocar lo del teléfono que pisarlo con
+         * datos a medias. Firestore entrega los números como Long.
+         */
+        fun deMapa(mapa: Map<*, *>?): AgendaGuardada? {
+            if (mapa == null) return null
+            val horario = mapa[CAMPO_HORARIO] as? String ?: return null
+            if (HorarioSemanal.deTexto(horario).estaVacio()) return null
+            val actualizado = (mapa[CAMPO_ACTUALIZADO] as? Number)?.toLong() ?: return null
+            return AgendaGuardada(
+                horario = horario,
+                diasCongelados = mapa[CAMPO_DIAS] as? String ?: "",
+                margenMinutos = (mapa[CAMPO_MARGEN] as? Number)?.toInt() ?: 0,
+                minutosPorClase = (mapa[CAMPO_MINUTOS] as? Number)?.toInt()
+                    ?: HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO,
+                modos = (mapa[CAMPO_MODOS] as? Map<*, *>).orEmpty()
+                    .mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }
+                    .toMap(),
+                actualizadoEn = actualizado
+            )
+        }
+    }
+}
+
+/** Qué hacer al comparar la copia del teléfono con la de la nube. */
+enum class AccionAgenda { SUBIR, BAJAR, NADA }
+
+/**
+ * Gana la copia más reciente. [local] es 0 si el teléfono nunca guardó nada
+ * (app recién instalada o datos borrados): entonces, si hay algo en la nube,
+ * se baja. Si la nube está vacía y el teléfono tampoco tiene cambios, no se
+ * sube el horario predeterminado.
+ */
+fun decidirAgenda(local: Long, remoto: Long?): AccionAgenda = when {
+    remoto == null -> if (local > 0) AccionAgenda.SUBIR else AccionAgenda.NADA
+    local > remoto -> AccionAgenda.SUBIR
+    remoto > local -> AccionAgenda.BAJAR
+    else -> AccionAgenda.NADA
+}

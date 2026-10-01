@@ -17,6 +17,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloquea
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasRecorrido
+import com.carlostamayo.clasealvolante.data.remote.AgendaEnLaNube
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
 import com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository
@@ -34,6 +35,12 @@ import com.carlostamayo.clasealvolante.data.repository.SolicitudRepository
 import com.carlostamayo.clasealvolante.data.repository.VehiculoRepository
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Service Locator simple (DI manual). Crea base de datos, repositorios y,
@@ -99,6 +106,33 @@ class AppContainer(context: Context) {
     val preferenciasRecorrido = PreferenciasRecorrido(context)
     /** Foto de perfil: inicial, avatar ilustrado o foto sin fondo, y su color. */
     val preferenciasPerfil = PreferenciasPerfil(context)
+
+    /**
+     * Respaldo en la nube del horario y los días congelados, para que no se
+     * pierdan al reinstalar o cambiar de celular. Cada cambio se sube solo;
+     * el SyncWorker además compara y baja la copia más nueva.
+     */
+    val agendaEnLaNube = AgendaEnLaNube(
+        firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
+        horario = preferenciasHorario,
+        dias = preferenciasDiasBloqueados
+    )
+    private val alcanceAgenda = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var subidaAgenda: Job? = null
+
+    init {
+        // Espera un momento: aplicar un horario a toda la semana son varios
+        // cambios seguidos y basta con una sola subida.
+        val subirAgenda: () -> Unit = {
+            subidaAgenda?.cancel()
+            subidaAgenda = alcanceAgenda.launch {
+                delay(1_500)
+                agendaEnLaNube.subir()
+            }
+        }
+        preferenciasHorario.alCambiar = subirAgenda
+        preferenciasDiasBloqueados.alCambiar = subirAgenda
+    }
     val recordatorioClase = RecordatorioClase(context, preferenciasNotificacion)
     val avisoAlumno = AvisoAlumno(context, preferenciasNotificacion)
     val recordatorioEvidenciaDiaria =
