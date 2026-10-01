@@ -85,6 +85,7 @@ fun CuentaScreen(
 
     var abierta by rememberSaveable { mutableStateOf<AjusteCuenta?>(null) }
     var editandoFoto by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Con una sección abierta, "atrás" vuelve al menú en vez de salir.
     BackHandler(enabled = abierta != null) { abierta = null }
 
@@ -128,6 +129,7 @@ fun CuentaScreen(
                         archivoFoto = container.preferenciasPerfil.archivoFoto,
                         onEditarFoto = { editandoFoto = true },
                         exclusivosPermitidos = LicenciaVitalicia.tiene(),
+                        onCerrarSesion = { scope.launch { container.authRepository.logout() } },
                         nombre = usuario?.displayName,
                         correo = usuario?.email ?: "Mi cuenta",
                         estadoLicencia = resumenLicencia(estado),

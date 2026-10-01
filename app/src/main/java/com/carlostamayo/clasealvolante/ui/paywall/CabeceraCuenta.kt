@@ -18,6 +18,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.foundation.border
 import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
@@ -66,8 +77,33 @@ internal fun InicioCuenta(
     archivoFoto: File? = null,
     onEditarFoto: () -> Unit = {},
     /** Si esta cuenta puede usar los avatares personales. */
-    exclusivosPermitidos: Boolean = false
+    exclusivosPermitidos: Boolean = false,
+    onCerrarSesion: () -> Unit = {}
 ) {
+    var confirmarSalida by remember { mutableStateOf(false) }
+    if (confirmarSalida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSalida = false },
+            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null) },
+            title = { Text("¿Cerrar sesión?") },
+            text = {
+                Text(
+                    "Tus alumnos, clases, pagos y horario quedan guardados en la nube. " +
+                        "Vuelven en cuanto entres otra vez con tu cuenta de Google."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmarSalida = false
+                        onCerrarSesion()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Cerrar sesión") }
+            },
+            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar") } }
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaPerfil(
             nombre, correo, estadoLicencia, sinPublicidad, foto, archivoFoto, onEditarFoto, exclusivosPermitidos
@@ -76,6 +112,18 @@ internal fun InicioCuenta(
         }
         TarjetaVehiculos(carros, motos, onIrAVehiculos)
         MenuCuenta(onAbrir = onAbrir, onIrAComoUsar = onIrAComoUsar, onVerBienvenida = onVerBienvenida)
+        // Al final y en rojo: visible, pero lejos de donde se toca a diario.
+        OutlinedButton(
+            onClick = { confirmarSalida = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Cerrar sesión", fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
