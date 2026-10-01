@@ -94,6 +94,15 @@ class CalendarioViewModel(
     /** Días congelados: no se ofrecen en la página de reservas. */
     val diasBloqueados: StateFlow<Set<LocalDate>> = prefsDiasBloqueados.dias
 
+    /** Horas congeladas por fecha (0–23): no se ofrecen en la página de reservas. */
+    val horasBloqueadas: StateFlow<Map<LocalDate, Set<Int>>> = prefsDiasBloqueados.horas
+
+    /** Congela o descongela una hora de [fecha] y republica la web. */
+    fun alternarHora(fecha: LocalDate, hora: Int) {
+        prefsDiasBloqueados.alternarHora(fecha, hora)
+        viewModelScope.launch { runCatching { disponibilidad.publicar() } }
+    }
+
     /** Mensaje para el snackbar (resultado de congelar / descongelar). */
     var aviso by mutableStateOf<String?>(null)
         private set
@@ -159,8 +168,8 @@ class CalendarioViewModel(
         viewModelScope.launch { sesionRepo.actualizar(sesion) }
     }
 
-    fun cancelar(sesionId: Long) {
-        viewModelScope.launch { sesionRepo.cancelar(sesionId) }
+    fun cancelar(sesionId: Long, motivo: String = "") {
+        viewModelScope.launch { sesionRepo.cancelar(sesionId, motivo) }
     }
 
     fun eliminar(sesionId: Long) {

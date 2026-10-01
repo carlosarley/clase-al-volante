@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import com.carlostamayo.clasealvolante.MainActivity
 import com.carlostamayo.clasealvolante.R
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import com.carlostamayo.clasealvolante.util.AccionesContacto
 
 /**
@@ -40,7 +41,7 @@ class AvisoAlumnoReceiver : BroadcastReceiver() {
         else "Avísale a ${alumno.trim().substringBefore(' ')}"
         val subtitulo = "Su clase es en $minutosAntes minutos. Toca WhatsApp y dale enviar."
 
-        val noti = NotificationCompat.Builder(context, CanalesNotificacion.AVISO_ALUMNO)
+        val builder = NotificationCompat.Builder(context, CanalesNotificacion.AVISO_ALUMNO)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(titulo)
             .setContentText(mensaje)
@@ -52,19 +53,23 @@ class AvisoAlumnoReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(abrirApp(context, notiId))
             .setAutoCancel(true)
-            .addAction(
-                android.R.drawable.ic_menu_send,
-                "WhatsApp",
-                abrirWhatsApp(context, notiId, telefono, mensaje)
-            )
-            .addAction(
-                android.R.drawable.ic_menu_call,
-                "Llamar",
-                marcar(context, notiId, telefono)
-            )
-            .build()
 
-        context.getSystemService<NotificationManager>()?.notify(notiId, noti)
+        // Un botón por cada WhatsApp con el que se puede escribir: si tiene
+        // los dos y no ha dicho cuál prefiere, escoge ahí mismo.
+        appsWhatsApp(context).forEachIndexed { i, paquete ->
+            builder.addAction(
+                android.R.drawable.ic_menu_send,
+                etiquetaBoton(paquete),
+                abrirWhatsApp(context, notiId, telefono, mensaje, paquete, i)
+            )
+        }
+        builder.addAction(
+            android.R.drawable.ic_menu_call,
+            "Llamar",
+            marcar(context, notiId, telefono)
+        )
+
+        context.getSystemService<NotificationManager>()?.notify(notiId, builder.build())
     }
 
     private fun abrirApp(context: Context, notiId: Int): PendingIntent =
@@ -78,22 +83,44 @@ class AvisoAlumnoReceiver : BroadcastReceiver() {
         )
 
     /**
-     * Abre el chat del alumno con el mensaje escrito. No se fija paquete: si
-     * tiene WhatsApp y WhatsApp Business instalados, Android le deja escoger;
-     * si no tiene ninguno, abre wa.me en el navegador.
+     * Con qué WhatsApp se ofrece escribir: el que el instructor dejó como
+     * preferido (si sigue instalado), o todos los instalados para que escoja
+     * desde la notificación. Lista con null = ninguno instalado: wa.me abre
+     * el navegador.
+     */
+    private fun appsWhatsApp(context: Context): List<String?> {
+        val instalados = AccionesContacto.whatsAppInstalados(context)
+        if (instalados.isEmpty()) return listOf(null)
+        val preferida = PreferenciasContacto(context).appWhatsApp.value
+        return if (preferida in instalados) listOf(preferida) else instalados
+    }
+
+    /** "WhatsApp" o "Business": en la notificación caben pocas letras. */
+    private fun etiquetaBoton(paquete: String?): String =
+        if (paquete == AccionesContacto.PAQUETE_WHATSAPP_BUSINESS) "Business" else "WhatsApp"
+
+    /**
+     * Abre el chat del alumno con el mensaje escrito en [paquete] (WhatsApp o
+     * WhatsApp Business). Si es null, wa.me deja que Android escoja o abre el
+     * navegador.
      */
     private fun abrirWhatsApp(
         context: Context,
         notiId: Int,
         telefono: String,
-        mensaje: String
+        mensaje: String,
+        paquete: String?,
+        indice: Int
     ): PendingIntent {
         val numero = AccionesContacto.normalizarParaWhatsApp(telefono)
         val uri = Uri.parse("https://wa.me/$numero?text=${Uri.encode(mensaje)}")
         return PendingIntent.getActivity(
             context,
-            notiId + OFFSET_WHATSAPP,
+            // Un requestCode por botón: con el mismo, Android reusaría el
+            // PendingIntent y los dos botones abrirían la misma app.
+            notiId + OFFSET_WHATSAPP + indice * OFFSET_POR_APP,
             Intent(Intent.ACTION_VIEW, uri).apply {
+                if (paquete != null) setPackage(paquete)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -128,5 +155,7 @@ class AvisoAlumnoReceiver : BroadcastReceiver() {
         private const val ID_BASE = 700_000
         private const val OFFSET_WHATSAPP = 1
         private const val OFFSET_LLAMAR = 2
+        /** Separa el segundo botón de WhatsApp de los demás requestCodes. */
+        private const val OFFSET_POR_APP = 3
     }
 }

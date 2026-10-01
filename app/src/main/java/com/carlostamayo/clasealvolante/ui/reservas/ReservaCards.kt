@@ -147,7 +147,7 @@ internal fun ReservaCard(
                     append(reserva.numeroClases)
                     append(if (reserva.numeroClases == 1) " clase de " else " clases de ")
                     append(if (reserva.tipoClase == TipoVehiculo.MOTO) "moto" else "carro")
-                    append(" (${reserva.duracionMinutos} min)")
+                    append(" (${LimitesReserva.duracionTexto(reserva.numeroClases, reserva.minutosPorClase)})")
                 },
                 style = MaterialTheme.typography.bodyMedium
             )

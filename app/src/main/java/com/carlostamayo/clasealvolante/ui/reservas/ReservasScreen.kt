@@ -103,32 +103,6 @@ fun ReservasScreen(
         }
     }
 
-    vm.confirmandoTope?.let { pendiente ->
-        AlertDialog(
-            onDismissRequest = vm::cerrarConfirmacionTope,
-            title = { Text("¿Agendar igual?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(pendiente.mensaje)
-                    Text(
-                        "El tope es solo para que nadie te cope la agenda " +
-                            "desde la web. Tú decides.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = vm::confirmarTope) {
-                    Text("Agendar de todas formas")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = vm::cerrarConfirmacionTope) { Text("No, dejar así") }
-            }
-        )
-    }
-
     vm.eligiendo?.let { estado ->
         SelectorAlumno(
             reserva = estado.reserva,
@@ -239,9 +213,7 @@ fun ReservasScreen(
                     Text(
                         "Al aprobar se agenda la clase y se programa el aviso al " +
                             "alumno. Se revisa de nuevo que la hora siga libre y " +
-                            "que tengas vehículo sin Pico y Placa ese día. Si el " +
-                            "alumno se pasa del tope de clases, te pregunto antes " +
-                            "de agendar.",
+                            "que tengas vehículo sin Pico y Placa ese día.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

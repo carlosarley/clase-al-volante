@@ -186,8 +186,17 @@ service cloud.firestore {
     // leer las sesiones privadas del instructor). Por eso la app revalida
     // choque de horario, topes del alumno y Pico y Placa al aprobar: la reserva
     // es una solicitud, no una clase confirmada.
+    //
+    // El id es fijo: "<token>_<fecha>_<inicio>". Así la misma reserva no entra
+    // dos veces (crear sobre una que existe es un update, y eso está negado),
+    // y el alumno —que es el único que conoce su token— puede consultar si
+    // ya la había pedido.
     match /solicitudes_clase/{reservaId} {
+      allow get: if autenticado() && (resource == null
+        || reservaId == resource.data.token + '_' + resource.data.fecha + '_' + resource.data.inicio);
       allow create: if autenticado()
+        && reservaId == request.resource.data.token + '_'
+             + request.resource.data.fecha + '_' + request.resource.data.inicio
         && request.resource.data.ownerId is string
         && request.resource.data.ownerId.size() > 0
         && request.resource.data.ownerId.size() <= 128
@@ -214,11 +223,12 @@ service cloud.firestore {
         && request.resource.data.inicio is string
         && request.resource.data.inicio.matches('\\d{2}:\\d{2}')
         // Rango de clases por reserva: mínimo 2 (1 h 30, la clase más corta
-        // que se dicta) y máximo 5. Que quepan de verdad en la agenda lo
-        // revalida la app al aprobar; aquí solo se acota el rango.
+        // que se dicta). El 20 es solo un tope técnico contra números
+        // absurdos: el alumno no tiene límite de clases. Que quepan de verdad
+        // en la agenda lo revalida la app al aprobar.
         && request.resource.data.numeroClases is int
         && request.resource.data.numeroClases >= 2
-        && request.resource.data.numeroClases <= 5
+        && request.resource.data.numeroClases <= 20
         && request.resource.data.tipoClase in ['CARRO', 'MOTO']
         && request.resource.data.aceptaTerminos == true
         && (!('notas' in request.resource.data)
@@ -239,8 +249,13 @@ service cloud.firestore {
     // Es una PETICIÓN, no una cancelación. Quien decide es el instructor desde
     // la app, porque sus términos descuentan la clase si el aviso llega con
     // menos de las horas pactadas.
+    //
+    // Id fijo "<token>_<sesionRef>": una sola petición por clase.
     match /cancelaciones_clase/{peticionId} {
+      allow get: if autenticado() && (resource == null
+        || peticionId == resource.data.token + '_' + resource.data.sesionRef);
       allow create: if autenticado()
+        && peticionId == request.resource.data.token + '_' + request.resource.data.sesionRef
         && request.resource.data.ownerId is string
         && request.resource.data.ownerId.size() > 0
         && request.resource.data.ownerId.size() <= 128

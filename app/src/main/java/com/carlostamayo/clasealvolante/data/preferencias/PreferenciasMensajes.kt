@@ -143,7 +143,11 @@ class PreferenciasMensajes(context: Context) {
     }
 
     private fun leerPlantilla(tipo: TipoMensaje): String =
-        prefs.getString(KEY_PLANTILLA + tipo.clave, null)?.takeIf { it.isNotBlank() }
+        prefs.getString(KEY_PLANTILLA + tipo.clave, null)
+            ?.takeIf { it.isNotBlank() }
+            // Quien guardó el aviso viejo sin tocarlo recibe el nuevo, que
+            // dice qué clase se canceló.
+            ?.takeUnless { tipo == TipoMensaje.CANCELACION && it == CANCELACION_VIEJA }
             ?: porDefecto(tipo)
 
     companion object {
@@ -174,7 +178,11 @@ class PreferenciasMensajes(context: Context) {
                 "{redes}\n\n" +
                 "¡Mucha suerte en tu examen y buen camino! 🚦"
 
-        const val CANCELACION_POR_DEFECTO = "Tu clase quedó cancelada."
+        const val CANCELACION_POR_DEFECTO =
+            "Hola {alumno} 👋 Tu clase del {dia} a las {hora} quedó cancelada."
+
+        /** Texto por defecto de versiones anteriores, sin día ni hora. */
+        private const val CANCELACION_VIEJA = "Tu clase quedó cancelada."
 
         fun porDefecto(tipo: TipoMensaje): String = when (tipo) {
             TipoMensaje.RECORDATORIO -> RECORDATORIO_POR_DEFECTO

@@ -42,7 +42,8 @@ data class SlotDisponible(
  *
  * Reglas que aplica:
  *  0. Nada en un día congelado por el instructor (ver
- *     `PreferenciasDiasBloqueados`): ese día no se ofrece, punto.
+ *     `PreferenciasDiasBloqueados`): ese día no se ofrece, punto. Y nada que
+ *     pise una hora congelada de ese día (la hora 13 tapa de 1:00 a 2:00).
  *  1. Solo dentro de las franjas que el instructor declaró para ese día.
  *  2. Las clases arrancan cada `minutosPorClase` minutos
  *     desde el inicio de la franja, y la última tiene que caber completa. Un
@@ -72,8 +73,10 @@ object CalculadorDisponibilidad {
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
         /** Días que el instructor congeló: no se ofrece ni un bloque en ellos. */
         diasBloqueados: Set<LocalDate> = emptySet(),
+        /** Horas congeladas por fecha (0–23): ninguna clase puede pisarlas. */
+        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap(),
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
-        maxClasesPorDia: Int = LimitesReserva.MAX_CLASES_POR_DIA,
+        maxClasesPorReserva: Int = LimitesReserva.MAX_CLASES_POR_RESERVA,
         /** Duración de cada clase nueva (la que configuró el instructor). */
         minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
     ): List<SlotDisponible> {
@@ -81,7 +84,10 @@ object CalculadorDisponibilidad {
             return emptyList()
         }
 
-        val ocupadas = intervalosOcupados(sesiones, margenMinutos)
+        // Las horas congeladas se tratan como clases ya agendadas, pero sin
+        // margen: no hay que desplazarse a ningún lado.
+        val ocupadas = intervalosOcupados(sesiones, margenMinutos) +
+            intervalosCongelados(horasBloqueadas, zona)
         val noAntesDe = ahoraMillis + anticipacionMinimaHoras * 3_600_000L
         val resultado = mutableListOf<SlotDisponible>()
 
@@ -112,7 +118,7 @@ object CalculadorDisponibilidad {
                         franja = franja,
                         zona = zona,
                         ocupadas = ocupadas,
-                        tope = maxClasesPorDia,
+                        tope = maxClasesPorReserva,
                         duracionClase = minutosPorClase
                     )
                     // Un hueco donde no cabe la reserva mínima no se ofrece.
@@ -237,6 +243,17 @@ object CalculadorDisponibilidad {
                 val fin = it.fechaInicio + it.duracionMinutos * 60_000L
                 (it.fechaInicio - margen)..(fin + margen)
             }
+    }
+
+    /** Cada hora congelada como rango [h:00, h+1:00) en epoch millis. */
+    private fun intervalosCongelados(
+        horas: Map<LocalDate, Set<Int>>,
+        zona: ZoneId
+    ): List<LongRange> = horas.flatMap { (fecha, delDia) ->
+        delDia.map { h ->
+            val desde = millisDe(fecha, LocalTime.of(h, 0), zona)
+            desde..(desde + 3_600_000L)
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
@@ -42,8 +43,17 @@ data class ReservaPendiente(
     val token: String,
     val createdAt: Long,
     /** Duración de cada clase: la que el instructor tiene configurada. */
-    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
+    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO,
+    /**
+     * Otras reservas del mismo alumno que arrancan justo donde termina esta y
+     * se juntaron con ella (ver [agruparSeguidas]): se aprueban o rechazan
+     * todas juntas, como una sola clase.
+     */
+    val idsExtra: List<String> = emptyList()
 ) {
+    /** Todos los documentos de Firestore que representa esta tarjeta. */
+    val ids: List<String> get() = listOf(id) + idsExtra
+
     /** Epoch millis del inicio de la clase en la zona horaria del dispositivo. */
     fun inicioMillis(zona: ZoneId = ZoneId.systemDefault()): Long =
         CalculadorDisponibilidad.millisDe(fecha, inicio, zona)
@@ -66,10 +76,72 @@ data class ReservaPendiente(
     }
 }
 
+/**
+ * Junta las reservas seguidas de un mismo alumno: si apartó 2 clases a las
+ * 7:00 y otras 2 a las 8:30 del mismo día, es una clase de 4, no dos de 2. Se
+ * reconoce al alumno por el token de su link (sin token no se junta nada).
+ */
+fun agruparSeguidas(reservas: List<ReservaPendiente>): List<ReservaPendiente> {
+    val ordenadas = reservas.sortedWith(
+        compareBy({ it.token }, { it.fecha }, { it.tipoClase }, { it.inicio })
+    )
+    val resultado = mutableListOf<ReservaPendiente>()
+    for (r in ordenadas) {
+        val previa = resultado.lastOrNull()
+        if (previa != null &&
+            r.token.isNotBlank() &&
+            previa.token == r.token &&
+            previa.fecha == r.fecha &&
+            previa.tipoClase == r.tipoClase &&
+            previa.minutosPorClase == r.minutosPorClase &&
+            previa.fin() == r.inicio
+        ) {
+            resultado[resultado.lastIndex] = previa.copy(
+                numeroClases = previa.numeroClases + r.numeroClases,
+                notas = listOf(previa.notas, r.notas).filter { it.isNotBlank() }
+                    .distinct().joinToString(" · "),
+                createdAt = maxOf(previa.createdAt, r.createdAt),
+                idsExtra = previa.idsExtra + r.ids
+            )
+        } else {
+            resultado += r
+        }
+    }
+    return resultado
+}
+
+/**
+ * Clase PROGRAMADA del alumno que queda pegada a [inicioMillis]–[finMillis]
+ * (termina justo cuando arranca la nueva, o arranca justo cuando termina),
+ * del mismo tipo y duración por clase. Al aprobar se alarga esa en vez de
+ * crear otra al lado.
+ */
+internal fun claseContigua(
+    sesiones: List<SesionEntity>,
+    inicioMillis: Long,
+    finMillis: Long,
+    tipo: TipoVehiculo,
+    minutosPorClase: Int
+): SesionEntity? = sesiones.firstOrNull {
+    it.estado == EstadoSesion.PROGRAMADA &&
+        it.tipoClase == tipo &&
+        it.minutosPorClase == minutosPorClase &&
+        (it.fechaInicio + it.duracionMinutos * 60_000L == inicioMillis ||
+            it.fechaInicio == finMillis)
+}
+
 /** Desenlace de aprobar una reserva. */
 sealed interface ResultadoAprobacion {
-    /** Todo bien: la clase quedó agendada con este id local. */
-    data class Aprobada(val sesionId: Long, val alumno: AlumnoEntity) : ResultadoAprobacion
+    /**
+     * Todo bien: la clase quedó agendada con este id local. [totalClases] es
+     * cuántas quedaron en esa clase (más que las pedidas si se juntó con una
+     * que ya tenía pegada).
+     */
+    data class Aprobada(
+        val sesionId: Long,
+        val alumno: AlumnoEntity,
+        val totalClases: Int = 0
+    ) : ResultadoAprobacion
 
     /**
      * El teléfono de la reserva no coincide con ningún alumno registrado. El
@@ -82,27 +154,6 @@ sealed interface ResultadoAprobacion {
 
     /** Todos los vehículos de ese tipo están en Pico y Placa ese día (o no hay). */
     data object SinVehiculoDisponible : ResultadoAprobacion
-
-    /**
-     * El alumno se pasaría del tope de clases en ese día. NO es un bloqueo: se
-     * le avisa al instructor y, si dice que siga, se vuelve a llamar a
-     * [ReservaRepository.aprobar] con `forzarTopes = true`.
-     */
-    data class LimiteClasesPorDia(
-        val alumno: AlumnoEntity,
-        val yaTiene: Int,
-        val pide: Int
-    ) : ResultadoAprobacion
-
-    /**
-     * El alumno ya tiene clases apartadas en el máximo de días permitido.
-     * Igual que [LimiteClasesPorDia], es una advertencia que el instructor
-     * puede saltarse.
-     */
-    data class LimiteDias(
-        val alumno: AlumnoEntity,
-        val diasOcupados: List<LocalDate>
-    ) : ResultadoAprobacion
 
     data class Error(val mensaje: String) : ResultadoAprobacion
 }
@@ -177,7 +228,7 @@ class ReservaRepository(
                 ?: LimitesReserva.MIN_CLASES_POR_RESERVA.toLong()).toInt()
                 .coerceIn(
                     LimitesReserva.MIN_CLASES_POR_RESERVA,
-                    LimitesReserva.MAX_CLASES_POR_DIA
+                    LimitesReserva.MAX_CLASES_POR_RESERVA
                 ),
             tipoClase = tipo,
             notas = (doc.getString("notas") ?: "").trim().take(200),
@@ -214,23 +265,17 @@ class ReservaRepository(
      * coincidencia devuelve [ResultadoAprobacion.RequiereElegirAlumno] con la
      * lista de alumnos para que el instructor escoja, sin borrar la reserva.
      *
-     * Se revalida TODO en el momento de aprobar (topes del alumno, choque de
-     * horario y Pico y Placa): entre que el alumno apartó y el instructor abrió
-     * la app pudo cambiar la agenda. La reserva es una solicitud, no una clase
-     * confirmada.
+     * Se revalida en el momento de aprobar el choque de horario y el Pico y
+     * Placa: entre que el alumno apartó y el instructor abrió la app pudo
+     * cambiar la agenda. La reserva es una solicitud, no una clase confirmada.
      *
-     * Los topes por alumno (máximo de clases al día y de días con reserva) son
-     * ADVERTENCIAS, no bloqueos: existen para que nadie cope la agenda
-     * apartando desde la web, pero el instructor manda. Cuando se pasan, se
-     * devuelve [ResultadoAprobacion.LimiteClasesPorDia] o
-     * [ResultadoAprobacion.LimiteDias] sin borrar la reserva; si el instructor
-     * confirma, se vuelve a llamar con [forzarTopes] en true y se agenda igual.
+     * No hay topes de clases por día ni de días con reserva: el alumno puede
+     * programar todas las que quiera mientras quepan y tenga paquete.
      */
     suspend fun aprobar(
         reserva: ReservaPendiente,
         alumnoId: Long? = null,
-        ciudad: String = preferenciasPicoYPlaca.ciudad(),
-        forzarTopes: Boolean = false
+        ciudad: String = preferenciasPicoYPlaca.ciudad()
     ): ResultadoAprobacion {
         val alumno = if (alumnoId != null) {
             alumnoDao.porIdOnce(alumnoId)
@@ -241,8 +286,6 @@ class ReservaRepository(
                     alumnoDao.todosLosAlumnosOnce()
                 )
         }
-
-        if (!forzarTopes) verificarTopes(alumno, reserva)?.let { return it }
 
         val inicioMillis = reserva.inicioMillis()
 
@@ -260,71 +303,51 @@ class ReservaRepository(
             ciudad = ciudad
         ) ?: return ResultadoAprobacion.SinVehiculoDisponible
 
-        val sesionId = sesionRepository.agendar(
-            SesionEntity(
-                alumnoId = alumno.id,
-                vehiculoId = vehiculo.id,
-                fechaInicio = inicioMillis,
-                numeroClases = reserva.numeroClases,
-                minutosPorClase = reserva.minutosPorClase,
-                ciudad = ciudad,
-                tipoClase = reserva.tipoClase
-            )
+        // Si ya tiene una clase pegada (pidió 2 y luego 2 más seguidas), se
+        // alarga esa: es una clase de 4, no dos de 2.
+        val zona = ZoneId.systemDefault()
+        val pegada = claseContigua(
+            sesiones = sesionDao.vivasDeAlumnoDesde(
+                alumno.id, reserva.fecha.atStartOfDay(zona).toInstant().toEpochMilli()
+            ),
+            inicioMillis = inicioMillis,
+            finMillis = inicioMillis + reserva.duracionMinutos * 60_000L,
+            tipo = reserva.tipoClase,
+            minutosPorClase = reserva.minutosPorClase
         )
+        val (sesionId, total) = if (pegada != null) {
+            val unida = pegada.copy(
+                fechaInicio = minOf(pegada.fechaInicio, inicioMillis),
+                numeroClases = pegada.numeroClases + reserva.numeroClases
+            )
+            sesionRepository.actualizar(unida)
+            pegada.id to unida.numeroClases
+        } else {
+            sesionRepository.agendar(
+                SesionEntity(
+                    alumnoId = alumno.id,
+                    vehiculoId = vehiculo.id,
+                    fechaInicio = inicioMillis,
+                    numeroClases = reserva.numeroClases,
+                    minutosPorClase = reserva.minutosPorClase,
+                    ciudad = ciudad,
+                    tipoClase = reserva.tipoClase
+                )
+            ) to reserva.numeroClases
+        }
 
         // La clase ya existe en local: si el borrado remoto falla, la reserva
         // reaparecerá hasta el próximo intento, pero nunca perdemos la clase.
-        borrarDoc(reserva.id)
+        reserva.ids.forEach { borrarDoc(it) }
         // Al agendar ya se refrescó su página, pero con la reserva todavía en
         // Firestore: se habría descontado dos veces. Se refresca otra vez.
         runCatching { accesoAgenda?.refrescarClases(alumno.id) }
-        return ResultadoAprobacion.Aprobada(sesionId, alumno)
-    }
-
-    /**
-     * Revisa los topes por alumno sobre las clases que ya tiene agendadas de
-     * hoy en adelante. Devuelve la advertencia que hay que mostrarle al
-     * instructor, o null si no hay nada que advertir.
-     *
-     * Las clases pasadas no cuentan: el tope es sobre lo que tiene pendiente,
-     * no sobre su historial.
-     */
-    private suspend fun verificarTopes(
-        alumno: AlumnoEntity,
-        reserva: ReservaPendiente
-    ): ResultadoAprobacion? {
-        val zona = ZoneId.systemDefault()
-        val desde = LocalDate.now(zona).atStartOfDay(zona).toInstant().toEpochMilli()
-        val vivas = sesionDao.vivasDeAlumnoDesde(alumno.id, desde)
-
-        val clasesPorDia = vivas.groupBy(
-            { Instant.ofEpochMilli(it.fechaInicio).atZone(zona).toLocalDate() },
-            { it.numeroClases }
-        ).mapValues { (_, clases) -> clases.sum() }
-
-        val yaEseDia = clasesPorDia[reserva.fecha] ?: 0
-        if (yaEseDia + reserva.numeroClases > LimitesReserva.MAX_CLASES_POR_DIA) {
-            return ResultadoAprobacion.LimiteClasesPorDia(
-                alumno = alumno,
-                yaTiene = yaEseDia,
-                pide = reserva.numeroClases
-            )
-        }
-
-        // El día de la reserva solo cuenta como "nuevo" si el alumno todavía no
-        // tiene nada ahí; agregarle clases a un día que ya ocupa no suma día.
-        val diasOcupados = clasesPorDia.keys
-        if (reserva.fecha !in diasOcupados &&
-            diasOcupados.size >= LimitesReserva.MAX_DIAS_CON_RESERVA
-        ) {
-            return ResultadoAprobacion.LimiteDias(alumno, diasOcupados.sorted())
-        }
-        return null
+        return ResultadoAprobacion.Aprobada(sesionId, alumno, total)
     }
 
     /** Borra la reserva sin agendar nada y le devuelve el saldo al alumno. */
     suspend fun rechazar(reserva: ReservaPendiente) {
-        borrarDoc(reserva.id)
+        reserva.ids.forEach { borrarDoc(it) }
         runCatching { accesoAgenda?.refrescarPorToken(reserva.token) }
     }
 

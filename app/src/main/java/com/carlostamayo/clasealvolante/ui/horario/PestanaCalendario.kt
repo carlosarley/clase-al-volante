@@ -93,7 +93,11 @@ internal fun PestanaCalendario(
                     diasConClases = porDia.keys,
                     onMesAnterior = { mes = mes.minusMonths(1) },
                     onMesSiguiente = { mes = mes.plusMonths(1) },
-                    onSeleccionDia = { diaSeleccionado = it }
+                    onSeleccionDia = {
+                        diaSeleccionado = it
+                        // Un día del mes vecino lleva a ese mes.
+                        mes = YearMonth.from(it)
+                    }
                 )
             }
         }

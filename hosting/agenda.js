@@ -10,9 +10,12 @@
 // solo se pinta. Así la web nunca necesita leer las sesiones ni las placas del
 // instructor.
 //
-// Los topes por alumno (máximo N clases al día, máximo M días con reserva) se
-// muestran aquí como advertencia, pero quien los hace cumplir es la app al
-// aprobar: solo ella sabe qué tiene apartado cada alumno.
+// No hay topes de clases por día ni de días con reserva: el alumno aparta lo
+// que quepa en el horario y en su paquete.
+//
+// Reservas y peticiones de cancelación usan un id fijo (token + clase): la
+// misma no se puede mandar dos veces, y mientras el instructor no responde
+// se le muestra al alumno como pendiente.
 //
 // La API key de Firebase NO es secreta (identifica al proyecto, no autoriza
 // nada por sí sola): la seguridad la dan las reglas de Firestore.
@@ -24,10 +27,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import {
   getFirestore,
-  collection,
-  addDoc,
   doc,
   getDoc,
+  setDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
@@ -83,8 +85,8 @@ let config = {
   minutosListoAntes: 30,
   minutosPorClase: 45,
   minClasesPorReserva: 2,
-  maxClasesPorDia: 5,
-  maxDiasConReserva: 2,
+  // Tope técnico de clases seguidas (no es un límite para el alumno).
+  maxClasesPorDia: 20,
   anticipacionHoras: 3
 };
 
@@ -149,13 +151,25 @@ async function cargarAcceso() {
       restantes[p.tipo] = Math.max(0, restantes[p.tipo] - p.clases);
     }
   }
+  const pendientes = snap.get("reservasPendientes");
+  const historial = snap.get("historial");
   acceso = {
     nombre: (snap.get("nombre") || "").trim(),
     tipos: Array.isArray(tipos) && tipos.length > 0 ? tipos : ["CARRO", "MOTO"],
     proximasClases: Array.isArray(clases) ? clases : [],
+    // Las que pidió y el instructor no ha aprobado: las publicadas por la app
+    // más las que pidió desde este navegador después de esa publicación.
+    reservasPendientes: unirPendientes(
+      Array.isArray(pendientes) ? pendientes : [],
+      pedidas.filter((p) => p.fecha && p.inicio)
+    ),
+    historial: Array.isArray(historial) ? historial : [],
+    // Cuándo publicó la app por última vez: lo pedido antes ya lo reflejó.
+    publicadoEn,
     restantes
   };
   pintarMisClases();
+  pintarHistorial();
 
   if (acceso.nombre) {
     const subtitulo = document.getElementById("subtitulo");
@@ -187,6 +201,8 @@ async function cargarDisponibilidad() {
   leerConfig(snap);
   pintarSaldo();
   pintarReglaTopes();
+  // Las pendientes muestran su duración, que depende de la configuración.
+  pintarMisClases();
 
   // Descartamos los días que ya pasaron: el instructor pudo no abrir la app en
   // varios días y el documento quedarse viejo.
@@ -255,9 +271,7 @@ function pintarReglaTopes() {
   if (!elReglaTopes) return;
   elReglaTopes.textContent =
     `Cada reserva es de mínimo ${config.minClasesPorReserva} clases ` +
-    `(${textoDuracion(config.minClasesPorReserva)}) y máximo ` +
-    `${config.maxClasesPorDia} en un mismo día. Puedes tener clases ` +
-    `apartadas en máximo ${config.maxDiasConReserva} días a la vez.`;
+    `(${textoDuracion(config.minClasesPorReserva)}) seguidas.`;
 }
 
 /**
@@ -409,16 +423,83 @@ function pintarMisClases() {
   const vigentes = acceso.proximasClases.filter(
     (c) => typeof c?.fecha === "string" && c.fecha >= hoy
   );
-  if (vigentes.length === 0) {
+  const porAprobar = acceso.reservasPendientes.filter((r) => r.fecha >= hoy);
+  if (vigentes.length === 0 && porAprobar.length === 0) {
     seccion.hidden = true;
     return;
   }
 
   lista.innerHTML = "";
-  for (const clase of vigentes) {
-    lista.appendChild(filaClase(clase));
+  const filas = [
+    ...vigentes.map((c) => ({ clase: c, pendiente: false })),
+    ...porAprobar.map((c) => ({ clase: c, pendiente: true }))
+  ].sort((a, b) =>
+    (a.clase.fecha + a.clase.inicio).localeCompare(b.clase.fecha + b.clase.inicio)
+  );
+  for (const { clase, pendiente } of filas) {
+    lista.appendChild(pendiente ? filaReservaPendiente(clase) : filaClase(clase));
   }
   seccion.hidden = false;
+}
+
+/** Junta las reservas pendientes de la app con las de este navegador, sin repetir. */
+function unirPendientes(publicadas, locales) {
+  const vistas = new Set();
+  const resultado = [];
+  for (const r of [...publicadas, ...locales]) {
+    if (typeof r?.fecha !== "string" || typeof r?.inicio !== "string") continue;
+    const clave = r.fecha + "_" + r.inicio;
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    resultado.push({
+      fecha: r.fecha,
+      inicio: r.inicio,
+      numeroClases: Number(r.numeroClases ?? r.clases) || config.minClasesPorReserva,
+      tipo: r.tipo === "MOTO" ? "MOTO" : "CARRO"
+    });
+  }
+  return resultado;
+}
+
+/** True si ya pidió esa hora de ese día y sigue sin aprobarse. */
+function yaPedida(fecha, inicio) {
+  return (acceso?.reservasPendientes || []).some(
+    (r) => r.fecha === fecha && r.inicio === inicio
+  );
+}
+
+/** Reserva que mandó y el instructor todavía no aprueba: sin botón, solo estado. */
+function filaReservaPendiente(reserva) {
+  const fila = document.createElement("div");
+  fila.className = "clase-agendada pendiente";
+
+  const detalle = document.createElement("div");
+  detalle.className = "detalle";
+
+  const cuando = document.createElement("span");
+  cuando.className = "cuando";
+  cuando.textContent = textoDia(reserva.fecha) + " a las " + textoHora(reserva.inicio);
+  detalle.appendChild(cuando);
+
+  const n = reserva.numeroClases;
+  const duracion = document.createElement("span");
+  duracion.className = "duracion";
+  duracion.textContent =
+    (reserva.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
+    ` · ${n} clases (${textoDuracion(n)})`;
+  detalle.appendChild(duracion);
+
+  detalle.appendChild(pildora("⏳ Pendiente: esperando a que tu instructor la apruebe"));
+  fila.appendChild(detalle);
+  return fila;
+}
+
+/** Etiqueta de estado debajo de una clase. */
+function pildora(texto) {
+  const el = document.createElement("span");
+  el.className = "pildora";
+  el.textContent = texto;
+  return el;
 }
 
 function filaClase(clase) {
@@ -456,50 +537,239 @@ function filaClase(clase) {
 
   fila.appendChild(detalle);
 
+  // Si ya pidió cancelarla, no se le deja pedirlo otra vez: se le dice que
+  // está esperando la respuesta del instructor.
+  if (cancelacionYaPedida(clase)) {
+    fila.classList.add("pendiente");
+    detalle.appendChild(
+      pildora("⏳ Esperando a que tu instructor apruebe la cancelación")
+    );
+    return fila;
+  }
+
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "cancelar";
   boton.textContent = "Cancelar";
-  boton.addEventListener("click", () => pedirCancelacion(clase, boton));
+  boton.addEventListener("click", () => abrirCancelacion(clase, fila, detalle, boton));
   fila.appendChild(boton);
 
   return fila;
+}
+
+function cancelacionYaPedida(clase) {
+  const id = String(clase.id || "");
+  return clase.cancelacionPedida === true || leerCancelaciones().includes(id);
+}
+
+/**
+ * Despliega debajo de la clase el aviso de las horas de anticipación y un
+ * campo para el motivo (opcional), con los botones para confirmar o volver.
+ */
+function abrirCancelacion(clase, fila, detalle, boton) {
+  if (fila.querySelector(".panel-cancelar")) return;
+  boton.hidden = true;
+
+  const panel = document.createElement("div");
+  panel.className = "panel-cancelar";
+
+  const aviso = document.createElement("p");
+  aviso.textContent =
+    `Recuerda avisar con mínimo ${config.anticipacionHoras} horas de ` +
+    "anticipación. Tu instructor revisa la petición y te confirma por WhatsApp.";
+  panel.appendChild(aviso);
+
+  const campo = document.createElement("input");
+  campo.type = "text";
+  campo.maxLength = 200;
+  campo.placeholder = "Motivo (opcional)";
+  campo.setAttribute("aria-label", "Motivo de la cancelación (opcional)");
+  panel.appendChild(campo);
+
+  const acciones = document.createElement("div");
+  acciones.className = "acciones";
+  const volver = document.createElement("button");
+  volver.type = "button";
+  volver.className = "secundario";
+  volver.textContent = "Volver";
+  volver.addEventListener("click", () => {
+    panel.remove();
+    boton.hidden = false;
+  });
+  const confirmar = document.createElement("button");
+  confirmar.type = "button";
+  confirmar.className = "cancelar";
+  confirmar.textContent = "Pedir cancelación";
+  confirmar.addEventListener("click", () =>
+    pedirCancelacion(clase, campo.value.trim().slice(0, 200), confirmar)
+  );
+  acciones.append(volver, confirmar);
+  panel.appendChild(acciones);
+
+  detalle.appendChild(panel);
+  campo.focus();
 }
 
 /**
  * Manda la petición de cancelación. NO cancela la clase: el instructor la
  * revisa y decide, porque sus términos descuentan la clase si el aviso llega
  * con menos de las horas pactadas.
+ *
+ * El id del documento es fijo por clase: si ya la había pedido (desde aquí u
+ * otro navegador), Firestore no deja crearla de nuevo.
  */
-async function pedirCancelacion(clase, boton) {
-  const cuando = textoDia(clase.fecha) + " a las " + textoHora(clase.inicio);
-  const aviso =
-    `¿Pedir la cancelación de tu clase del ${cuando}?\n\n` +
-    `Recuerda avisar con mínimo ${config.anticipacionHoras} horas de ` +
-    `anticipación. Tu instructor te confirma por WhatsApp.`;
-  if (!window.confirm(aviso)) return;
-
+async function pedirCancelacion(clase, motivo, boton) {
+  const sesionRef = String(clase.id || "");
   boton.disabled = true;
   boton.textContent = "Enviando…";
+  const ref = doc(db, "cancelaciones_clase", `${token}_${sesionRef}`);
   try {
     await signInAnonymously(auth);
-    await addDoc(collection(db, "cancelaciones_clase"), {
+    await setDoc(ref, {
       ownerId,
       token,
-      sesionRef: String(clase.id || ""),
-      motivo: "",
+      sesionRef,
+      motivo,
       createdAt: serverTimestamp()
     });
-    boton.textContent = "Pedida ✓";
+    guardarCancelacion(sesionRef);
+    pintarMisClases();
   } catch (e) {
     console.error(e);
+    if (await existe(ref)) {
+      guardarCancelacion(sesionRef);
+      pintarMisClases();
+      mostrarError("Ya pediste cancelar esa clase. Estás esperando a que tu instructor la apruebe.");
+      return;
+    }
     boton.disabled = false;
-    boton.textContent = "Cancelar";
+    boton.textContent = "Pedir cancelación";
     mostrarError(
       "No pudimos enviar tu solicitud de cancelación. " +
       "Escríbele directamente a tu instructor."
     );
   }
+}
+
+/** True si el documento ya existe (una petición repetida). False si no se sabe. */
+async function existe(ref) {
+  try {
+    return (await getDoc(ref)).exists();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Clases de las que se pidió cancelación desde este navegador y que la app
+ * todavía no ha alcanzado a publicar (`cancelacionPedida`). Las pedidas antes
+ * de la última publicación ya no cuentan: si el instructor la rechazó, el
+ * alumno vuelve a ver el botón.
+ */
+function leerCancelaciones() {
+  return leerCancelacionesGuardadas()
+    .filter((c) => c.en > (acceso?.publicadoEn || 0))
+    .map((c) => c.id);
+}
+
+function leerCancelacionesGuardadas() {
+  try {
+    const lista = JSON.parse(localStorage.getItem("cancelaciones:" + token) || "[]");
+    return Array.isArray(lista) ? lista.filter((c) => typeof c?.id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function guardarCancelacion(sesionRef) {
+  try {
+    const lista = [
+      ...leerCancelacionesGuardadas().filter((c) => c.id !== sesionRef),
+      { id: sesionRef, en: Date.now() }
+    ].slice(-20);
+    localStorage.setItem("cancelaciones:" + token, JSON.stringify(lista));
+  } catch {
+    // Modo privado o almacenamiento bloqueado.
+  }
+}
+
+// -----------------------------------------------------------------
+// Historial: clases tomadas y canceladas
+// -----------------------------------------------------------------
+
+/**
+ * Lo que ya pasó: cuántas tomó, cuántas canceló y, de cada cancelada, el
+ * motivo si lo dejó. Lo publica la app con las últimas clases.
+ */
+function pintarHistorial() {
+  const seccion = document.getElementById("historial");
+  const lista = document.getElementById("lista-historial");
+  const resumen = document.getElementById("resumen-historial");
+  if (!seccion || !lista || !resumen) return;
+
+  const clases = acceso.historial.filter(
+    (c) => typeof c?.fecha === "string" && (c.estado === "TOMADA" || c.estado === "CANCELADA")
+  );
+  if (clases.length === 0) {
+    seccion.hidden = true;
+    return;
+  }
+
+  const sumar = (estado) => clases
+    .filter((c) => c.estado === estado)
+    .reduce((total, c) => total + (Number(c.numeroClases) || 1), 0);
+  const tomadas = sumar("TOMADA");
+  const canceladas = sumar("CANCELADA");
+  resumen.innerHTML = "";
+  resumen.append(
+    contador(tomadas, tomadas === 1 ? "clase tomada" : "clases tomadas", "ok"),
+    contador(canceladas, canceladas === 1 ? "clase cancelada" : "clases canceladas", "err")
+  );
+
+  lista.innerHTML = "";
+  for (const clase of clases) lista.appendChild(filaHistorial(clase));
+  seccion.hidden = false;
+}
+
+function contador(numero, texto, tono) {
+  const el = document.createElement("div");
+  el.className = "contador " + tono;
+  const n = document.createElement("strong");
+  n.textContent = String(numero);
+  const t = document.createElement("span");
+  t.textContent = texto;
+  el.append(n, t);
+  return el;
+}
+
+function filaHistorial(clase) {
+  const cancelada = clase.estado === "CANCELADA";
+  const fila = document.createElement("div");
+  fila.className = "fila-historial" + (cancelada ? " cancelada" : "");
+
+  const cuando = document.createElement("span");
+  cuando.className = "cuando";
+  const dia = textoDia(clase.fecha);
+  cuando.textContent =
+    dia.charAt(0).toUpperCase() + dia.slice(1) + " · " + textoHora(clase.inicio);
+  fila.appendChild(cuando);
+
+  const n = Number(clase.numeroClases) || 1;
+  const detalle = document.createElement("span");
+  detalle.className = "duracion";
+  detalle.textContent =
+    (clase.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
+    ` · ${n} ${n === 1 ? "clase" : "clases"} · ` +
+    (cancelada ? "Cancelada" : "Tomada ✓");
+  fila.appendChild(detalle);
+
+  if (cancelada && typeof clase.motivo === "string" && clase.motivo.trim()) {
+    const motivo = document.createElement("span");
+    motivo.className = "motivo";
+    motivo.textContent = "Motivo: " + clase.motivo.trim();
+    fila.appendChild(motivo);
+  }
+  return fila;
 }
 
 async function cargarTerminos() {
@@ -578,7 +848,9 @@ function pintarCalendario(mapa) {
   }
   elCalendario.appendChild(encabezado);
 
-  // La cuadrícula arranca en el lunes de la semana del día 1.
+  // La cuadrícula arranca en el lunes de la semana del día 1. Los huecos
+  // del principio y del final se llenan con los días del mes anterior y del
+  // siguiente: se ven más tenues y, si tienen cupo, tocarlos lleva a ese mes.
   const primero = new Date(mesVisible);
   const offset = (primero.getDay() + 6) % 7;
   const diasEnMes = new Date(
@@ -593,13 +865,9 @@ function pintarCalendario(mapa) {
       fila.className = "semana";
       elCalendario.appendChild(fila);
     }
-    const numero = i - offset + 1;
-    if (numero < 1 || numero > diasEnMes) {
-      fila.appendChild(document.createElement("span"));
-      continue;
-    }
-    const fecha = new Date(primero.getFullYear(), primero.getMonth(), numero);
-    fila.appendChild(celdaDelDia(fecha, mapa));
+    // new Date() acomoda el día 0 o el 32 en el mes que corresponde.
+    const fecha = new Date(primero.getFullYear(), primero.getMonth(), i - offset + 1);
+    fila.appendChild(celdaDelDia(fecha, mapa, fecha.getMonth() !== primero.getMonth()));
   }
 }
 
@@ -645,13 +913,14 @@ function botonDeMes(paso) {
   return boton;
 }
 
-function celdaDelDia(fecha, mapa) {
+function celdaDelDia(fecha, mapa, deOtroMes = false) {
   const clave = claveDeFecha(fecha);
   const slots = mapa.get(clave);
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "celda" +
     (slots ? " libre" : " vacio") +
+    (deOtroMes ? " otro-mes" : "") +
     (clave === diaElegido ? " escogido" : "") +
     (clave === claveDeHoy() ? " hoy" : "");
 
@@ -745,6 +1014,16 @@ function botonSlot(fecha, slot) {
       ? " · hasta " + tope + " clases"
       : " · " + tope + " clases");
   boton.appendChild(tipo);
+
+  // Si ya pidió esa misma hora, no se le deja pedirla de nuevo.
+  if (yaPedida(fecha, slot.inicio)) {
+    boton.classList.add("pedido");
+    tipo.textContent = "⏳ Ya la pediste · esperando aprobación";
+    boton.addEventListener("click", () => mostrarError(
+      "Ya pediste esa clase. Está esperando a que tu instructor la apruebe."
+    ));
+    return boton;
+  }
 
   boton.addEventListener("click", () => escoger(fecha, slot));
   return boton;
@@ -913,27 +1192,52 @@ elFormulario?.addEventListener("submit", async (ev) => {
       : opciones[0];
     if (!numeroClases) throw new Error("Ese horario ya no está disponible.");
 
+    if (yaPedida(seleccion.fecha, seleccion.inicio)) {
+      throw new Error(
+        "Ya pediste esa clase. Está esperando a que tu instructor la apruebe."
+      );
+    }
+
     // Login anónimo: las reglas exigen estar autenticado para crear.
     await signInAnonymously(auth);
 
-    await addDoc(collection(db, "solicitudes_clase"), {
-      ownerId,
-      token,
-      nombre,
-      telefono,
-      notas: limpiar("notas"),
+    // Id fijo por alumno, día y hora: la misma reserva no entra dos veces.
+    const ref = doc(
+      db, "solicitudes_clase", `${token}_${seleccion.fecha}_${seleccion.inicio}`
+    );
+    try {
+      await setDoc(ref, {
+        ownerId,
+        token,
+        nombre,
+        telefono,
+        notas: limpiar("notas"),
+        fecha: seleccion.fecha,
+        inicio: seleccion.inicio,
+        numeroClases,
+        tipoClase: seleccion.tipo,
+        aceptaTerminos: true,
+        createdAt: serverTimestamp()
+      });
+    } catch (e) {
+      if (await existe(ref)) {
+        throw new Error(
+          "Ya pediste esa clase. Está esperando a que tu instructor la apruebe."
+        );
+      }
+      throw e;
+    }
+
+    const pedida = {
+      tipo: seleccion.tipo,
+      clases: numeroClases,
       fecha: seleccion.fecha,
       inicio: seleccion.inicio,
-      numeroClases,
-      tipoClase: seleccion.tipo,
-      aceptaTerminos: true,
-      createdAt: serverTimestamp()
-    });
-
-    guardarPedidas([
-      ...leerPedidas(),
-      { tipo: seleccion.tipo, clases: numeroClases, en: Date.now() }
-    ]);
+      en: Date.now()
+    };
+    guardarPedidas([...leerPedidas(), pedida]);
+    acceso.reservasPendientes = unirPendientes(acceso.reservasPendientes, [pedida]);
+    pintarMisClases();
     if (Number.isInteger(acceso.restantes[seleccion.tipo])) {
       acceso.restantes[seleccion.tipo] -= numeroClases;
     }
@@ -944,7 +1248,7 @@ elFormulario?.addEventListener("submit", async (ev) => {
       "✅ ¡Listo! Pediste " + numeroClases + " clases (" +
       textoDuracion(numeroClases) + ") el " + textoDia(seleccion.fecha) +
       " a las " + textoHora(seleccion.inicio) +
-      ". Tu instructor te confirma por WhatsApp.";
+      " Queda pendiente hasta que tu instructor la apruebe; te confirma por WhatsApp.";
     elExito.appendChild(enlacesCalendario({
       fecha: seleccion.fecha,
       inicio: seleccion.inicio,

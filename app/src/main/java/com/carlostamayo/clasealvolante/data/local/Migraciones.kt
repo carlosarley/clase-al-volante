@@ -507,6 +507,19 @@ internal object Migraciones {
     }
 
     /**
+     * `sesiones.motivoCancelacion`: por qué se canceló la clase, para el
+     * historial que ve el alumno. Las canceladas de antes quedan sin motivo.
+     */
+    private val MIGRATION_19_20 = object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `sesiones` ADD COLUMN `motivoCancelacion` " +
+                    "TEXT NOT NULL DEFAULT ''"
+            )
+        }
+    }
+
+    /**
      * Todas las migraciones, en orden. Las pruebas verifican que la cadena
      * no tenga huecos y que llegue a la versión actual: si subes la
      * versión y olvidas la migración, falla la prueba y no el teléfono
@@ -518,6 +531,6 @@ internal object Migraciones {
         MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
         MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
         MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-        MIGRATION_17_18, MIGRATION_18_19
+        MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
     )
 }

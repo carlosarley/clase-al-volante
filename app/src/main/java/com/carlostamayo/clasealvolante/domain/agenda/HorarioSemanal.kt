@@ -200,11 +200,13 @@ object LimitesReserva {
      */
     const val MIN_CLASES_POR_RESERVA = 2
 
-    /** Máximo de clases que un alumno puede tomar en un mismo día. */
-    const val MAX_CLASES_POR_DIA = 5
-
-    /** Máximo de días distintos en los que un alumno puede tener clases apartadas. */
-    const val MAX_DIAS_CON_RESERVA = 2
+    /**
+     * Tope técnico de clases seguidas en una reserva, solo para que nadie
+     * mande un número absurdo desde la web. NO es un límite para el alumno:
+     * lo que de verdad manda es que quepan en la franja y en su paquete (una
+     * franja de 7 a. m. a 8 p. m. son 17 clases de 45 min).
+     */
+    const val MAX_CLASES_POR_RESERVA = 20
 
     /**
      * True si apartar [numeroClases] deja el paquete en un saldo que todavía
@@ -256,7 +258,7 @@ object LimitesReserva {
         return (asignadas - previas - usadas).coerceAtLeast(0)
     }
 
-    /** Con clases de 45 min: "1 h 30" para el mínimo, "3 h 45" para 5 clases. */
+    /** Con clases de 45 min: "1 h 30" para 2 clases, "3 h" para 4, "3 h 45" para 5. */
     fun duracionTexto(numeroClases: Int, minutosPorClase: Int): String {
         val minutos = numeroClases * minutosPorClase
         val horas = minutos / 60

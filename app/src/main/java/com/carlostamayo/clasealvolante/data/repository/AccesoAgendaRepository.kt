@@ -5,6 +5,7 @@ import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
+import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.sync.SyncStatus
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
@@ -19,6 +20,44 @@ import kotlinx.coroutines.tasks.await
 import java.security.SecureRandom
 
 private const val TAG = "AccesoAgenda"
+
+/** Cuántas clases pasadas o canceladas ve el alumno en su historial. */
+private const val MAX_HISTORIAL = 40
+
+/** Cómo viaja una clase a la página del alumno. */
+private fun SesionEntity.aMapaWeb(zona: ZoneId): MutableMap<String, Any> {
+    val inicio = Instant.ofEpochMilli(fechaInicio).atZone(zona)
+    return mutableMapOf(
+        // El id remoto es el que sobrevive entre dispositivos; si la clase aún
+        // no se ha subido, se usa el local con prefijo.
+        "id" to (firebaseId ?: "local-$id"),
+        "fecha" to inicio.toLocalDate().toString(),
+        "inicio" to FranjaHoraria.hhmm(inicio.toLocalTime()),
+        "numeroClases" to numeroClases,
+        "minutosPorClase" to minutosPorClase,
+        "tipo" to tipoClase.name
+    )
+}
+
+/**
+ * Historial que ve el alumno: las clases que ya tomó y todas las canceladas
+ * (con su motivo, si lo hay), de la más reciente a la más vieja.
+ */
+internal fun historialParaWeb(
+    sesiones: List<SesionEntity>,
+    zona: ZoneId
+): List<Map<String, Any>> = sesiones
+    .filter { it.estado == EstadoSesion.TOMADA || it.estado == EstadoSesion.CANCELADA }
+    .sortedByDescending { it.fechaInicio }
+    .take(MAX_HISTORIAL)
+    .map { sesion ->
+        sesion.aMapaWeb(zona).apply {
+            put("estado", sesion.estado.name)
+            if (sesion.estado == EstadoSesion.CANCELADA && sesion.motivoCancelacion.isNotBlank()) {
+                put("motivo", sesion.motivoCancelacion)
+            }
+        }
+    }
 
 /**
  * Da a cada alumno su propio link de reservas y controla qué puede apartar.
@@ -51,8 +90,9 @@ class AccesoAgendaRepository(
         val token = alumno.tokenAgenda.ifBlank { return }
 
         val desde = System.currentTimeMillis()
-        val todas = runCatching { sesionDao.vivasDeAlumnoDesde(alumnoId, 0L) }
+        val historicas = runCatching { sesionDao.todasDeAlumno(alumnoId) }
             .getOrElse { return }
+        val todas = historicas.filter { it.estado != EstadoSesion.CANCELADA }
         val clases = todas.filter { it.fechaInicio >= desde }
 
         // Cuántas le quedan del paquete, por tipo, para que la web no le deje
@@ -60,36 +100,45 @@ class AccesoAgendaRepository(
         // reservas que mandó y aún no se aprueban también se descuentan: si
         // no, podría pedir dos veces el mismo saldo. Va como lista y no como
         // mapa: con merge, un mapa conservaría tipos viejos.
-        val pendientes = clasesPendientesDeAprobar(fs, token)
+        val pendientes = reservasPendientesDe(fs, token)
+        val clasesPendientes = pendientes.groupBy({ it.tipo }, { it.numeroClases })
+            .mapValues { (_, n) -> n.sum() }
         val restantes = TipoVehiculo.entries.mapNotNull { tipo ->
             LimitesReserva.restantesDelPaquete(alumno, tipo, todas)
-                ?.let { (it - (pendientes[tipo] ?: 0)).coerceAtLeast(0) }
+                ?.let { (it - (clasesPendientes[tipo] ?: 0)).coerceAtLeast(0) }
                 ?.let { mapOf("tipo" to tipo.name, "clases" to it) }
         }
+
+        // Clases de las que ya pidió cancelación: la web le muestra "esperando
+        // a que tu instructor apruebe" en vez de dejarlo pedirla otra vez.
+        val cancelacionPedida = cancelacionesPendientesDe(fs, token)
 
         val zona = ZoneId.systemDefault()
         val payload = clases
             .filter { it.estado == EstadoSesion.PROGRAMADA }
             .sortedBy { it.fechaInicio }
             .map { sesion ->
-                val inicio = Instant.ofEpochMilli(sesion.fechaInicio).atZone(zona)
-                mapOf(
-                    // El id remoto es el que sobrevive entre dispositivos; si la
-                    // clase aún no se ha subido, se usa el local con prefijo.
-                    "id" to (sesion.firebaseId ?: "local-${sesion.id}"),
-                    "fecha" to inicio.toLocalDate().toString(),
-                    "inicio" to FranjaHoraria.hhmm(inicio.toLocalTime()),
-                    "numeroClases" to sesion.numeroClases,
-                    "minutosPorClase" to sesion.minutosPorClase,
-                    "tipo" to sesion.tipoClase.name
-                )
+                sesion.aMapaWeb(zona).apply {
+                    if (get("id") as String in cancelacionPedida) put("cancelacionPedida", true)
+                }
             }
+        // Las reservas sin aprobar también se le muestran, como pendientes.
+        val reservasPendientes = pendientes.map {
+            mapOf(
+                "fecha" to it.fecha,
+                "inicio" to it.inicio,
+                "numeroClases" to it.numeroClases,
+                "tipo" to it.tipo.name
+            )
+        }
 
         runCatching {
             fs.collection(COLECCION).document(token)
                 .set(
                     mapOf(
                         "proximasClases" to payload,
+                        "reservasPendientes" to reservasPendientes,
+                        "historial" to historialParaWeb(historicas, zona),
                         "restantes" to restantes,
                         // La web descuenta sus propias reservas hechas después
                         // de esta marca, que este cálculo todavía no vio.
@@ -107,31 +156,58 @@ class AccesoAgendaRepository(
         refrescarClases(alumno.id)
     }
 
+    /** Una reserva que el alumno mandó desde la web y sigue sin aprobar. */
+    private data class ReservaSinAprobar(
+        val fecha: String,
+        val inicio: String,
+        val numeroClases: Int,
+        val tipo: TipoVehiculo
+    )
+
     /**
-     * Clases por tipo que el alumno pidió desde la web y siguen sin aprobar.
-     * Si la consulta falla se asume que no hay: el instructor igual ve el
-     * aviso de saldo al aprobar.
+     * Reservas que el alumno pidió desde la web y siguen sin aprobar. Si la
+     * consulta falla se asume que no hay: el instructor igual ve el aviso de
+     * saldo al aprobar.
      */
-    private suspend fun clasesPendientesDeAprobar(
+    private suspend fun reservasPendientesDe(
         fs: FirebaseFirestore,
         token: String
-    ): Map<TipoVehiculo, Int> {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptyMap()
+    ): List<ReservaSinAprobar> {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptyList()
         val snap = runCatching {
             fs.collection(ReservaRepository.COLECCION)
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("token", token)
                 .get().await()
-        }.getOrElse { return emptyMap() }
+        }.getOrElse { return emptyList() }
         return snap.documents
             .mapNotNull { doc ->
                 val tipo = runCatching {
                     TipoVehiculo.valueOf(doc.getString("tipoClase") ?: "")
                 }.getOrNull() ?: return@mapNotNull null
-                tipo to (doc.getLong("numeroClases") ?: 0L).toInt()
+                ReservaSinAprobar(
+                    fecha = doc.getString("fecha") ?: return@mapNotNull null,
+                    inicio = doc.getString("inicio") ?: return@mapNotNull null,
+                    numeroClases = (doc.getLong("numeroClases") ?: 0L).toInt(),
+                    tipo = tipo
+                )
             }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, clases) -> clases.sum() }
+            .sortedWith(compareBy({ it.fecha }, { it.inicio }))
+    }
+
+    /** `sesionRef` de las clases con petición de cancelación sin resolver. */
+    private suspend fun cancelacionesPendientesDe(
+        fs: FirebaseFirestore,
+        token: String
+    ): Set<String> {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptySet()
+        val snap = runCatching {
+            fs.collection(CancelacionRepository.COLECCION)
+                .whereEqualTo("ownerId", uid)
+                .whereEqualTo("token", token)
+                .get().await()
+        }.getOrElse { return emptySet() }
+        return snap.documents.mapNotNull { it.getString("sesionRef") }.toSet()
     }
 
     /**

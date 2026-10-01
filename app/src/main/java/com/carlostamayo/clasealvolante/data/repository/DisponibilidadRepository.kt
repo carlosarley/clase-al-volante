@@ -82,6 +82,7 @@ class DisponibilidadRepository(
                 margenMinutos = preferenciasHorario.obtenerMargenMinutos(),
                 modoPorTipo = preferenciasHorario.obtenerModoPorTipo(),
                 diasBloqueados = preferenciasDiasBloqueados.bloqueados(),
+                horasBloqueadas = preferenciasDiasBloqueados.horasBloqueadas(),
                 minutosPorClase = preferenciasHorario.obtenerMinutosPorClase()
             )
         }.getOrElse {
@@ -103,8 +104,9 @@ class DisponibilidadRepository(
             "anticipacionHoras" to ANTICIPACION_MINIMA_HORAS,
             "minutosPorClase" to preferenciasHorario.obtenerMinutosPorClase(),
             "minClasesPorReserva" to LimitesReserva.MIN_CLASES_POR_RESERVA,
-            "maxClasesPorDia" to LimitesReserva.MAX_CLASES_POR_DIA,
-            "maxDiasConReserva" to LimitesReserva.MAX_DIAS_CON_RESERVA,
+            // Sin topes por alumno: solo el técnico. Se sigue llamando así
+            // para que una página vieja en caché lo entienda.
+            "maxClasesPorDia" to LimitesReserva.MAX_CLASES_POR_RESERVA,
             "actualizadoAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
             "dias" to aFormatoWeb(slots)
         )

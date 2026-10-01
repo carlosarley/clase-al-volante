@@ -45,7 +45,9 @@ class CancelacionRepository(
     private val firestore: FirebaseFirestore?,
     private val sesionRepository: SesionRepository,
     private val sesionDao: SesionDao,
-    private val alumnoDao: AlumnoDao
+    private val alumnoDao: AlumnoDao,
+    /** Para que la página del alumno deje de decir "esperando aprobación". */
+    private val accesoAgenda: AccesoAgendaRepository? = null
 ) {
 
     /** Peticiones pendientes del instructor en sesión, de más reciente a más vieja. */
@@ -112,8 +114,9 @@ class CancelacionRepository(
                 return ResultadoCancelacion.ClaseNoEncontrada
             }
         val alumno = alumnoDao.porIdOnce(sesion.alumnoId)
-        sesionRepository.cancelar(sesion.id)
+        sesionRepository.cancelar(sesion.id, peticion.motivo)
         borrar(peticion)
+        runCatching { accesoAgenda?.refrescarClases(sesion.alumnoId) }
         return ResultadoCancelacion.Cancelada(alumno, sesion)
     }
 
@@ -122,7 +125,10 @@ class CancelacionRepository(
      * avisó con menos de las horas pactadas y el instructor decide sostener
      * la clase (o descontarla del paquete).
      */
-    suspend fun rechazar(peticion: CancelacionPendiente) = borrar(peticion)
+    suspend fun rechazar(peticion: CancelacionPendiente) {
+        borrar(peticion)
+        runCatching { accesoAgenda?.refrescarPorToken(peticion.token) }
+    }
 
     private suspend fun borrar(peticion: CancelacionPendiente) {
         runCatching {

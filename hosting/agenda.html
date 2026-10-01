@@ -28,7 +28,8 @@
       <!-- Cuántas clases le quedan del paquete. Lo pinta agenda.js. -->
       <div id="saldo" class="saldo" hidden></div>
 
-      <!-- Clases que el alumno ya tiene agendadas -->
+      <!-- Clases que el alumno ya tiene agendadas, y las que pidió y siguen
+           esperando aprobación -->
       <section id="mis-clases" hidden>
         <h2 class="seccion">Tus próximas clases</h2>
         <div id="lista-clases"></div>
@@ -121,6 +122,14 @@
 
       <div id="exito" class="aviso aviso-ok" hidden></div>
       <div id="error" class="aviso aviso-error" hidden></div>
+
+      <!-- Clases que ya tomó y las que se cancelaron, con el motivo. Lo pinta
+           agenda.js con lo que publica la app. -->
+      <section id="historial" hidden>
+        <h2 class="seccion">Tu historial</h2>
+        <div id="resumen-historial" class="contadores"></div>
+        <div id="lista-historial"></div>
+      </section>
     </div>
   </main>
 

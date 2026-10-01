@@ -101,15 +101,11 @@ class CalculadorDisponibilidadTest {
     }
 
     @Test
-    fun `el tope de clases por dia recorta la jornada larga`() {
-        // De 7:00 a 8:00 p.m. caben 17 clases, pero un alumno solo puede tomar
-        // MAX_CLASES_POR_DIA seguidas.
+    fun `sin tope por dia se ofrece toda la jornada que quepa`() {
+        // De 7:00 a 8:00 p.m. caben 17 clases de 45 min y se ofrecen todas.
         val slots = calcular(franjas = listOf(FranjaHoraria.de(7, 0, 20, 0)))
 
-        assertEquals(
-            LimitesReserva.MAX_CLASES_POR_DIA,
-            slots.maxOf { it.maxClases }
-        )
+        assertEquals(17, slots.maxOf { it.maxClases })
     }
 
     @Test
@@ -364,6 +360,24 @@ class CalculadorDisponibilidadTest {
      * (el jueves de prueba), dejando que cada test sobreescriba solo lo que le
      * interesa.
      */
+    @Test
+    fun `una hora congelada no se ofrece y la agenda sigue justo despues`() {
+        // Franja 12:00–16:00 con la 1 p. m. congelada (13:00–13:59). De 12:00
+        // solo caben 13:00 → 1 clase (< mínimo). Desde las 14:00, sin margen,
+        // caben 2 clases de 45 hasta las 15:30.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(12, 0, 16, 0)),
+            horasBloqueadas = mapOf(jueves to setOf(13))
+        )
+
+        assertTrue(slots.none { s ->
+            val fin = s.inicio.plusMinutes(s.maxClases * 45L)
+            s.inicio < LocalTime.of(14, 0) && fin > LocalTime.of(13, 0)
+        })
+        assertEquals(LocalTime.of(14, 0), slots.first().inicio)
+        assertEquals(2, slots.first().maxClases)
+    }
+
     private fun calcular(
         franjas: List<FranjaHoraria>,
         vehiculos: List<VehiculoEntity> = listOf(carro("ABC101")),
@@ -373,7 +387,8 @@ class CalculadorDisponibilidadTest {
         anticipacionMinimaHoras: Long = 3,
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
         diasBloqueados: Set<LocalDate> = emptySet(),
-        minutosPorClase: Int = 45
+        minutosPorClase: Int = 45,
+        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap()
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -387,6 +402,7 @@ class CalculadorDisponibilidadTest {
         margenMinutos = margenMinutos,
         modoPorTipo = modoPorTipo,
         diasBloqueados = diasBloqueados,
+        horasBloqueadas = horasBloqueadas,
         minutosPorClase = minutosPorClase
     )
 

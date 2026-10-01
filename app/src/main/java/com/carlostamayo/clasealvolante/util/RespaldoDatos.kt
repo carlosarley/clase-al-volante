@@ -135,6 +135,7 @@ object RespaldoDatos {
                     put("minutosPorClase", s.minutosPorClase)
                     put("tipoClase", s.tipoClase.name)
                     put("estado", s.estado.name)
+                    put("motivoCancelacion", s.motivoCancelacion)
                     put("ciudad", s.ciudad)
                     put("fotoEvidenciaUrl", s.fotoEvidenciaUrl ?: JSONObject.NULL)
                     put("fotoEvidenciaDriveId", s.fotoEvidenciaDriveId ?: JSONObject.NULL)

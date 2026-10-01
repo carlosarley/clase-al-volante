@@ -51,6 +51,13 @@ data class SesionEntity(
 
     val estado: EstadoSesion = EstadoSesion.PROGRAMADA,
 
+    /**
+     * Por qué se canceló (lo escribe el alumno al pedirlo desde la web, o el
+     * instructor al cancelar). Opcional: vacío si nadie dijo nada. El alumno
+     * lo ve en su historial.
+     */
+    val motivoCancelacion: String = "",
+
     // Evidencia fotográfica: ruta local + URL remota (tras subir)
     val fotoEvidenciaPath: String? = null,
     val fotoEvidenciaUrl: String? = null,

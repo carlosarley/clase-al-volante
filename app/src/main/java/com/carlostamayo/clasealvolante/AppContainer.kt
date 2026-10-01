@@ -190,7 +190,8 @@ class AppContainer(context: Context) {
         firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
         sesionRepository = sesionRepository,
         sesionDao = database.sesionDao(),
-        alumnoDao = database.alumnoDao()
+        alumnoDao = database.alumnoDao(),
+        accesoAgenda = accesoAgendaRepository
     )
     val configuracionRepository = ConfiguracionRepository(
         firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull()

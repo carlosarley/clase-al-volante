@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,9 @@ import java.util.Locale
  *  - Los días congelados salen tachados y en gris (no se ofrecen en la web).
  *  - Festivos colombianos en rojo (calculados con FestivosColombia).
  *  - El día seleccionado se resalta como círculo lleno.
+ *  - Los huecos del principio y del final se llenan con los días del mes
+ *    anterior y del siguiente, en tono suave. Tocar uno salta a ese mes
+ *    (quien llama cambia [mesActual] al recibir la fecha).
  */
 @Composable
 fun MesCalendario(
@@ -59,7 +63,6 @@ fun MesCalendario(
     modifier: Modifier = Modifier
 ) {
     val esLocale = Locale("es", "CO")
-    val festivos = FestivosColombia.festivosDe(mesActual.year)
 
     Column(modifier = modifier.fillMaxWidth().padding(8.dp)) {
         // Cabecera de mes
@@ -100,37 +103,38 @@ fun MesCalendario(
             }
         }
 
-        // Cuadrícula 6 filas × 7 días
-        val primerDia = mesActual.atDay(1)
-        // Número de "huecos" antes del 1 (lunes=0, domingo=6)
-        val offset = (primerDia.dayOfWeek.value + 6) % 7
-        val diasEnMes = mesActual.lengthOfMonth()
-        val totalCeldas = 42
-        var celda = 0
-        repeat(6) { fila ->
+        // Semanas completas de lunes a domingo: arranca en el lunes de la
+        // semana del día 1 y termina en el domingo de la semana del último.
+        val celdas = celdasDelMes(mesActual)
+        celdas.chunked(7).forEach { semana ->
             Row(modifier = Modifier.fillMaxWidth()) {
-                repeat(7) { col ->
-                    val numero = celda - offset + 1
-                    if (celda < offset || numero > diasEnMes) {
-                        Box(modifier = Modifier.weight(1f).aspectRatio(1f))
-                    } else {
-                        val fecha = mesActual.atDay(numero)
-                        CeldaDia(
-                            fecha = fecha,
-                            esSeleccionado = fecha == diaSeleccionado,
-                            tieneClases = fecha in diasConClases,
-                            estaBloqueado = fecha in diasBloqueados,
-                            esFestivo = festivos.containsKey(fecha),
-                            onClick = { onSeleccionDia(fecha) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    celda++
+                semana.forEach { fecha ->
+                    CeldaDia(
+                        fecha = fecha,
+                        esSeleccionado = fecha == diaSeleccionado,
+                        tieneClases = fecha in diasConClases,
+                        estaBloqueado = fecha in diasBloqueados,
+                        esFestivo = FestivosColombia.nombre(fecha) != null,
+                        esDeOtroMes = YearMonth.from(fecha) != mesActual,
+                        onClick = { onSeleccionDia(fecha) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
-            if (celda >= totalCeldas) return@repeat
         }
     }
+}
+
+/**
+ * Fechas que muestra la cuadrícula de [mes]: semanas completas, del lunes de
+ * la semana del día 1 al domingo de la semana del último día.
+ */
+internal fun celdasDelMes(mes: YearMonth): List<LocalDate> {
+    val primero = mes.atDay(1)
+    val desde = primero.minusDays(((primero.dayOfWeek.value + 6) % 7).toLong())
+    val ultimo = mes.atEndOfMonth()
+    val hasta = ultimo.plusDays((7 - ultimo.dayOfWeek.value).toLong())
+    return generateSequence(desde) { it.plusDays(1) }.takeWhile { it <= hasta }.toList()
 }
 
 @Composable
@@ -140,6 +144,8 @@ private fun CeldaDia(
     tieneClases: Boolean,
     estaBloqueado: Boolean,
     esFestivo: Boolean,
+    /** Día del mes anterior o siguiente que rellena la cuadrícula. */
+    esDeOtroMes: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +167,9 @@ private fun CeldaDia(
         modifier = modifier
             .aspectRatio(1f)
             .padding(2.dp)
+            // Los días de otro mes se ven, pero apagados: se leen como
+            // contexto y no se confunden con los del mes que se está viendo.
+            .alpha(if (esDeOtroMes && !esSeleccionado) 0.38f else 1f)
             .clip(RoundedCornerShape(8.dp))
             .background(colorFondo)
             .clickable(onClick = onClick),

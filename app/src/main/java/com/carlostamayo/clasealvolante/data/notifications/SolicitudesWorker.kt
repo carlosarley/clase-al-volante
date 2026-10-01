@@ -173,9 +173,14 @@ class SolicitudesWorker(
         val nuevas = snap.documents.filter { it.id !in avisadas }
 
         if (nuevas.isNotEmpty()) {
+            val container = (applicationContext as? ClaseAlVolanteApp)?.container
+            // Que su página diga "esperando aprobación" también en otro
+            // navegador, no solo en el que la pidió.
+            nuevas.mapNotNull { it.getString("token") }.distinct().forEach { token ->
+                runCatching { container?.accesoAgendaRepository?.refrescarPorToken(token) }
+            }
             // El doc solo trae el token del link: el nombre sale de la base local.
-            val cancelaciones = (applicationContext as? ClaseAlVolanteApp)
-                ?.container?.cancelacionRepository
+            val cancelaciones = container?.cancelacionRepository
             val nombre = nuevas.first().getString("token")?.let { token ->
                 runCatching {
                     cancelaciones?.alumnoDe(

@@ -105,6 +105,7 @@ object LectorRespaldo {
         ciudad = o.optString("ciudad", "Bogotá"),
         tipoClase = enumO(o.optString("tipoClase"), TipoVehiculo.CARRO),
         estado = enumO(o.optString("estado"), EstadoSesion.PROGRAMADA),
+        motivoCancelacion = o.optString("motivoCancelacion", ""),
         fotoEvidenciaUrl = o.textoONulo("fotoEvidenciaUrl"),
         fotoEvidenciaDriveId = o.textoONulo("fotoEvidenciaDriveId")
     )

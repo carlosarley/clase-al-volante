@@ -47,6 +47,7 @@ import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.local.entity.VehiculoEntity
 import com.carlostamayo.clasealvolante.data.repository.ResultadoChoque
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
 import com.carlostamayo.clasealvolante.ui.common.AvisoFormulario
 import com.carlostamayo.clasealvolante.ui.common.DialogoFormulario
@@ -169,6 +170,16 @@ fun AgendarOEditarDialog(
         Instant.ofEpochMilli(fechaMillis)
             .atZone(ZoneId.systemDefault()).toLocalDate() in diasBloqueados
     }
+    // Igual con las horas congeladas: se avisa, no se impide.
+    val horasBloqueadas by vm.horasBloqueadas.collectAsState()
+    val pisaHoraCongelada = remember(horasBloqueadas, fechaMillis, numeroClases) {
+        val inicio = Instant.ofEpochMilli(fechaMillis).atZone(ZoneId.systemDefault())
+        val fin = inicio.plusMinutes((numeroClases * minutosPorClase).toLong())
+        horasBloqueadas[inicio.toLocalDate()].orEmpty().any { h ->
+            val desde = inicio.toLocalDate().atTime(h, 0).atZone(inicio.zone)
+            inicio < desde.plusHours(1) && fin > desde
+        }
+    }
 
     // Y los topes del alumno, que dependen de a quién se le agenda.
     LaunchedEffect(alumnoSel, fechaMillis, numeroClases, tipoClase) {
@@ -265,7 +276,7 @@ fun AgendarOEditarDialog(
             ContadorFila(
                 etiqueta = "Clases seguidas",
                 valor = "$numeroClases clases de $minutosPorClase min · " +
-                    "${numeroClases * minutosPorClase} min",
+                    LimitesReserva.duracionTexto(numeroClases, minutosPorClase),
                 onMenos = { if (numeroClases > 1) numeroClases-- },
                 onMas = { numeroClases++ },
                 habilitarMenos = numeroClases > 1
@@ -335,6 +346,13 @@ fun AgendarOEditarDialog(
             AvisoFormulario(
                 "Ese día lo tienes congelado: no se ofrece en la web, pero " +
                     "puedes agendar a mano.",
+                TonoAviso.INFO,
+                simbolo = "❄"
+            )
+        } else if (pisaHoraCongelada) {
+            AvisoFormulario(
+                "La clase cae en una hora que congelaste: no se ofrece en la " +
+                    "web, pero puedes agendar a mano.",
                 TonoAviso.INFO,
                 simbolo = "❄"
             )

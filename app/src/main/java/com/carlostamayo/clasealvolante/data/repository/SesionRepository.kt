@@ -86,11 +86,11 @@ class SesionRepository(
     }
 
     /**
-     * Avisos por los topes de reserva del alumno, en texto listo para mostrar.
+     * Avisos al agendar a mano, en texto listo para mostrar: la clase se sale
+     * del horario de trabajo, o se pasa del paquete / deja una clase suelta.
      *
-     * Son ADVERTENCIAS, no bloqueos: los topes existen para que nadie cope la
-     * agenda apartando desde la web, pero el instructor agendando a mano sabe
-     * lo que hace (un alumno que va atrasado, una clase de recuperación). La
+     * Son ADVERTENCIAS, no bloqueos: el instructor agendando a mano sabe lo
+     * que hace. No hay topes de clases por día ni de días con reserva. La
      * lista vacía significa que no hay nada que advertir.
      */
     suspend fun advertenciasDeTopes(
@@ -103,15 +103,6 @@ class SesionRepository(
     ): List<String> {
         val zona = ZoneId.systemDefault()
         val inicio = Instant.ofEpochMilli(fechaInicioMillis).atZone(zona)
-        val dia = inicio.toLocalDate()
-        val desde = LocalDate.now(zona).atStartOfDay(zona).toInstant().toEpochMilli()
-
-        val vivas = sesionDao.vivasDeAlumnoDesde(alumnoId, desde)
-            .filter { it.id != excluirId }
-        val porDia = vivas.groupBy(
-            { Instant.ofEpochMilli(it.fechaInicio).atZone(zona).toLocalDate() },
-            { it.numeroClases }
-        ).mapValues { (_, clases) -> clases.sum() }
 
         val restantes = if (tipo == null) null else alumnoDao.porIdOnce(alumnoId)?.let { alumno ->
             LimitesReserva.restantesDelPaquete(
@@ -140,22 +131,6 @@ class SesionRepository(
                             "${LimitesReserva.MIN_CLASES_POR_RESERVA} para otro día."
                     )
                 }
-            }
-            val yaEseDia = porDia[dia] ?: 0
-            if (yaEseDia + numeroClases > LimitesReserva.MAX_CLASES_POR_DIA) {
-                add(
-                    "Ese día el alumno quedaría con ${yaEseDia + numeroClases} " +
-                        "clases (el tope de la web es " +
-                        "${LimitesReserva.MAX_CLASES_POR_DIA})."
-                )
-            }
-            val dias = porDia.keys
-            if (dia !in dias && dias.size >= LimitesReserva.MAX_DIAS_CON_RESERVA) {
-                add(
-                    "El alumno ya tiene clases en ${dias.size} días distintos " +
-                        "(el tope de la web es " +
-                        "${LimitesReserva.MAX_DIAS_CON_RESERVA})."
-                )
             }
         }
     }
@@ -216,7 +191,12 @@ class SesionRepository(
      * programada, con su recordatorio.
      */
     suspend fun actualizar(editada: SesionEntity) {
-        val sesion = editada.copy(estado = estadoAlGuardarCambios(editada.estado))
+        val estado = estadoAlGuardarCambios(editada.estado)
+        // Reprogramada deja de estar cancelada: el motivo ya no aplica.
+        val sesion = editada.copy(
+            estado = estado,
+            motivoCancelacion = if (estado == EstadoSesion.CANCELADA) editada.motivoCancelacion else ""
+        )
         sesionDao.upsert(
             sesion.copy(
                 syncStatus = SyncStatus.PENDING_UPLOAD,
@@ -255,13 +235,18 @@ class SesionRepository(
             ?: republicarDisponibilidad()
     }
 
-    suspend fun cancelar(sesionId: Long) {
+    /**
+     * Marca la clase como cancelada. [motivo] es opcional y queda en el
+     * historial que el alumno ve en su página.
+     */
+    suspend fun cancelar(sesionId: Long, motivo: String = "") {
         val detalle = sesionDao.porId(sesionId) ?: return
         recordatorios.cancelar(sesionId)
         avisoAlumno.cancelar(sesionId)
         sesionDao.upsert(
             detalle.sesion.copy(
                 estado = EstadoSesion.CANCELADA,
+                motivoCancelacion = motivo.trim().take(200),
                 syncStatus = SyncStatus.PENDING_UPLOAD,
                 updatedAt = System.currentTimeMillis()
             )

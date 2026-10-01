@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Message
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Schedule
 import com.carlostamayo.clasealvolante.ui.common.EmptyState
 import com.carlostamayo.clasealvolante.ui.common.EmptyStateAccion
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedCard
@@ -141,6 +143,8 @@ fun CalendarioScreen(
     val nombreFestivo = FestivosColombia.nombre(diaSel)
     val bloqueados by vm.diasBloqueados.collectAsState()
     val diaBloqueado = diaSel in bloqueados
+    val horasBloqueadas by vm.horasBloqueadas.collectAsState()
+    var congelandoHoras by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(vm.aviso) {
@@ -228,7 +232,9 @@ fun CalendarioScreen(
                     nombreFestivo = nombreFestivo,
                     cantidadClases = sesionesDelDia.size,
                     bloqueado = diaBloqueado,
-                    onAlternarBloqueo = { vm.alternarBloqueo(diaSel) }
+                    onAlternarBloqueo = { vm.alternarBloqueo(diaSel) },
+                    horasCongeladas = horasBloqueadas[diaSel].orEmpty(),
+                    onCongelarHoras = { congelandoHoras = true }
                 )
             }
             if (sesionesDelDia.isEmpty()) {
@@ -268,6 +274,18 @@ fun CalendarioScreen(
 
     ContactoDialogs(contacto)
 
+    if (congelandoHoras) {
+        CongelarHorasDialog(
+            titulo = formatoDiaLargo.format(
+                Date.from(diaSel.atStartOfDay(zona).toInstant())
+            ).replaceFirstChar { it.uppercase() },
+            horas = remember(horario, diaSel) { horasDelDia(horario, diaSel) },
+            congeladas = horasBloqueadas[diaSel].orEmpty(),
+            onAlternar = { vm.alternarHora(diaSel, it) },
+            onCerrar = { congelandoHoras = false }
+        )
+    }
+
     if (mostrarFormulario) {
         // La clase nueva arranca en el DÍA seleccionado en el calendario (no
         // en "hoy") con la hora actual como punto de partida, que el
@@ -295,15 +313,26 @@ fun CalendarioScreen(
     }
 
     sesionAConfirmarCancelar?.let { detalle ->
+        var motivo by remember(detalle.sesion.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { sesionAConfirmarCancelar = null },
             title = { Text("Cancelar clase") },
             text = {
-                Text("¿Seguro que quieres cancelar esta clase? Podrás eliminarla luego del listado.")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("¿Seguro que quieres cancelar esta clase? Podrás eliminarla luego del listado.")
+                    // El alumno lo ve en el historial de su página.
+                    androidx.compose.material3.OutlinedTextField(
+                        value = motivo,
+                        onValueChange = { motivo = it.take(200) },
+                        label = { Text("Motivo (opcional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(onClick = {
-                    vm.cancelar(detalle.sesion.id)
+                    vm.cancelar(detalle.sesion.id, motivo)
                     sesionAConfirmarCancelar = null
                     // Deja escrito en WhatsApp el aviso de que quedó cancelada.
                     mensajes.cancelacion(detalle.alumno.nombre, detalle.sesion)?.let {
@@ -335,13 +364,18 @@ fun CalendarioScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CabeceraDiaSeleccionado(
     dia: LocalDate,
     nombreFestivo: String?,
     cantidadClases: Int,
     bloqueado: Boolean,
-    onAlternarBloqueo: () -> Unit
+    onAlternarBloqueo: () -> Unit,
+    /** Horas congeladas de este día (0–23). */
+    horasCongeladas: Set<Int> = emptySet(),
+    /** Abre la lista de horas para congelar; null la esconde. */
+    onCongelarHoras: (() -> Unit)? = null
 ) {
     val fmt = remember { SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO")) }
     val fecha = Date.from(dia.atStartOfDay(ZoneId.systemDefault()).toInstant())
@@ -370,16 +404,40 @@ internal fun CabeceraDiaSeleccionado(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        FilledTonalButton(
-            onClick = onAlternarBloqueo,
-            modifier = Modifier.padding(top = 8.dp)
-        ) {
-            Icon(
-                if (bloqueado) Icons.Rounded.LockOpen else Icons.Rounded.AcUnit,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 6.dp)
+        if (!bloqueado && horasCongeladas.isNotEmpty()) {
+            Text(
+                "❄ Horas congeladas: " +
+                    horasCongeladas.sorted().joinToString(", ") { textoHoraCongelada(it) },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 4.dp)
             )
-            Text(if (bloqueado) "Descongelar día" else "Congelar día")
+        }
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilledTonalButton(onClick = onAlternarBloqueo) {
+                Icon(
+                    if (bloqueado) Icons.Rounded.LockOpen else Icons.Rounded.AcUnit,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+                Text(if (bloqueado) "Descongelar día" else "Congelar día")
+            }
+            // Con el día entero congelado no hay horas sueltas que congelar.
+            if (onCongelarHoras != null && !bloqueado) {
+                OutlinedButton(onClick = onCongelarHoras) {
+                    Icon(
+                        Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                    Text("Congelar horas")
+                }
+            }
         }
     }
 }
@@ -411,7 +469,7 @@ internal fun SesionCard(
             Text("Hora: ${formatoHora.format(Date(s.fechaInicio))}")
             val emoji = if (s.tipoClase ==
                 com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo.MOTO) "🏍" else "🚗"
-            Text("$emoji ${s.tipoClase} · ${s.numeroClases} clase(s) · ${s.duracionMinutos} min · ${s.ciudad}")
+            Text("$emoji ${s.tipoClase} · ${s.numeroClases} clase(s) · ${LimitesReserva.duracionTexto(s.numeroClases, s.minutosPorClase)} · ${s.ciudad}")
             detalle.vehiculo?.let { Text("Vehículo: ${it.placa} (${it.tipo})") }
             Text(
                 "Estado: ${s.estado}",
@@ -421,6 +479,13 @@ internal fun SesionCard(
                     EstadoSesion.PROGRAMADA -> MaterialTheme.colorScheme.primary
                 }
             )
+            if (s.estado == EstadoSesion.CANCELADA && s.motivoCancelacion.isNotBlank()) {
+                Text(
+                    "Motivo: ${s.motivoCancelacion}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             // Atajos de contacto: llamar, WhatsApp y abrir en Waze hacia la
             // dirección del alumno. Mismos atajos que la tarjeta de Alumnos.
             FlowRow(

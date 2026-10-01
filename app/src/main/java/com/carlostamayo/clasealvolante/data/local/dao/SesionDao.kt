@@ -109,6 +109,10 @@ interface SesionDao {
     )
     suspend fun vivasDeAlumnoDesde(alumnoId: Long, desde: Long): List<SesionEntity>
 
+    /** Todas las sesiones del alumno, en cualquier estado (para su historial). */
+    @Query("SELECT * FROM sesiones WHERE alumnoId = :alumnoId ORDER BY fechaInicio DESC")
+    suspend fun todasDeAlumno(alumnoId: Long): List<SesionEntity>
+
     @Query("DELETE FROM sesiones WHERE id = :id")
     suspend fun eliminar(id: Long)
 

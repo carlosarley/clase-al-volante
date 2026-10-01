@@ -277,13 +277,8 @@ internal fun PestanaHorarios(
                             "clases seguidas " +
                             "(${LimitesReserva.duracionTexto(
                                 LimitesReserva.MIN_CLASES_POR_RESERVA, minutosPorClase
-                            )}) y máximo " +
-                            "${LimitesReserva.MAX_CLASES_POR_DIA} en un día " +
-                            "(${LimitesReserva.duracionTexto(
-                                LimitesReserva.MAX_CLASES_POR_DIA, minutosPorClase
-                            )}), y puede tener reservas en máximo " +
-                            "${LimitesReserva.MAX_DIAS_CON_RESERVA} días a la vez. " +
-                            "Un día sin franjas es día libre.",
+                            )}), y puede apartar todas las que quepan en la " +
+                            "franja y en su paquete. Un día sin franjas es día libre.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

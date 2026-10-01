@@ -766,6 +766,9 @@ h2.seccion::after {
 
 .celda.vacio { cursor: default; }
 
+/* Días del mes anterior o siguiente que rellenan la cuadrícula. */
+.celda.otro-mes:not(.escogido) { opacity: 0.45; }
+
 /* Encabezado de las horas del día escogido. */
 .dia-elegido {
   display: flex;
@@ -886,6 +889,120 @@ button.cancelar:disabled {
   border-color: var(--borde);
   cursor: not-allowed;
 }
+
+/* Reserva o cancelación que espera la respuesta del instructor. */
+.clase-agendada.pendiente {
+  background: var(--aviso-bg);
+  border-color: var(--aviso-bd);
+  border-left-color: var(--aviso-tx);
+}
+
+.clase-agendada.pendiente .cuando,
+.clase-agendada.pendiente .duracion { color: var(--aviso-tx); }
+
+.pildora {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--aviso-tx);
+  background: var(--superficie);
+  border: 1px solid var(--aviso-bd);
+  border-radius: var(--r-full);
+}
+
+/* Motivo y confirmación al pedir cancelar, debajo de la clase. */
+.panel-cancelar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--ok-bd);
+}
+
+.panel-cancelar p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--texto-suave);
+}
+
+.panel-cancelar input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+}
+
+.panel-cancelar .acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.panel-cancelar .acciones button { flex: 1 1 120px; margin: 0; }
+
+/* Hora que ya pidió: se ve, pero no se puede volver a pedir. */
+.bloque.pedido {
+  background: var(--aviso-bg);
+  border-color: var(--aviso-bd);
+  cursor: default;
+}
+
+.bloque.pedido:hover { transform: none; box-shadow: var(--sombra-baja); }
+.bloque.pedido .tipo { color: var(--aviso-tx); }
+
+/* Historial */
+#historial { margin-top: 22px; }
+
+.contadores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.contador {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--borde);
+  background: var(--superficie-2);
+}
+
+.contador strong { font-size: 22px; letter-spacing: -0.02em; }
+.contador span { font-size: 12px; color: var(--texto-suave); }
+.contador.ok strong { color: var(--ok-tx); }
+.contador.err strong { color: var(--err-tx); }
+
+.fila-historial {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--ok-tx);
+  border-radius: var(--r-md);
+  background: var(--superficie);
+}
+
+.fila-historial.cancelada { border-left-color: var(--err-tx); }
+
+.fila-historial .cuando {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.fila-historial .duracion { font-size: 12px; color: var(--texto-suave); }
+.fila-historial.cancelada .duracion { color: var(--err-tx); }
+.fila-historial .motivo { font-size: 12px; color: var(--texto-suave); font-style: italic; }
 
 /* Puntos de "Cargando horarios…" */
 .cargando-puntos::after {

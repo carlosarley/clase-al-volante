@@ -398,7 +398,7 @@ internal fun SesionHistorialCard(detalle: SesionConDetalle) {
                 Text(fmt.format(Date(s.fechaInicio)), fontWeight = FontWeight.SemiBold)
                 val emoji = if (s.tipoClase ==
                     com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo.MOTO) "🏍" else "🚗"
-                Text("$emoji ${s.tipoClase} · ${s.numeroClases} clase(s) · ${s.duracionMinutos} min")
+                Text("$emoji ${s.tipoClase} · ${s.numeroClases} clase(s) · ${com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva.duracionTexto(s.numeroClases, s.minutosPorClase)}")
                 detalle.vehiculo?.let { Text("Vehículo: ${it.placa} (${it.tipo})") }
                 Text(
                     "Estado: ${s.estado}",
@@ -408,6 +408,13 @@ internal fun SesionHistorialCard(detalle: SesionConDetalle) {
                         EstadoSesion.PROGRAMADA -> MaterialTheme.colorScheme.primary
                     }
                 )
+                if (s.estado == EstadoSesion.CANCELADA && s.motivoCancelacion.isNotBlank()) {
+                    Text(
+                        "Motivo: ${s.motivoCancelacion}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

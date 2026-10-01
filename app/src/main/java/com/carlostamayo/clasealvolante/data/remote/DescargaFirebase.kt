@@ -205,6 +205,7 @@ internal class DescargaFirebase(
                     .getOrDefault(TipoVehiculo.CARRO),
                 estado = runCatching { EstadoSesion.valueOf(estadoTxt) }
                     .getOrDefault(EstadoSesion.PROGRAMADA),
+                motivoCancelacion = (doc.getString("motivoCancelacion") ?: "").take(200),
                 // La ruta local solo existe en el dispositivo donde se tomó
                 // la foto; la del otro lado se descarga después de Drive.
                 fotoEvidenciaPath = previa?.fotoEvidenciaPath,

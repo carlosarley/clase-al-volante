@@ -19,6 +19,10 @@ import java.time.LocalDate
  * guarda como una lista de fechas ISO separadas por coma
  * ("2026-10-23,2026-10-24") y las fechas que ya pasaron se descartan al leer,
  * para que la lista no crezca para siempre.
+ *
+ * También guarda HORAS congeladas de un día puntual ("el jueves 8 de 1 a
+ * 1:59 p. m. no"): la hora 13 congela de 1:00 a 2:00. Mismo criterio que los
+ * días: solo se dejan de ofrecer en la web; lo agendado sigue en pie.
  */
 class PreferenciasDiasBloqueados(context: Context) {
 
@@ -29,6 +33,40 @@ class PreferenciasDiasBloqueados(context: Context) {
 
     /** Días congelados, de hoy en adelante. */
     val dias: StateFlow<Set<LocalDate>> = _dias
+
+    private val _horas = MutableStateFlow(leerHoras())
+
+    /** Horas congeladas por fecha (0–23, cada una de :00 a :59), de hoy en adelante. */
+    val horas: StateFlow<Map<LocalDate, Set<Int>>> = _horas
+
+    fun horasBloqueadas(): Map<LocalDate, Set<Int>> = _horas.value
+
+    /** Congela o descongela la [hora] de [fecha]. Devuelve true si quedó congelada. */
+    fun alternarHora(fecha: LocalDate, hora: Int): Boolean {
+        val actuales = _horas.value[fecha].orEmpty()
+        val queda = hora !in actuales
+        val nuevas = if (queda) actuales + hora else actuales - hora
+        guardarHoras(_horas.value + (fecha to nuevas))
+        return queda
+    }
+
+    private fun guardarHoras(nuevas: Map<LocalDate, Set<Int>>) {
+        val vigentes = horasVigentes(nuevas)
+        prefs.edit()
+            .putString(KEY_HORAS, horasATexto(vigentes))
+            .putLong(KEY_MARCA, System.currentTimeMillis())
+            .apply()
+        _horas.value = vigentes
+        alCambiar?.invoke()
+    }
+
+    private fun leerHoras(): Map<LocalDate, Set<Int>> =
+        horasVigentes(horasDeTexto(prefs.getString(KEY_HORAS, null).orEmpty()))
+
+    private fun horasVigentes(horas: Map<LocalDate, Set<Int>>): Map<LocalDate, Set<Int>> {
+        val hoy = LocalDate.now()
+        return horas.filter { (fecha, h) -> !fecha.isBefore(hoy) && h.isNotEmpty() }
+    }
 
     fun bloqueados(): Set<LocalDate> = _dias.value
 
@@ -79,14 +117,20 @@ class PreferenciasDiasBloqueados(context: Context) {
     /** Los días congelados vigentes, en el mismo texto que se guarda. */
     fun comoTexto(): String = aTexto(_dias.value)
 
+    /** Las horas congeladas vigentes, en el mismo texto que se guarda. */
+    fun horasComoTexto(): String = horasATexto(_horas.value)
+
     /** Pone lo que vino de la nube con su misma marca y sin avisar a [alCambiar]. */
-    fun aplicarDesdeNube(texto: String, marca: Long) {
+    fun aplicarDesdeNube(texto: String, marca: Long, textoHoras: String = "") {
         val fechas = soloVigentes(deTexto(texto))
+        val horas = horasVigentes(horasDeTexto(textoHoras))
         prefs.edit()
             .putString(KEY_DIAS, aTexto(fechas))
+            .putString(KEY_HORAS, horasATexto(horas))
             .putLong(KEY_MARCA, marca)
             .apply()
         _dias.value = fechas
+        _horas.value = horas
     }
 
     private fun aTexto(fechas: Set<LocalDate>): String =
@@ -113,9 +157,27 @@ class PreferenciasDiasBloqueados(context: Context) {
         return fechas.filterTo(mutableSetOf()) { !it.isBefore(hoy) }
     }
 
-    private companion object {
+    internal companion object {
         const val ARCHIVO = "dias_bloqueados"
         const val KEY_DIAS = "dias"
+        const val KEY_HORAS = "horas"
         const val KEY_MARCA = "actualizado_en"
+
+        /** {jueves 8 → [13, 14]} → "2026-10-08@13|14". Fechas separadas por coma. */
+        fun horasATexto(horas: Map<LocalDate, Set<Int>>): String =
+            horas.filterValues { it.isNotEmpty() }.toSortedMap()
+                .map { (fecha, h) -> "$fecha@" + h.sorted().joinToString("|") }
+                .joinToString(",")
+
+        /** Lo contrario de [horasATexto]. Lo que no se entienda se ignora. */
+        fun horasDeTexto(texto: String): Map<LocalDate, Set<Int>> =
+            texto.split(",").mapNotNull { parte ->
+                val fecha = runCatching { LocalDate.parse(parte.substringBefore('@').trim()) }
+                    .getOrNull() ?: return@mapNotNull null
+                val horas = parte.substringAfter('@', "").split("|")
+                    .mapNotNull { it.trim().toIntOrNull()?.takeIf { h -> h in 0..23 } }
+                    .toSet()
+                if (horas.isEmpty()) null else fecha to horas
+            }.toMap()
     }
 }

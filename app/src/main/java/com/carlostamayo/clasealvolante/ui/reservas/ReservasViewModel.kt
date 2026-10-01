@@ -60,7 +60,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.ResultadoAprobacion
-import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
+import com.carlostamayo.clasealvolante.data.repository.agruparSeguidas
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoDialogs
 import com.carlostamayo.clasealvolante.ui.contacto.ContactoLauncher
 import com.carlostamayo.clasealvolante.ui.contacto.rememberContactoLauncher
@@ -74,17 +74,6 @@ import kotlinx.coroutines.launch
 data class EligiendoAlumno(
     val reserva: ReservaPendiente,
     val candidatos: List<AlumnoEntity>
-)
-
-/**
- * Reserva que se pasa de los topes de la web (muchas clases el mismo día, o
- * clases apartadas en muchos días). No se bloquea: se le muestra el aviso al
- * instructor y, si dice que siga, se agenda igual.
- */
-data class ConfirmacionTope(
-    val reserva: ReservaPendiente,
-    val alumnoId: Long,
-    val mensaje: String
 )
 
 /** Petición de cancelación con los datos ya resueltos para mostrarla. */
@@ -103,9 +92,12 @@ class ReservasViewModel(
     private val alumnos: AlumnoRepository
 ) : ViewModel() {
 
-    /** Reservas de la clase más próxima a la más lejana. */
+    /**
+     * Reservas de la clase más próxima a la más lejana. Las seguidas de un
+     * mismo alumno (2 + 2 a continuación) salen como una sola de 4.
+     */
     val reservas = repo.observar().map { lista ->
-        lista.sortedWith(compareBy({ it.fecha }, { it.inicio }))
+        agruparSeguidas(lista).sortedWith(compareBy({ it.fecha }, { it.inicio }))
     }
 
     /**
@@ -178,24 +170,19 @@ class ReservasViewModel(
     var eligiendo by mutableStateOf<EligiendoAlumno?>(null)
         private set
 
-    /** No null mientras se le pregunta si agenda a pesar de pasarse del tope. */
-    var confirmandoTope by mutableStateOf<ConfirmacionTope?>(null)
-        private set
-
-    fun aprobar(
-        reserva: ReservaPendiente,
-        alumnoId: Long? = null,
-        forzarTopes: Boolean = false
-    ) {
+    fun aprobar(reserva: ReservaPendiente, alumnoId: Long? = null) {
         viewModelScope.launch {
-            when (val r = repo.aprobar(reserva, alumnoId, forzarTopes = forzarTopes)) {
+            when (val r = repo.aprobar(reserva, alumnoId)) {
                 is ResultadoAprobacion.Aprobada -> {
                     eligiendo = null
-                    confirmandoTope = null
-                    aviso = "Clase agendada para ${r.alumno.nombre}."
+                    aviso = if (r.totalClases > reserva.numeroClases) {
+                        "Se juntó con la clase que ya tenía: quedó una de " +
+                            "${r.totalClases} clases para ${r.alumno.nombre}."
+                    } else {
+                        "Clase agendada para ${r.alumno.nombre}."
+                    }
                 }
                 is ResultadoAprobacion.RequiereElegirAlumno -> {
-                    confirmandoTope = null
                     eligiendo = if (r.candidatos.isEmpty()) {
                         aviso = "Ese teléfono no está registrado. Inscribe " +
                             "primero al alumno y vuelve a aprobar."
@@ -206,46 +193,16 @@ class ReservasViewModel(
                 }
                 ResultadoAprobacion.HorarioOcupado -> {
                     eligiendo = null
-                    confirmandoTope = null
                     aviso = "Ya tienes otra clase a esa hora. Rechaza la " +
                         "reserva y coordina otro horario."
                 }
                 ResultadoAprobacion.SinVehiculoDisponible -> {
                     eligiendo = null
-                    confirmandoTope = null
                     aviso = "Ese día no tienes vehículo libre de Pico y Placa " +
                         "para esa clase."
                 }
-                // Los topes solo advierten: el instructor decide si agenda.
-                is ResultadoAprobacion.LimiteClasesPorDia -> {
-                    eligiendo = null
-                    confirmandoTope = ConfirmacionTope(
-                        reserva = reserva,
-                        alumnoId = r.alumno.id,
-                        mensaje = "${r.alumno.nombre} ya tiene ${r.yaTiene} " +
-                            "clases programadas el " +
-                            FMT_DIA.format(reserva.fecha) + " y está pidiendo " +
-                            "${r.pide} más (${r.yaTiene + r.pide} en total ese " +
-                            "día; el tope de la web es " +
-                            "${LimitesReserva.MAX_CLASES_POR_DIA})."
-                    )
-                }
-                is ResultadoAprobacion.LimiteDias -> {
-                    eligiendo = null
-                    confirmandoTope = ConfirmacionTope(
-                        reserva = reserva,
-                        alumnoId = r.alumno.id,
-                        mensaje = "${r.alumno.nombre} ya tiene clases " +
-                            "apartadas en ${r.diasOcupados.size} días (" +
-                            r.diasOcupados.joinToString(", ") {
-                                FMT_DIA.format(it)
-                            } + "; el tope de la web es " +
-                            "${LimitesReserva.MAX_DIAS_CON_RESERVA})."
-                    )
-                }
                 is ResultadoAprobacion.Error -> {
                     eligiendo = null
-                    confirmandoTope = null
                     aviso = r.mensaje
                 }
             }
@@ -258,15 +215,6 @@ class ReservasViewModel(
             aviso = "Reserva rechazada."
         }
     }
-
-    /** "Agendar de todas formas": aprueba saltándose los topes del alumno. */
-    fun confirmarTope() {
-        val pendiente = confirmandoTope ?: return
-        confirmandoTope = null
-        aprobar(pendiente.reserva, pendiente.alumnoId, forzarTopes = true)
-    }
-
-    fun cerrarConfirmacionTope() { confirmandoTope = null }
 
     fun cerrarSelector() { eligiendo = null }
 
@@ -300,12 +248,6 @@ class ReservasViewModel(
         private val FMT_CANCELACION: java.time.format.DateTimeFormatter =
             java.time.format.DateTimeFormatter.ofPattern(
                 "EEE d 'de' MMMM, h:mm a", java.util.Locale("es", "CO")
-            )
-
-        /** "jue 17 de septiembre", para los avisos de tope. */
-        private val FMT_DIA: java.time.format.DateTimeFormatter =
-            java.time.format.DateTimeFormatter.ofPattern(
-                "EEE d 'de' MMMM", java.util.Locale("es", "CO")
             )
 
         fun factory(

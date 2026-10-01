@@ -134,6 +134,7 @@ class FirebaseSync(
             "ciudad" to sesion.ciudad,
             "tipoClase" to sesion.tipoClase.name,
             "estado" to sesion.estado.name,
+            "motivoCancelacion" to sesion.motivoCancelacion,
             "tieneEvidencia" to (sesion.fotoEvidenciaPath != null),
             "fotoEvidenciaDriveId" to sesion.fotoEvidenciaDriveId,
             "updatedAt" to sesion.updatedAt

@@ -4,7 +4,12 @@ import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
+import androidx.compose.foundation.layout.Column
+import com.carlostamayo.clasealvolante.ui.calendario.CabeceraDiaSeleccionado
+import com.carlostamayo.clasealvolante.ui.calendario.CongelarHorasDialog
+import com.carlostamayo.clasealvolante.ui.calendario.MesCalendario
 import com.carlostamayo.clasealvolante.ui.calendario.SemanaCalendario
+import com.carlostamayo.clasealvolante.ui.calendario.horasDelDia
 import com.carlostamayo.clasealvolante.ui.calendario.lunesDe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,6 +17,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,6 +53,61 @@ class CalendarioCapturasTest {
             onSemanaAnterior = {},
             onSemanaSiguiente = {},
             onSeleccionDia = {}
+        )
+    }
+
+    /** Septiembre de 2026 con los primeros días de octubre al final. */
+    @Test
+    fun mes() = capturar("calendario_mes") { mesConCabecera(horario) }
+
+    @Test
+    fun congelarHoras() = capturar("calendario_congelar_horas") {
+        val dia = LocalDate.of(2026, 9, 24)
+        CongelarHorasDialog(
+            titulo = "Jueves 24 de septiembre",
+            horas = horasDelDia(horario, dia),
+            congeladas = setOf(13, 14),
+            onAlternar = {},
+            onCerrar = {}
+        )
+    }
+}
+
+/** Mes y cabecera del día con dos horas congeladas, como en la pestaña Calendario. */
+@androidx.compose.runtime.Composable
+internal fun mesConCabecera(horario: HorarioSemanal) {
+    val dia = LocalDate.of(2026, 9, 24)
+    Column {
+        MesCalendario(
+            mesActual = YearMonth.of(2026, 9),
+            diaSeleccionado = dia,
+            diasConClases = setOf(dia, LocalDate.of(2026, 9, 30), LocalDate.of(2026, 10, 2)),
+            diasBloqueados = setOf(LocalDate.of(2026, 9, 26)),
+            onMesAnterior = {},
+            onMesSiguiente = {},
+            onSeleccionDia = {}
+        )
+        CabeceraDiaSeleccionado(
+            dia = dia,
+            nombreFestivo = null,
+            cantidadClases = 2,
+            bloqueado = false,
+            onAlternarBloqueo = {},
+            horasCongeladas = setOf(13, 14),
+            onCongelarHoras = {}
+        )
+    }
+}
+
+/** Lo mismo en un celular angosto, donde los botones tienen que bajar de línea. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w340dp-h1000dp-xxhdpi")
+class CalendarioAngostoCapturasTest {
+    @Test
+    fun mes() = capturar("calendario_mes_angosto") {
+        mesConCabecera(
+            HorarioSemanal(DayOfWeek.entries.associateWith { listOf(FranjaHoraria.de(6, 0, 13, 0)) })
         )
     }
 }

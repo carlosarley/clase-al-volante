@@ -19,7 +19,12 @@ data class AgendaGuardada(
     val minutosPorClase: Int,
     /** Tipo de vehículo (nombre del enum) → modo de oferta (nombre del enum). */
     val modos: Map<String, String>,
-    val actualizadoEn: Long
+    val actualizadoEn: Long,
+    /**
+     * Horas congeladas de días puntuales ("2026-10-08@13|14,…"). Opcional:
+     * las copias de antes no lo traen.
+     */
+    val horasCongeladas: String = ""
 ) {
     fun aMapa(): Map<String, Any> = mapOf(
         CAMPO_VERSION to VERSION,
@@ -28,7 +33,8 @@ data class AgendaGuardada(
         CAMPO_MARGEN to margenMinutos,
         CAMPO_MINUTOS to minutosPorClase,
         CAMPO_MODOS to modos,
-        CAMPO_ACTUALIZADO to actualizadoEn
+        CAMPO_ACTUALIZADO to actualizadoEn,
+        CAMPO_HORAS to horasCongeladas
     )
 
     companion object {
@@ -42,6 +48,7 @@ data class AgendaGuardada(
         private const val CAMPO_MINUTOS = "minutosPorClase"
         private const val CAMPO_MODOS = "modos"
         private const val CAMPO_ACTUALIZADO = "actualizadoEn"
+        private const val CAMPO_HORAS = "horasCongeladas"
 
         /**
          * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
@@ -62,7 +69,8 @@ data class AgendaGuardada(
                 modos = (mapa[CAMPO_MODOS] as? Map<*, *>).orEmpty()
                     .mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }
                     .toMap(),
-                actualizadoEn = actualizado
+                actualizadoEn = actualizado,
+                horasCongeladas = mapa[CAMPO_HORAS] as? String ?: ""
             )
         }
     }
