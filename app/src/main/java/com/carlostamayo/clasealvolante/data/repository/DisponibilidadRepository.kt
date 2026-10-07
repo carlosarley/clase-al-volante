@@ -83,7 +83,8 @@ class DisponibilidadRepository(
                 modoPorTipo = preferenciasHorario.obtenerModoPorTipo(),
                 diasBloqueados = preferenciasDiasBloqueados.bloqueados(),
                 horasBloqueadas = preferenciasDiasBloqueados.horasBloqueadas(),
-                minutosPorClase = preferenciasHorario.obtenerMinutosPorClase()
+                minutosPorClase = preferenciasHorario.obtenerMinutosPorClase(),
+                pasoInicioMinutos = preferenciasHorario.obtenerPasoInicioMinutos()
             )
         }.getOrElse {
             Log.w(TAG, "No se pudo calcular la disponibilidad", it)

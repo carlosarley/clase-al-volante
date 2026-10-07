@@ -937,6 +937,57 @@ button.cancelar:disabled {
   border-radius: var(--r-sm);
 }
 
+/* Cambio de hora: día y hora nuevos, con el mismo look que el motivo. */
+.panel-cancelar select {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+}
+
+.panel-cancelar label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+/* "Cambiar hora" y "Cancelar", uno encima del otro al lado de la clase. */
+.botones-clase {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+button.cambiar {
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--azul-oscuro);
+  background: var(--superficie);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+button.cambiar:hover { background: var(--azul-tenue); }
+
+button.cambiar:disabled {
+  color: var(--texto-tenue);
+  background: var(--superficie-2);
+  border-color: var(--borde);
+  cursor: not-allowed;
+}
+
 .panel-cancelar .acciones {
   display: flex;
   flex-wrap: wrap;

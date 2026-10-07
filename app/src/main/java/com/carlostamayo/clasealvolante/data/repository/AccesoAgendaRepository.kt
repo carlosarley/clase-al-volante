@@ -119,7 +119,13 @@ class AccesoAgendaRepository(
             .sortedBy { it.fechaInicio }
             .map { sesion ->
                 sesion.aMapaWeb(zona).apply {
-                    if (get("id") as String in cancelacionPedida) put("cancelacionPedida", true)
+                    val id = get("id") as String
+                    val cambio = cancelacionPedida[id]
+                    when {
+                        // Pidió cambiarla: la web muestra a qué hora.
+                        cambio != null -> put("cambioPedido", cambio)
+                        id in cancelacionPedida -> put("cancelacionPedida", true)
+                    }
                 }
             }
         // Las reservas sin aprobar también se le muestran, como pendientes.
@@ -195,19 +201,29 @@ class AccesoAgendaRepository(
             .sortedWith(compareBy({ it.fecha }, { it.inicio }))
     }
 
-    /** `sesionRef` de las clases con petición de cancelación sin resolver. */
+    /**
+     * Clases con petición sin resolver: `sesionRef` → `{fecha, inicio}` de la
+     * hora nueva si es un cambio de hora, o null si es una cancelación.
+     */
     private suspend fun cancelacionesPendientesDe(
         fs: FirebaseFirestore,
         token: String
-    ): Set<String> {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptySet()
+    ): Map<String, Map<String, String>?> {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptyMap()
         val snap = runCatching {
             fs.collection(CancelacionRepository.COLECCION)
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("token", token)
                 .get().await()
-        }.getOrElse { return emptySet() }
-        return snap.documents.mapNotNull { it.getString("sesionRef") }.toSet()
+        }.getOrElse { return emptyMap() }
+        return snap.documents.mapNotNull { doc ->
+            val ref = doc.getString("sesionRef") ?: return@mapNotNull null
+            val fecha = doc.getString("nuevaFecha")
+            val inicio = doc.getString("nuevoInicio")
+            ref to if (fecha != null && inicio != null) {
+                mapOf("fecha" to fecha, "inicio" to inicio)
+            } else null
+        }.toMap()
     }
 
     /**

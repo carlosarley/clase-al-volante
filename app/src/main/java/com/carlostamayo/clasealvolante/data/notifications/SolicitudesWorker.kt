@@ -194,13 +194,21 @@ class SolicitudesWorker(
                     )?.nombre
                 }.getOrNull()
             } ?: "Un alumno"
+            // Las que traen hora nueva son cambios de hora, no cancelaciones.
+            val sonCambios = nuevas.all { !it.getString("nuevaFecha").isNullOrBlank() }
             notificar(
                 canal = CanalesNotificacion.CANCELACIONES,
                 notificacionId = NOTIFICACION_ID_CANCELACIONES,
-                titulo = "Piden cancelar una clase",
-                texto = if (nuevas.size == 1)
-                    "$nombre quiere cancelar su clase. Ábrela para aceptar o rechazar."
-                else "${nuevas.size} alumnos quieren cancelar clase. Ábrelas para revisarlas."
+                titulo = if (sonCambios) "Piden cambiar la hora de una clase"
+                else "Piden cancelar una clase",
+                texto = when {
+                    nuevas.size > 1 ->
+                        "${nuevas.size} alumnos quieren cancelar o cambiar clase. Ábrelas para revisarlas."
+                    sonCambios ->
+                        "$nombre quiere cambiar la hora de su clase. Ábrela para aprobar o dejarla igual."
+                    else ->
+                        "$nombre quiere cancelar su clase. Ábrela para aceptar o rechazar."
+                }
             )
         }
         prefs.edit().putStringSet(PREF_CANCELACIONES_AVISADAS, actuales).apply()

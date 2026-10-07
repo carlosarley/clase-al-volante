@@ -82,7 +82,9 @@ data class CancelacionConDetalle(
     val alumnoNombre: String,
     val cuando: String,
     /** Inicio de la clase en epoch millis; null si ya no está en la agenda. */
-    val inicioClase: Long?
+    val inicioClase: Long?,
+    /** Si pidió cambiarla: a qué día y hora ("Jue 9 de octubre, 10:30 a. m."). */
+    val nuevaHora: String? = null
 )
 
 class ReservasViewModel(
@@ -115,7 +117,12 @@ class ReservasViewModel(
                     alumnoNombre = cancelaciones.alumnoDe(peticion)?.nombre ?: "Un alumno",
                     cuando = sesion?.let { textoDeSesion(it) }
                         ?: "Esa clase ya no está en tu agenda",
-                    inicioClase = sesion?.fechaInicio
+                    inicioClase = sesion?.fechaInicio,
+                    nuevaHora = if (peticion.esCambio) {
+                        FMT_CANCELACION.format(
+                            peticion.nuevaFecha!!.atTime(peticion.nuevoInicio!!)
+                        ).replaceFirstChar { it.uppercase() }
+                    } else null
                 )
             }.sortedWith(compareBy(nullsLast()) { it.inicioClase })
         }
@@ -146,8 +153,27 @@ class ReservasViewModel(
                     }
                     "Clase cancelada. El cupo quedó libre."
                 }
+                is ResultadoCancelacion.Reprogramada -> {
+                    r.alumno?.let { alumno ->
+                        // Se reusa el recordatorio (respeta si está apagado):
+                        // ya dice el día y la hora nuevos.
+                        val recordatorio = mensajes.recordatorio(alumno.nombre, r.nueva)
+                        if (recordatorio.isNotBlank()) {
+                            contacto.whatsApp(
+                                alumno.telefono,
+                                "✅ Listo, tu clase quedó cambiada.\n\n$recordatorio"
+                            )
+                        }
+                    }
+                    "Clase cambiada a la hora nueva."
+                }
                 ResultadoCancelacion.ClaseNoEncontrada ->
                     "Esa clase ya no existía en tu agenda."
+                ResultadoCancelacion.HorarioOcupado ->
+                    "Ya tienes otra clase a esa hora. Déjala igual y coordina " +
+                        "otro horario con el alumno."
+                ResultadoCancelacion.SinVehiculoDisponible ->
+                    "Ese día no tienes vehículo libre de Pico y Placa para esa clase."
             }
         }
     }
@@ -155,7 +181,8 @@ class ReservasViewModel(
     fun rechazarCancelacion(peticion: CancelacionPendiente) {
         viewModelScope.launch {
             cancelaciones.rechazar(peticion)
-            aviso = "Petición descartada. La clase sigue en pie."
+            aviso = if (peticion.esCambio) "Petición descartada. La clase queda a la misma hora."
+            else "Petición descartada. La clase sigue en pie."
         }
     }
 

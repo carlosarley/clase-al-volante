@@ -109,6 +109,19 @@ data class HorarioSemanal(
         val OPCIONES_MINUTOS_POR_CLASE: List<Int> = listOf(30, 45, 60, 90)
 
         /**
+         * Cada cuántos minutos del reloj arranca una clase en la web: 30 =
+         * 10:00, 10:30, 11:00… y nunca 11:15. 0 = lo más pegado posible a la
+         * clase anterior (puede dar horas como 11:15).
+         */
+        const val PASO_INICIO_PREDETERMINADO = 30
+
+        /** Opciones que se ofrecen en "Agenda y horarios", en ese orden. */
+        val OPCIONES_PASO_INICIO: List<Int> = listOf(30, 60, 15, 0)
+
+        fun pasoInicioValido(minutos: Int): Int =
+            if (minutos in OPCIONES_PASO_INICIO) minutos else PASO_INICIO_PREDETERMINADO
+
+        /**
          * Reconstruye el horario desde el texto de [aTexto]. Los días o franjas
          * corruptos se ignoran en vez de tumbar la lectura: vale más un horario
          * incompleto que ninguno.

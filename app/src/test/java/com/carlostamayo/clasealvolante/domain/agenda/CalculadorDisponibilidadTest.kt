@@ -81,6 +81,61 @@ class CalculadorDisponibilidadTest {
         assertEquals(LocalTime.of(9, 30), slots.first().inicio)
     }
 
+    // -----------------------------------------------------------------
+    // Horas de inicio redondas
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `en punto y media solo ofrece arranques a las 00 y a las 30`() {
+        // 07:00–10:00 con clases de 45: 7:00, 7:30, 8:00, 8:30 (desde 8:30
+        // caben justo 2). Nunca 7:45.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 10, 0)),
+            pasoInicioMinutos = 30
+        )
+
+        assertEquals(
+            listOf(LocalTime.of(7, 0), LocalTime.of(7, 30), LocalTime.of(8, 0), LocalTime.of(8, 30)),
+            slots.map { it.inicio }
+        )
+    }
+
+    @Test
+    fun `en punto y media no ofrece 11 15 aunque la clase anterior termine ahi`() {
+        // Clase de 9:00 a 10:30 (2 de 45) + 45 de margen = libre a las 11:15.
+        // Sin redondear se ofrecería 11:15; redondeando, la primera es 11:30.
+        val franjas = listOf(FranjaHoraria.de(9, 0, 14, 0))
+        val sesiones = listOf(sesion(millis(jueves, 9, 0), clases = 2))
+
+        val libre = calcular(franjas = franjas, sesiones = sesiones, margenMinutos = 45)
+        assertEquals(LocalTime.of(11, 15), libre.first().inicio)
+
+        val redondo = calcular(
+            franjas = franjas, sesiones = sesiones, margenMinutos = 45, pasoInicioMinutos = 30
+        )
+        assertEquals(LocalTime.of(11, 30), redondo.first().inicio)
+        assertTrue(redondo.all { it.inicio.minute % 30 == 0 })
+    }
+
+    @Test
+    fun `solo en punto arranca en la primera hora redonda de la franja`() {
+        // La franja arranca a las 7:15: la primera hora en punto es las 8:00.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 15, 12, 0)),
+            pasoInicioMinutos = 60
+        )
+
+        assertEquals(LocalTime.of(8, 0), slots.first().inicio)
+        assertTrue(slots.all { it.inicio.minute == 0 })
+    }
+
+    @Test
+    fun `el paso de inicio desconocido cae al predeterminado`() {
+        assertEquals(30, HorarioSemanal.pasoInicioValido(7))
+        assertEquals(0, HorarioSemanal.pasoInicioValido(0))
+        assertEquals(60, HorarioSemanal.pasoInicioValido(60))
+    }
+
     @Test
     fun `una franja donde no cabe el minimo no ofrece nada`() {
         // 60 minutos: cabe una clase de 45, pero la reserva mínima son 2.
@@ -388,7 +443,8 @@ class CalculadorDisponibilidadTest {
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
         diasBloqueados: Set<LocalDate> = emptySet(),
         minutosPorClase: Int = 45,
-        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap()
+        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap(),
+        pasoInicioMinutos: Int = 0
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -403,7 +459,8 @@ class CalculadorDisponibilidadTest {
         modoPorTipo = modoPorTipo,
         diasBloqueados = diasBloqueados,
         horasBloqueadas = horasBloqueadas,
-        minutosPorClase = minutosPorClase
+        minutosPorClase = minutosPorClase,
+        pasoInicioMinutos = pasoInicioMinutos
     )
 
     private fun millis(fecha: LocalDate, hora: Int, minuto: Int): Long =

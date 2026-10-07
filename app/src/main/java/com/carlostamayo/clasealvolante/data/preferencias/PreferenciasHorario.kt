@@ -34,6 +34,10 @@ class PreferenciasHorario(context: Context) {
     private val _minutosPorClase = MutableStateFlow(leerMinutosPorClase())
     val minutosPorClase: StateFlow<Int> = _minutosPorClase
 
+    private val _pasoInicio = MutableStateFlow(leerPasoInicio())
+    /** Cada cuántos minutos del reloj arranca una clase en la web (0 = libre). */
+    val pasoInicioMinutos: StateFlow<Int> = _pasoInicio
+
     private val _modoPorTipo = MutableStateFlow(leerModos())
     val modoPorTipo: StateFlow<Map<TipoVehiculo, ModoOferta>> = _modoPorTipo
 
@@ -91,8 +95,10 @@ class PreferenciasHorario(context: Context) {
         margen: Int,
         minutosPorClase: Int,
         modos: Map<TipoVehiculo, ModoOferta>,
-        marca: Long
+        marca: Long,
+        pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO
     ) {
+        val pasoLimpio = HorarioSemanal.pasoInicioValido(pasoInicioMinutos)
         val margenLimpio = margen.coerceIn(0, MAX_MARGEN)
         val minutosLimpio = minutosPorClase.coerceIn(
             HorarioSemanal.MIN_MINUTOS_POR_CLASE,
@@ -103,13 +109,24 @@ class PreferenciasHorario(context: Context) {
             putString(KEY_HORARIO, horario.aTexto())
             putInt(KEY_MARGEN, margenLimpio)
             putInt(KEY_MINUTOS_POR_CLASE, minutosLimpio)
+            putInt(KEY_PASO_INICIO, pasoLimpio)
             todosLosModos.forEach { (tipo, modo) -> putString(claveModo(tipo), modo.name) }
             putLong(KEY_MARCA, marca)
         }.apply()
         _horario.value = horario
         _margenMinutos.value = margenLimpio
         _minutosPorClase.value = minutosLimpio
+        _pasoInicio.value = pasoLimpio
         _modoPorTipo.value = todosLosModos
+    }
+
+    fun obtenerPasoInicioMinutos(): Int = _pasoInicio.value
+
+    fun guardarPasoInicioMinutos(minutos: Int) {
+        val limpio = HorarioSemanal.pasoInicioValido(minutos)
+        prefs.edit().putInt(KEY_PASO_INICIO, limpio).apply()
+        _pasoInicio.value = limpio
+        marcarCambio()
     }
 
     private fun marcarCambio() {
@@ -171,6 +188,10 @@ class PreferenciasHorario(context: Context) {
         .getInt(KEY_MINUTOS_POR_CLASE, HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO)
         .coerceIn(HorarioSemanal.MIN_MINUTOS_POR_CLASE, HorarioSemanal.MAX_MINUTOS_POR_CLASE)
 
+    private fun leerPasoInicio(): Int = HorarioSemanal.pasoInicioValido(
+        prefs.getInt(KEY_PASO_INICIO, HorarioSemanal.PASO_INICIO_PREDETERMINADO)
+    )
+
     private fun leerModos():Map<TipoVehiculo, ModoOferta> =
         TipoVehiculo.entries.associateWith { tipo ->
             val guardado = prefs.getString(claveModo(tipo), null)
@@ -185,10 +206,11 @@ class PreferenciasHorario(context: Context) {
         private const val KEY_HORARIO = "horario_semanal"
         private const val KEY_MARGEN = "margen_minutos"
         private const val KEY_MINUTOS_POR_CLASE = "minutos_por_clase"
+        private const val KEY_PASO_INICIO = "paso_inicio_minutos"
         private const val KEY_MARCA = "agenda_actualizada_en"
         private const val KEY_DUENO = "agenda_dueno"
         private val TODAS_LAS_CLAVES = listOf(
-            KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE,
+            KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE, KEY_PASO_INICIO,
             "modo_oferta_${TipoVehiculo.CARRO.name}", "modo_oferta_${TipoVehiculo.MOTO.name}"
         )
 

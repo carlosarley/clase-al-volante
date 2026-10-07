@@ -78,7 +78,12 @@ object CalculadorDisponibilidad {
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
         maxClasesPorReserva: Int = LimitesReserva.MAX_CLASES_POR_RESERVA,
         /** Duración de cada clase nueva (la que configuró el instructor). */
-        minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
+        minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO,
+        /**
+         * Cada cuántos minutos del reloj puede arrancar una clase (30 = solo
+         * a las :00 y :30). 0 = sin redondear: se ofrece lo más pegado posible.
+         */
+        pasoInicioMinutos: Int = 0
     ): List<SlotDisponible> {
         if (vehiculos.isEmpty() || horario.estaVacio() || minutosPorClase <= 0) {
             return emptyList()
@@ -108,7 +113,12 @@ object CalculadorDisponibilidad {
             if (vehiculoPorTipo.isEmpty()) continue
 
             for (franja in franjas) {
-                for (inicio in arranquesPosibles(fecha, franja, ocupadas, zona, minutosPorClase)) {
+                val arranques = if (pasoInicioMinutos > 0) {
+                    arranquesEnPunto(franja, minutosPorClase, pasoInicioMinutos)
+                } else {
+                    arranquesPosibles(fecha, franja, ocupadas, zona, minutosPorClase)
+                }
+                for (inicio in arranques) {
                     val inicioMillis = millisDe(fecha, inicio, zona)
                     if (inicioMillis < noAntesDe) continue
 
@@ -181,6 +191,30 @@ object CalculadorDisponibilidad {
             }
         }
         return candidatos.toList()
+    }
+
+    /**
+     * Arranques alineados al reloj: con [paso] 30 solo 7:00, 7:30, 8:00…
+     * aunque la franja arranque a las 7:15 o la clase anterior termine a las
+     * 11:15. Hay instructores que prefieren horas redondas aunque se pierda
+     * un rato entre clase y clase.
+     */
+    private fun arranquesEnPunto(
+        franja: FranjaHoraria,
+        duracionClase: Int,
+        paso: Int
+    ): List<LocalTime> {
+        val inicioMin = franja.inicio.toSecondOfDay() / 60
+        // Primera marca del reloj que no cae antes del inicio de la franja.
+        var minuto = (inicioMin + paso - 1) / paso * paso
+        val resultado = mutableListOf<LocalTime>()
+        while (minuto < 24 * 60) {
+            val hora = LocalTime.of(minuto / 60, minuto % 60)
+            if (!cabeUnaClase(hora, franja, duracionClase)) break
+            resultado += hora
+            minuto += paso
+        }
+        return resultado
     }
 
     /**

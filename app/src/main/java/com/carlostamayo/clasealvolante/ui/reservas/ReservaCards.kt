@@ -73,10 +73,12 @@ internal fun CancelacionCard(
     onAceptar: () -> Unit,
     onRechazar: () -> Unit
 ) {
+    val cambio = detalle.nuevaHora
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
+            containerColor = if (cambio != null) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.errorContainer
         )
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -85,11 +87,30 @@ internal fun CancelacionCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Text(
-                detalle.cuando,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            if (cambio != null) {
+                Text(
+                    "Quiere cambiar la hora de su clase",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Text(
+                    "De: ${detalle.cuando}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    "A: $cambio",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Text(
+                    detalle.cuando,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             if (detalle.peticion.motivo.isNotBlank()) {
                 Text(
                     "Motivo: ${detalle.peticion.motivo}",
@@ -98,9 +119,14 @@ internal fun CancelacionCard(
                 )
             }
             Text(
-                "Si aceptas, la clase queda cancelada y el cupo se libera. " +
-                    "Si el aviso llegó tarde según tus términos, descártala y " +
-                    "cóbrale la clase.",
+                if (cambio != null) {
+                    "Si apruebas, la clase se mueve a la hora nueva y el cupo " +
+                        "de antes queda libre. Si no te sirve, déjala igual."
+                } else {
+                    "Si aceptas, la clase queda cancelada y el cupo se libera. " +
+                        "Si el aviso llegó tarde según tus términos, descártala y " +
+                        "cóbrale la clase."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -110,12 +136,17 @@ internal fun CancelacionCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             ) {
                 OutlinedButton(onClick = onRechazar, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Close, contentDescription = null)
-                    Text(" Descartar")
+                    // Sin ícono en el cambio: a 340dp "Dejarla igual" no cabe
+                    // con él y el botón queda más alto que el de al lado.
+                    if (cambio == null) Icon(Icons.Rounded.Close, contentDescription = null)
+                    Text(
+                        if (cambio != null) "Dejarla igual" else " Descartar",
+                        maxLines = 1
+                    )
                 }
                 Button(onClick = onAceptar, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Check, contentDescription = null)
-                    Text(" Cancelar clase")
+                    Text(if (cambio != null) " Aprobar" else " Cancelar clase")
                 }
             }
         }

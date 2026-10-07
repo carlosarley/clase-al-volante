@@ -97,6 +97,7 @@ fun HorarioScreen(
     val margen by preferencias.margenMinutos.collectAsState()
     val minutosPorClase by preferencias.minutosPorClase.collectAsState()
     val modoPorTipo by preferencias.modoPorTipo.collectAsState()
+    val pasoInicio by preferencias.pasoInicioMinutos.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -109,7 +110,7 @@ fun HorarioScreen(
     // resultado puede variar.
     var slots by remember { mutableStateOf<List<SlotDisponible>>(emptyList()) }
     var calculando by remember { mutableStateOf(true) }
-    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo) {
+    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo, pasoInicio) {
         calculando = true
         slots = disponibilidad.calcular()
         calculando = false
@@ -231,6 +232,13 @@ fun HorarioScreen(
                             accion = { preferencias.guardarMinutosPorClase(opcion) },
                             mensaje = "Duración actualizada: clases de ${etiquetaDuracion(opcion)}"
                         )
+                    },
+                    pasoInicio = pasoInicio,
+                    onPasoInicio = { opcion ->
+                        guardarYPublicar(
+                            accion = { preferencias.guardarPasoInicioMinutos(opcion) },
+                            mensaje = "Listo: ${etiquetaPasoInicio(opcion).lowercase()}"
+                        )
                     }
                 )
             }
@@ -255,7 +263,9 @@ internal fun PestanaHorarios(
     onEliminarFranja: (DayOfWeek, FranjaHoraria) -> Unit,
     onCopiar: (DayOfWeek) -> Unit,
     onMargen: (Int) -> Unit,
-    onMinutosPorClase: (Int) -> Unit
+    onMinutosPorClase: (Int) -> Unit,
+    pasoInicio: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
+    onPasoInicio: (Int) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -352,6 +362,41 @@ internal fun PestanaHorarios(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
+                    Text("Horas de inicio", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "A qué horas puede arrancar una clase que el alumno " +
+                            "aparta desde su link. Cuando agendas tú, puedes " +
+                            "poner la hora que quieras.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        HorarioSemanal.OPCIONES_PASO_INICIO.forEach { opcion ->
+                            FilterChip(
+                                selected = opcion == pasoInicio,
+                                onClick = { if (opcion != pasoInicio) onPasoInicio(opcion) },
+                                label = { Text(etiquetaPasoInicio(opcion)) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        ejemploPasoInicio(pasoInicio),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
                     Text("Margen entre alumnos", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -361,7 +406,10 @@ internal fun PestanaHorarios(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         PreferenciasHorario.OPCIONES_MARGEN.forEach { opcion ->
                             FilterChip(
                                 selected = opcion == margen,
@@ -390,6 +438,22 @@ internal fun PestanaHorarios(
             )
         }
     }
+}
+
+internal fun etiquetaPasoInicio(minutos: Int): String = when (minutos) {
+    0 -> "Lo más pegado posible"
+    60 -> "Solo en punto"
+    30 -> "En punto y media"
+    else -> "Cada $minutos min"
+}
+
+/** Qué va a ver el alumno con cada opción. */
+internal fun ejemploPasoInicio(minutos: Int): String = when (minutos) {
+    0 -> "Ejemplo: si una clase termina a las 11:15, la siguiente se ofrece " +
+        "desde las 11:15 (más el margen). No se pierde ni un minuto."
+    60 -> "El alumno solo ve 10:00, 11:00, 12:00…"
+    30 -> "El alumno ve 10:00, 10:30, 11:00, 11:30… nunca 11:15."
+    else -> "El alumno ve 10:00, 10:15, 10:30, 10:45…"
 }
 
 internal fun etiquetaModo(modo: ModoOferta): String = when (modo) {

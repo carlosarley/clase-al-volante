@@ -67,8 +67,13 @@ const btnVolver    = document.getElementById("volver");
 
 /** Slot que el alumno escogió. Null mientras esté en el paso 1. */
 let seleccion = null;
-/** Días publicados por el instructor, tal cual vienen de Firestore. */
+/** Días publicados por el instructor, ya filtrados para apartar clase nueva. */
 let dias = [];
+/**
+ * Los mismos días sin filtrar por saldo: para cambiar la hora de una clase
+ * que ya tiene no importa cuántas le queden del paquete.
+ */
+let diasPublicados = [];
 /** Filtro activo: "TODOS" | "CARRO" | "MOTO". */
 let tipoFiltro = "TODOS";
 /** Día escogido en el calendario ("YYYY-MM-DD"), o null si no hay ninguno. */
@@ -201,12 +206,21 @@ async function cargarDisponibilidad() {
   leerConfig(snap);
   pintarSaldo();
   pintarReglaTopes();
-  // Las pendientes muestran su duración, que depende de la configuración.
-  pintarMisClases();
 
   // Descartamos los días que ya pasaron: el instructor pudo no abrir la app en
   // varios días y el documento quedarse viejo.
   const hoy = claveDeHoy();
+  diasPublicados = (snap.get("dias") || [])
+    .filter((d) => typeof d?.fecha === "string" && d.fecha >= hoy)
+    .map((d) => ({
+      fecha: d.fecha,
+      slots: (Array.isArray(d.slots) ? d.slots : [])
+        .filter((s) => typeof s?.inicio === "string" && acceso.tipos.includes(s.tipo))
+    }));
+  // Las pendientes muestran su duración, que depende de la configuración, y
+  // el botón "Cambiar hora" necesita los horarios libres.
+  pintarMisClases();
+
   dias = (snap.get("dias") || [])
     .filter((d) => typeof d?.fecha === "string" && d.fecha >= hoy)
     // Solo las categorías que el instructor le asignó a ESTE alumno: uno
@@ -537,8 +551,17 @@ function filaClase(clase) {
 
   fila.appendChild(detalle);
 
-  // Si ya pidió cancelarla, no se le deja pedirlo otra vez: se le dice que
-  // está esperando la respuesta del instructor.
+  // Si ya pidió cambiarla o cancelarla, no se le deja pedir otra cosa: se le
+  // dice que está esperando la respuesta del instructor.
+  const cambio = cambioPedido(clase);
+  if (cambio) {
+    fila.classList.add("pendiente");
+    detalle.appendChild(pildora(
+      "⏳ Pediste pasarla al " + textoDia(cambio.fecha) + " a las " +
+      textoHora(cambio.inicio) + ". Esperando a que tu instructor la apruebe"
+    ));
+    return fila;
+  }
   if (cancelacionYaPedida(clase)) {
     fila.classList.add("pendiente");
     detalle.appendChild(
@@ -547,12 +570,23 @@ function filaClase(clase) {
     return fila;
   }
 
+  const botones = document.createElement("div");
+  botones.className = "botones-clase";
+
+  const cambiar = document.createElement("button");
+  cambiar.type = "button";
+  cambiar.className = "cambiar";
+  cambiar.textContent = "Cambiar hora";
+  cambiar.addEventListener("click", () => abrirCambio(clase, fila, detalle, botones));
+  botones.appendChild(cambiar);
+
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "cancelar";
   boton.textContent = "Cancelar";
-  boton.addEventListener("click", () => abrirCancelacion(clase, fila, detalle, boton));
-  fila.appendChild(boton);
+  boton.addEventListener("click", () => abrirCancelacion(clase, fila, detalle, botones));
+  botones.appendChild(boton);
+  fila.appendChild(botones);
 
   return fila;
 }
@@ -560,6 +594,185 @@ function filaClase(clase) {
 function cancelacionYaPedida(clase) {
   const id = String(clase.id || "");
   return clase.cancelacionPedida === true || leerCancelaciones().includes(id);
+}
+
+/**
+ * La hora nueva que pidió para esa clase ({ fecha, inicio }), o null. La
+ * publica la app; mientras no lo haga, se recuerda la pedida desde aquí.
+ */
+function cambioPedido(clase) {
+  const publicado = clase.cambioPedido;
+  if (typeof publicado?.fecha === "string" && typeof publicado?.inicio === "string") {
+    return publicado;
+  }
+  const id = String(clase.id || "");
+  const local = leerCancelacionesGuardadas()
+    .find((c) => c.id === id && c.en > (acceso?.publicadoEn || 0));
+  return local?.cambio || null;
+}
+
+/**
+ * Horarios a los que se puede mover la clase: los publicados del mismo tipo
+ * donde quepa completa. Sale de lo que el instructor publicó, así que ya
+ * viene cruzado con su horario, su agenda y el Pico y Placa.
+ */
+function opcionesDeCambio(clase) {
+  const n = Number(clase.numeroClases) || 1;
+  const minutos = Number(clase.minutosPorClase) || 45;
+  const resultado = [];
+  for (const dia of diasPublicados) {
+    const horas = dia.slots
+      .filter((s) => s.tipo === clase.tipo)
+      .filter((s) => (Number(s.maxClases) || config.minClasesPorReserva) *
+        config.minutosPorClase >= n * minutos)
+      .filter((s) => !(dia.fecha === clase.fecha && s.inicio === clase.inicio))
+      .map((s) => s.inicio);
+    const unicas = [...new Set(horas)].sort();
+    if (unicas.length > 0) resultado.push({ fecha: dia.fecha, horas: unicas });
+  }
+  return resultado;
+}
+
+/**
+ * Despliega debajo de la clase un selector de día y hora para pedir moverla.
+ * Igual que la cancelación, es una PETICIÓN: el instructor la aprueba.
+ */
+function abrirCambio(clase, fila, detalle, botones) {
+  if (fila.querySelector(".panel-cancelar")) return;
+  const opciones = opcionesDeCambio(clase);
+
+  const panel = document.createElement("div");
+  panel.className = "panel-cancelar";
+
+  const volver = document.createElement("button");
+  volver.type = "button";
+  volver.className = "secundario";
+  volver.textContent = "Volver";
+  volver.addEventListener("click", () => {
+    panel.remove();
+    botones.hidden = false;
+  });
+
+  if (opciones.length === 0) {
+    const aviso = document.createElement("p");
+    aviso.textContent =
+      "Ahora mismo no hay otro horario libre donde quepa esta clase. " +
+      "Escríbele a tu instructor para coordinar.";
+    const acciones = document.createElement("div");
+    acciones.className = "acciones";
+    acciones.appendChild(volver);
+    panel.append(aviso, acciones);
+    botones.hidden = true;
+    detalle.appendChild(panel);
+    return;
+  }
+  botones.hidden = true;
+
+  const aviso = document.createElement("p");
+  aviso.textContent =
+    `Escoge la nueva hora. Recuerda avisar con mínimo ${config.anticipacionHoras} ` +
+    "horas de anticipación. Tu instructor revisa la petición y te confirma por WhatsApp.";
+  panel.appendChild(aviso);
+
+  const etiquetaDia = document.createElement("label");
+  etiquetaDia.textContent = "Día";
+  const selDia = document.createElement("select");
+  for (const o of opciones) {
+    const opt = document.createElement("option");
+    opt.value = o.fecha;
+    const dia = textoDia(o.fecha);
+    opt.textContent = dia.charAt(0).toUpperCase() + dia.slice(1);
+    selDia.appendChild(opt);
+  }
+  etiquetaDia.appendChild(selDia);
+
+  const etiquetaHora = document.createElement("label");
+  etiquetaHora.textContent = "Hora";
+  const selHora = document.createElement("select");
+  etiquetaHora.appendChild(selHora);
+
+  const n = Number(clase.numeroClases) || 1;
+  const minutos = Number(clase.minutosPorClase) || 45;
+  const llenarHoras = () => {
+    selHora.innerHTML = "";
+    const elegido = opciones.find((o) => o.fecha === selDia.value) || opciones[0];
+    for (const h of elegido.horas) {
+      const opt = document.createElement("option");
+      opt.value = h;
+      opt.textContent = rangoHora(h, n * minutos);
+      selHora.appendChild(opt);
+    }
+  };
+  selDia.addEventListener("change", llenarHoras);
+  llenarHoras();
+  panel.append(etiquetaDia, etiquetaHora);
+
+  const campo = document.createElement("input");
+  campo.type = "text";
+  campo.maxLength = 200;
+  campo.placeholder = "Motivo (opcional)";
+  campo.setAttribute("aria-label", "Motivo del cambio (opcional)");
+  panel.appendChild(campo);
+
+  const acciones = document.createElement("div");
+  acciones.className = "acciones";
+  const confirmar = document.createElement("button");
+  confirmar.type = "button";
+  confirmar.className = "cambiar";
+  confirmar.textContent = "Pedir cambio";
+  confirmar.addEventListener("click", () =>
+    pedirCambio(
+      clase,
+      { fecha: selDia.value, inicio: selHora.value },
+      campo.value.trim().slice(0, 200),
+      confirmar
+    )
+  );
+  acciones.append(volver, confirmar);
+  panel.appendChild(acciones);
+
+  detalle.appendChild(panel);
+  selDia.focus();
+}
+
+/**
+ * Manda la petición de cambio de hora. Usa el mismo documento que la
+ * cancelación (una sola petición por clase), con la hora nueva.
+ */
+async function pedirCambio(clase, nueva, motivo, boton) {
+  const sesionRef = String(clase.id || "");
+  if (!nueva.fecha || !nueva.inicio) return;
+  boton.disabled = true;
+  boton.textContent = "Enviando…";
+  const ref = doc(db, "cancelaciones_clase", `${token}_${sesionRef}`);
+  try {
+    await signInAnonymously(auth);
+    await setDoc(ref, {
+      ownerId,
+      token,
+      sesionRef,
+      motivo,
+      nuevaFecha: nueva.fecha,
+      nuevoInicio: nueva.inicio,
+      createdAt: serverTimestamp()
+    });
+    guardarCancelacion(sesionRef, nueva);
+    pintarMisClases();
+  } catch (e) {
+    console.error(e);
+    if (await existe(ref)) {
+      mostrarError(
+        "Ya habías pedido un cambio o una cancelación para esa clase. " +
+        "Espera a que tu instructor responda."
+      );
+      return;
+    }
+    boton.disabled = false;
+    boton.textContent = "Pedir cambio";
+    mostrarError(
+      "No pudimos enviar tu solicitud de cambio. Escríbele directamente a tu instructor."
+    );
+  }
 }
 
 /**
@@ -681,11 +894,12 @@ function leerCancelacionesGuardadas() {
   }
 }
 
-function guardarCancelacion(sesionRef) {
+/** [cambio] = { fecha, inicio } si fue un cambio de hora; null si fue cancelación. */
+function guardarCancelacion(sesionRef, cambio = null) {
   try {
     const lista = [
       ...leerCancelacionesGuardadas().filter((c) => c.id !== sesionRef),
-      { id: sesionRef, en: Date.now() }
+      cambio ? { id: sesionRef, en: Date.now(), cambio } : { id: sesionRef, en: Date.now() }
     ].slice(-20);
     localStorage.setItem("cancelaciones:" + token, JSON.stringify(lista));
   } catch {

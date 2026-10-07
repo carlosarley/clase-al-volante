@@ -251,6 +251,10 @@ service cloud.firestore {
     // menos de las horas pactadas.
     //
     // Id fijo "<token>_<sesionRef>": una sola petición por clase.
+    //
+    // Si trae `nuevaFecha` y `nuevoInicio` es una petición de CAMBIO de hora:
+    // al aprobarla la app mueve la clase (revalidando choque y Pico y Placa)
+    // en vez de cancelarla. Vienen los dos o ninguno.
     match /cancelaciones_clase/{peticionId} {
       allow get: if autenticado() && (resource == null
         || peticionId == resource.data.token + '_' + resource.data.sesionRef);
@@ -273,8 +277,15 @@ service cloud.firestore {
         && (!('motivo' in request.resource.data)
             || (request.resource.data.motivo is string
                 && request.resource.data.motivo.size() <= 200))
+        && (('nuevaFecha' in request.resource.data) == ('nuevoInicio' in request.resource.data))
+        && (!('nuevaFecha' in request.resource.data)
+            || (request.resource.data.nuevaFecha is string
+                && request.resource.data.nuevaFecha.matches('\\d{4}-\\d{2}-\\d{2}')
+                && request.resource.data.nuevoInicio is string
+                && request.resource.data.nuevoInicio.matches('\\d{2}:\\d{2}')))
         && request.resource.data.keys().hasOnly([
-          'ownerId', 'token', 'sesionRef', 'motivo', 'createdAt'
+          'ownerId', 'token', 'sesionRef', 'motivo', 'createdAt',
+          'nuevaFecha', 'nuevoInicio'
         ]);
       allow read, delete: if autenticado() && esDueno(resource.data);
       allow update: if false;

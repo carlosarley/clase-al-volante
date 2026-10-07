@@ -24,7 +24,9 @@ data class AgendaGuardada(
      * Horas congeladas de días puntuales ("2026-10-08@13|14,…"). Opcional:
      * las copias de antes no lo traen.
      */
-    val horasCongeladas: String = ""
+    val horasCongeladas: String = "",
+    /** [HorarioSemanal.OPCIONES_PASO_INICIO]. Las copias de antes no lo traen. */
+    val pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO
 ) {
     fun aMapa(): Map<String, Any> = mapOf(
         CAMPO_VERSION to VERSION,
@@ -34,7 +36,8 @@ data class AgendaGuardada(
         CAMPO_MINUTOS to minutosPorClase,
         CAMPO_MODOS to modos,
         CAMPO_ACTUALIZADO to actualizadoEn,
-        CAMPO_HORAS to horasCongeladas
+        CAMPO_HORAS to horasCongeladas,
+        CAMPO_PASO to pasoInicioMinutos
     )
 
     companion object {
@@ -49,6 +52,7 @@ data class AgendaGuardada(
         private const val CAMPO_MODOS = "modos"
         private const val CAMPO_ACTUALIZADO = "actualizadoEn"
         private const val CAMPO_HORAS = "horasCongeladas"
+        private const val CAMPO_PASO = "pasoInicioMinutos"
 
         /**
          * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
@@ -70,7 +74,11 @@ data class AgendaGuardada(
                     .mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }
                     .toMap(),
                 actualizadoEn = actualizado,
-                horasCongeladas = mapa[CAMPO_HORAS] as? String ?: ""
+                horasCongeladas = mapa[CAMPO_HORAS] as? String ?: "",
+                pasoInicioMinutos = HorarioSemanal.pasoInicioValido(
+                    (mapa[CAMPO_PASO] as? Number)?.toInt()
+                        ?: HorarioSemanal.PASO_INICIO_PREDETERMINADO
+                )
             )
         }
     }

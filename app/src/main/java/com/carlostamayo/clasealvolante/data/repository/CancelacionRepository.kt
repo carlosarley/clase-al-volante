@@ -2,8 +2,16 @@ package com.carlostamayo.clasealvolante.data.repository
 
 import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
+import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
+import com.carlostamayo.clasealvolante.domain.agenda.CalculadorDisponibilidad
+import com.carlostamayo.clasealvolante.domain.picoyplaca.PicoYPlacaValidator
+import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -27,18 +35,39 @@ data class CancelacionPendiente(
     /** `firebaseId` de la sesión, o "local-<id>" si aún no se había subido. */
     val sesionRef: String,
     val motivo: String,
-    val createdAt: Long
-)
+    val createdAt: Long,
+    /**
+     * Si el alumno pidió CAMBIAR la clase en vez de cancelarla: el día y la
+     * hora a la que la quiere mover. Null en una cancelación normal.
+     */
+    val nuevaFecha: LocalDate? = null,
+    val nuevoInicio: LocalTime? = null
+) {
+    val esCambio: Boolean get() = nuevaFecha != null && nuevoInicio != null
+}
 
-/** Desenlace de aceptar una petición de cancelación. */
+/** Desenlace de aceptar una petición de cancelación o de cambio de hora. */
 sealed interface ResultadoCancelacion {
     data class Cancelada(
         val alumno: AlumnoEntity?,
         val sesion: SesionEntity
     ) : ResultadoCancelacion
 
+    /** La clase quedó movida a la hora que pidió el alumno. */
+    data class Reprogramada(
+        val alumno: AlumnoEntity?,
+        val anterior: SesionEntity,
+        val nueva: SesionEntity
+    ) : ResultadoCancelacion
+
     /** La clase ya no existe (el instructor la borró o la cerró antes). */
     data object ClaseNoEncontrada : ResultadoCancelacion
+
+    /** Mientras esperaba, otra clase ocupó la hora nueva. La petición queda. */
+    data object HorarioOcupado : ResultadoCancelacion
+
+    /** Ese día no hay vehículo del tipo de la clase libre de Pico y Placa. */
+    data object SinVehiculoDisponible : ResultadoCancelacion
 }
 
 class CancelacionRepository(
@@ -47,7 +76,10 @@ class CancelacionRepository(
     private val sesionDao: SesionDao,
     private val alumnoDao: AlumnoDao,
     /** Para que la página del alumno deje de decir "esperando aprobación". */
-    private val accesoAgenda: AccesoAgendaRepository? = null
+    private val accesoAgenda: AccesoAgendaRepository? = null,
+    /** Para revalidar el Pico y Placa al mover una clase de día. */
+    private val vehiculoDao: VehiculoDao? = null,
+    private val preferenciasPicoYPlaca: PreferenciasPicoYPlaca? = null
 ) {
 
     /** Peticiones pendientes del instructor en sesión, de más reciente a más vieja. */
@@ -76,7 +108,15 @@ class CancelacionRepository(
                         sesionRef = sesionRef,
                         motivo = (doc.getString("motivo") ?: "").trim().take(200),
                         createdAt = doc.getTimestamp("createdAt")?.toDate()?.time
-                            ?: System.currentTimeMillis()
+                            ?: System.currentTimeMillis(),
+                        // Viene de una página pública: si algo no parsea, se
+                        // trata como cancelación normal en vez de reventar.
+                        nuevaFecha = runCatching {
+                            LocalDate.parse(doc.getString("nuevaFecha"))
+                        }.getOrNull(),
+                        nuevoInicio = runCatching {
+                            LocalTime.parse(doc.getString("nuevoInicio"))
+                        }.getOrNull()
                     )
                 }.sortedByDescending { it.createdAt }
                 trySend(items)
@@ -114,10 +154,58 @@ class CancelacionRepository(
                 return ResultadoCancelacion.ClaseNoEncontrada
             }
         val alumno = alumnoDao.porIdOnce(sesion.alumnoId)
+        if (peticion.esCambio) return reprogramar(peticion, sesion, alumno)
         sesionRepository.cancelar(sesion.id, peticion.motivo)
         borrar(peticion)
         runCatching { accesoAgenda?.refrescarClases(sesion.alumnoId) }
         return ResultadoCancelacion.Cancelada(alumno, sesion)
+    }
+
+    /**
+     * Mueve la clase a la hora que pidió el alumno. Se revalida todo en el
+     * momento de aprobar, igual que una reserva: mientras la petición
+     * esperaba pudo agendarse otra clase a esa hora o cambiar el vehículo.
+     * Si algo no cuadra, la petición se queda en la bandeja.
+     */
+    private suspend fun reprogramar(
+        peticion: CancelacionPendiente,
+        sesion: SesionEntity,
+        alumno: AlumnoEntity?
+    ): ResultadoCancelacion {
+        val fecha = peticion.nuevaFecha!!
+        val inicioMillis = CalculadorDisponibilidad.millisDe(
+            fecha, peticion.nuevoInicio!!, ZoneId.systemDefault()
+        )
+        val choque = sesionRepository.validarChoqueHorario(
+            fechaInicioMillis = inicioMillis,
+            numeroClases = sesion.numeroClases,
+            excluirId = sesion.id,
+            minutosPorClase = sesion.minutosPorClase
+        )
+        if (choque is ResultadoChoque.HayChoque) return ResultadoCancelacion.HorarioOcupado
+
+        // El vehículo de la clase puede tener Pico y Placa el día nuevo: se
+        // conserva si puede salir, si no se busca otro del mismo tipo.
+        var vehiculoId = sesion.vehiculoId
+        val vehiculos = vehiculoDao?.todosOnce()
+        val ciudad = preferenciasPicoYPlaca?.ciudad()
+        if (vehiculos != null && ciudad != null) {
+            val actual = vehiculos.firstOrNull { it.id == sesion.vehiculoId }
+            val puedeSalir = actual != null && PicoYPlacaValidator.validar(
+                actual.placa, fecha, ciudad, actual.tipo
+            ) is ResultadoPicoYPlaca.SinRestriccion
+            if (!puedeSalir) {
+                vehiculoId = CalculadorDisponibilidad.vehiculoLibreDePicoYPlaca(
+                    vehiculos, sesion.tipoClase, fecha, ciudad
+                )?.id ?: return ResultadoCancelacion.SinVehiculoDisponible
+            }
+        }
+
+        val nueva = sesion.copy(fechaInicio = inicioMillis, vehiculoId = vehiculoId)
+        sesionRepository.actualizar(nueva)
+        borrar(peticion)
+        runCatching { accesoAgenda?.refrescarClases(sesion.alumnoId) }
+        return ResultadoCancelacion.Reprogramada(alumno, sesion, nueva)
     }
 
     /**
