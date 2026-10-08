@@ -7,6 +7,7 @@ import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.domain.agenda.CalculadorDisponibilidad
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import com.carlostamayo.clasealvolante.domain.picoyplaca.PicoYPlacaValidator
 import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
 import java.time.LocalDate
@@ -41,7 +42,13 @@ data class CancelacionPendiente(
      * hora a la que la quiere mover. Null en una cancelación normal.
      */
     val nuevaFecha: LocalDate? = null,
-    val nuevoInicio: LocalTime? = null
+    val nuevoInicio: LocalTime? = null,
+    /**
+     * Si además pidió cambiar cuántas clases son (de 2 a 4, por ejemplo).
+     * Null = las mismas. Puede venir con la misma fecha y hora de la clase:
+     * entonces solo cambia la cantidad.
+     */
+    val nuevasClases: Int? = null
 ) {
     val esCambio: Boolean get() = nuevaFecha != null && nuevoInicio != null
 }
@@ -116,7 +123,9 @@ class CancelacionRepository(
                         }.getOrNull(),
                         nuevoInicio = runCatching {
                             LocalTime.parse(doc.getString("nuevoInicio"))
-                        }.getOrNull()
+                        }.getOrNull(),
+                        nuevasClases = doc.getLong("nuevasClases")?.toInt()
+                            ?.takeIf { it in 1..LimitesReserva.MAX_CLASES_POR_RESERVA }
                     )
                 }.sortedByDescending { it.createdAt }
                 trySend(items)
@@ -176,9 +185,10 @@ class CancelacionRepository(
         val inicioMillis = CalculadorDisponibilidad.millisDe(
             fecha, peticion.nuevoInicio!!, ZoneId.systemDefault()
         )
+        val numeroClases = peticion.nuevasClases ?: sesion.numeroClases
         val choque = sesionRepository.validarChoqueHorario(
             fechaInicioMillis = inicioMillis,
-            numeroClases = sesion.numeroClases,
+            numeroClases = numeroClases,
             excluirId = sesion.id,
             minutosPorClase = sesion.minutosPorClase
         )
@@ -201,7 +211,11 @@ class CancelacionRepository(
             }
         }
 
-        val nueva = sesion.copy(fechaInicio = inicioMillis, vehiculoId = vehiculoId)
+        val nueva = sesion.copy(
+            fechaInicio = inicioMillis,
+            vehiculoId = vehiculoId,
+            numeroClases = numeroClases
+        )
         sesionRepository.actualizar(nueva)
         borrar(peticion)
         runCatching { accesoAgenda?.refrescarClases(sesion.alumnoId) }

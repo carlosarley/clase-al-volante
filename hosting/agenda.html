@@ -49,6 +49,13 @@
       <!-- Paso 1: escoger el bloque -->
       <section id="paso-horarios" hidden>
         <h2 class="seccion">Apartar una clase nueva</h2>
+        <!-- Primero cuántas clases: solo se muestran las horas donde caben
+             sin dejarle al instructor un hueco perdido. Lo llena agenda.js. -->
+        <div id="filtro-clases-campo" class="campo" hidden>
+          <span class="etiqueta-campo">¿Cuántas clases seguidas quieres tomar?</span>
+          <div id="filtro-clases" class="chips" role="radiogroup"
+               aria-label="Cuántas clases seguidas"></div>
+        </div>
         <div id="filtro-tipo" class="chips" hidden>
           <button type="button" class="chip activo" data-tipo="TODOS">Todas</button>
           <button type="button" class="chip" data-tipo="CARRO">🚗 Carro</button>

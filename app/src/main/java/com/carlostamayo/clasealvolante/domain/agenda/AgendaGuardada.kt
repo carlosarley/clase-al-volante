@@ -2,7 +2,7 @@ package com.carlostamayo.clasealvolante.domain.agenda
 
 /**
  * La configuración de agenda del instructor tal como se respalda en la nube:
- * horario por día, días congelados, margen entre alumnos, duración de clase y
+ * horario por día, días y rangos congelados, mínimo de clases por reserva, margen entre alumnos, duración de clase y
  * cuándo se ofrece cada tipo. Va en el campo `agenda` de
  * `configuraciones/{uid}` para que sobreviva a reinstalar la app, borrar
  * datos o cambiar de celular.
@@ -26,7 +26,9 @@ data class AgendaGuardada(
      */
     val horasCongeladas: String = "",
     /** [HorarioSemanal.OPCIONES_PASO_INICIO]. Las copias de antes no lo traen. */
-    val pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO
+    val pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
+    /** [LimitesReserva.OPCIONES_MIN_CLASES]. Las copias de antes no lo traen. */
+    val minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
 ) {
     fun aMapa(): Map<String, Any> = mapOf(
         CAMPO_VERSION to VERSION,
@@ -37,7 +39,8 @@ data class AgendaGuardada(
         CAMPO_MODOS to modos,
         CAMPO_ACTUALIZADO to actualizadoEn,
         CAMPO_HORAS to horasCongeladas,
-        CAMPO_PASO to pasoInicioMinutos
+        CAMPO_PASO to pasoInicioMinutos,
+        CAMPO_MIN_CLASES to minClasesPorReserva
     )
 
     companion object {
@@ -53,6 +56,7 @@ data class AgendaGuardada(
         private const val CAMPO_ACTUALIZADO = "actualizadoEn"
         private const val CAMPO_HORAS = "horasCongeladas"
         private const val CAMPO_PASO = "pasoInicioMinutos"
+        private const val CAMPO_MIN_CLASES = "minClasesPorReserva"
 
         /**
          * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
@@ -78,6 +82,10 @@ data class AgendaGuardada(
                 pasoInicioMinutos = HorarioSemanal.pasoInicioValido(
                     (mapa[CAMPO_PASO] as? Number)?.toInt()
                         ?: HorarioSemanal.PASO_INICIO_PREDETERMINADO
+                ),
+                minClasesPorReserva = LimitesReserva.minClasesValido(
+                    (mapa[CAMPO_MIN_CLASES] as? Number)?.toInt()
+                        ?: LimitesReserva.MIN_CLASES_POR_RESERVA
                 )
             )
         }

@@ -140,6 +140,7 @@ class PantallaGrandeCapturasTest {
             dia = dia,
             ahora = Muestras.ahora,
             saludo = "Buenos días",
+            nombre = "Carlos Tamayo",
             ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(6, 7, 8, 9, 0),
             festivo = null,

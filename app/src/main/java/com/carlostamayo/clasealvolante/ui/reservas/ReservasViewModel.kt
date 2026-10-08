@@ -119,9 +119,11 @@ class ReservasViewModel(
                         ?: "Esa clase ya no está en tu agenda",
                     inicioClase = sesion?.fechaInicio,
                     nuevaHora = if (peticion.esCambio) {
+                        val clases = peticion.nuevasClases ?: sesion?.numeroClases
                         FMT_CANCELACION.format(
                             peticion.nuevaFecha!!.atTime(peticion.nuevoInicio!!)
-                        ).replaceFirstChar { it.uppercase() }
+                        ).replaceFirstChar { it.uppercase() } +
+                            (clases?.let { " · $it clases" } ?: "")
                     } else null
                 )
             }.sortedWith(compareBy(nullsLast()) { it.inicioClase })
@@ -165,7 +167,9 @@ class ReservasViewModel(
                             )
                         }
                     }
-                    "Clase cambiada a la hora nueva."
+                    if (r.nueva.fechaInicio == r.anterior.fechaInicio) {
+                        "Listo: la clase quedó de ${r.nueva.numeroClases} clases."
+                    } else "Clase cambiada a la hora nueva."
                 }
                 ResultadoCancelacion.ClaseNoEncontrada ->
                     "Esa clase ya no existía en tu agenda."

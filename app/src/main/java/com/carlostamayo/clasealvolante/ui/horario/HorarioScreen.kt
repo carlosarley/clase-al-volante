@@ -98,6 +98,7 @@ fun HorarioScreen(
     val minutosPorClase by preferencias.minutosPorClase.collectAsState()
     val modoPorTipo by preferencias.modoPorTipo.collectAsState()
     val pasoInicio by preferencias.pasoInicioMinutos.collectAsState()
+    val minClases by preferencias.minClasesPorReserva.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -110,7 +111,7 @@ fun HorarioScreen(
     // resultado puede variar.
     var slots by remember { mutableStateOf<List<SlotDisponible>>(emptyList()) }
     var calculando by remember { mutableStateOf(true) }
-    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo, pasoInicio) {
+    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo, pasoInicio, minClases) {
         calculando = true
         slots = disponibilidad.calcular()
         calculando = false
@@ -129,6 +130,7 @@ fun HorarioScreen(
         FranjaDialog(
             dia = estado.dia,
             minutosPorClase = minutosPorClase,
+            minClases = minClases,
             inicial = estado.original,
             onConfirmar = { franja ->
                 agregando = null
@@ -239,6 +241,13 @@ fun HorarioScreen(
                             accion = { preferencias.guardarPasoInicioMinutos(opcion) },
                             mensaje = "Listo: ${etiquetaPasoInicio(opcion).lowercase()}"
                         )
+                    },
+                    minClases = minClases,
+                    onMinClases = { opcion ->
+                        guardarYPublicar(
+                            accion = { preferencias.guardarMinClasesPorReserva(opcion) },
+                            mensaje = "Listo: mínimo ${etiquetaMinClases(opcion)} por reserva"
+                        )
                     }
                 )
             }
@@ -265,7 +274,9 @@ internal fun PestanaHorarios(
     onMargen: (Int) -> Unit,
     onMinutosPorClase: (Int) -> Unit,
     pasoInicio: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
-    onPasoInicio: (Int) -> Unit = {}
+    onPasoInicio: (Int) -> Unit = {},
+    minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
+    onMinClases: (Int) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -283,12 +294,11 @@ internal fun PestanaHorarios(
                     Text(
                         "Dentro de cada franja se ofrecen clases de " +
                             "$minutosPorClase minutos. Un alumno " +
-                            "aparta mínimo ${LimitesReserva.MIN_CLASES_POR_RESERVA} " +
-                            "clases seguidas " +
-                            "(${LimitesReserva.duracionTexto(
-                                LimitesReserva.MIN_CLASES_POR_RESERVA, minutosPorClase
-                            )}), y puede apartar todas las que quepan en la " +
-                            "franja y en su paquete. Un día sin franjas es día libre.",
+                            "aparta mínimo ${etiquetaMinClases(minClases)} " +
+                            "(${LimitesReserva.duracionTexto(minClases, minutosPorClase)}), " +
+                            "y puede apartar todas las que quepan en la " +
+                            "franja y en su paquete, sin dejarte huecos donde no " +
+                            "quepa otra reserva. Un día sin franjas es día libre.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -355,6 +365,44 @@ internal fun PestanaHorarios(
                     )
                     Spacer(Modifier.height(10.dp))
                     SelectorDuracionClase(minutosPorClase, onMinutosPorClase)
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Mínimo de clases por reserva", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Lo menos que un alumno puede apartar desde su link. " +
+                            "Tampoco se le ofrecen horas que te dejen un hueco " +
+                            "más corto que esto entre dos clases. Cuando agendas " +
+                            "tú, puedes poner las que quieras.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LimitesReserva.OPCIONES_MIN_CLASES.forEach { opcion ->
+                            FilterChip(
+                                selected = opcion == minClases,
+                                onClick = { if (opcion != minClases) onMinClases(opcion) },
+                                label = { Text(etiquetaMinClases(opcion)) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Con ${etiquetaMinClases(minClases)} de ${etiquetaDuracion(minutosPorClase)}: " +
+                            "la reserva más corta es de " +
+                            "${LimitesReserva.duracionTexto(minClases, minutosPorClase)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -440,6 +488,10 @@ internal fun PestanaHorarios(
     }
 }
 
+/** 1 → "1 clase", 2 → "2 clases". */
+internal fun etiquetaMinClases(clases: Int): String =
+    if (clases == 1) "1 clase" else "$clases clases"
+
 internal fun etiquetaPasoInicio(minutos: Int): String = when (minutos) {
     0 -> "Lo más pegado posible"
     60 -> "Solo en punto"
@@ -451,8 +503,10 @@ internal fun etiquetaPasoInicio(minutos: Int): String = when (minutos) {
 internal fun ejemploPasoInicio(minutos: Int): String = when (minutos) {
     0 -> "Ejemplo: si una clase termina a las 11:15, la siguiente se ofrece " +
         "desde las 11:15 (más el margen). No se pierde ni un minuto."
-    60 -> "El alumno solo ve 10:00, 11:00, 12:00…"
-    30 -> "El alumno ve 10:00, 10:30, 11:00, 11:30… nunca 11:15."
+    60 -> "El alumno solo ve 10:00, 11:00, 12:00… y, si una clase termina " +
+        "a las 10:15, también 10:15 para no perder ese rato."
+    30 -> "El alumno ve 10:00, 10:30, 11:00, 11:30… y, si una clase termina " +
+        "a las 10:15, también 10:15 para no perder ese rato."
     else -> "El alumno ve 10:00, 10:15, 10:30, 10:45…"
 }
 

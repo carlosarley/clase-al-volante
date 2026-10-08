@@ -225,9 +225,9 @@ class ReservaRepository(
             fecha = fecha,
             inicio = inicio,
             numeroClases = (doc.getLong("numeroClases")
-                ?: LimitesReserva.MIN_CLASES_POR_RESERVA.toLong()).toInt()
+                ?: sesionRepository.minClasesPorReserva().toLong()).toInt()
                 .coerceIn(
-                    LimitesReserva.MIN_CLASES_POR_RESERVA,
+                    sesionRepository.minClasesPorReserva(),
                     LimitesReserva.MAX_CLASES_POR_RESERVA
                 ),
             tipoClase = tipo,

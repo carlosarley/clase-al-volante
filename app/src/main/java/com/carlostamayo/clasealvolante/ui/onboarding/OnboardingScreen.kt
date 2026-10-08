@@ -40,56 +40,76 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Una página de la bienvenida: dibujo arriba, título y texto corto abajo. */
+/** Una página de la bienvenida: escena arriba, título y texto corto abajo. */
 internal data class PaginaOnboarding(
     val etiqueta: String,
     val titulo: String,
     val texto: String,
+    /** Escena con el objeto del que habla la página y su mascota. */
     val ilustracion: @Composable () -> Unit
 )
 
+/*
+ * Cada página cuenta para qué sirve una parte de la app. Los nombres propios
+ * van con mayúscula solo al empezar la frase: "pico y placa", no "Pico y Placa"
+ * en la mitad del texto.
+ */
 internal val paginasOnboarding = listOf(
     PaginaOnboarding(
-        etiqueta = "Para instructores",
+        etiqueta = "Para instructores de conducción",
         titulo = "Tu trabajo, en orden",
-        texto = "Agenda, alumnos, pagos y Pico y Placa en un solo lugar.",
-        ilustracion = { IlustracionBienvenida() }
+        texto = "Clases, alumnos, pagos y pico y placa en un solo lugar, para que " +
+            "dediques tu tiempo a enseñar.",
+        ilustracion = { EscenaPresentacion() }
     ),
     PaginaOnboarding(
         etiqueta = "Calendario",
         titulo = "Organiza tus clases",
-        texto = "Agenda por alumno, vehículo y hora. Mueve o cancela con un toque.",
-        ilustracion = { IlustracionCalendario() }
+        texto = "Agenda cada clase con su alumno, vehículo y hora. Si algo cambia, " +
+            "la mueves o la cancelas con un toque.",
+        ilustracion = { EscenaCalendario() }
     ),
     PaginaOnboarding(
-        etiqueta = "Pico y Placa",
+        etiqueta = "Pico y placa",
         titulo = "Sal sin sorpresas",
-        texto = "Registra tu carro o moto en Cuenta y cada mañana sabes cuál puede salir.",
-        ilustracion = { IlustracionPicoYPlaca() }
+        texto = "Registra tu carro o moto y cada mañana sabrás si puede salir y " +
+            "qué placas tienen restricción en tu ciudad.",
+        ilustracion = { EscenaPicoYPlaca() }
     ),
     PaginaOnboarding(
-        etiqueta = "Ingresos",
-        titulo = "Cuánto llevas cobrado",
-        texto = "Anota cada pago y mira el total del mes.",
-        ilustracion = { IlustracionIngresos() }
+        etiqueta = "Evidencias",
+        titulo = "Prueba de cada clase",
+        texto = "Al terminar una clase tomas una foto con tu alumno. Queda guardada " +
+            "en tu Google Drive como evidencia de que la clase se dictó.",
+        ilustracion = { EscenaEvidencias() }
     ),
     PaginaOnboarding(
         etiqueta = "Alumnos",
         titulo = "Tus alumnos, a la mano",
-        texto = "Paquete, clases, pagos y contacto de cada uno.",
-        ilustracion = { IlustracionAlumno() }
+        texto = "Su paquete de clases, lo que han pagado, su historial y su " +
+            "contacto, todo en una sola ficha.",
+        ilustracion = { EscenaAlumnos() }
+    ),
+    PaginaOnboarding(
+        etiqueta = "Pagos",
+        titulo = "Cuánto llevas cobrado",
+        texto = "Anota cada pago y mira cuánto has recibido en el mes y quién " +
+            "todavía te debe.",
+        ilustracion = { EscenaPagos() }
+    ),
+    PaginaOnboarding(
+        etiqueta = "Reservas",
+        titulo = "Ellos apartan, tú apruebas",
+        texto = "Comparte tu enlace: tus alumnos ven tus horarios libres y piden " +
+            "su clase sin instalar nada.",
+        ilustracion = { EscenaReservas() }
     ),
     PaginaOnboarding(
         etiqueta = "Tu perfil",
         titulo = "Hazla tuya",
-        texto = "Elige un avatar o tómate una selfie: le quitamos el fondo y la ponemos en tu color.",
-        ilustracion = { IlustracionPerfil() }
-    ),
-    PaginaOnboarding(
-        etiqueta = "Tus alumnos reservan",
-        titulo = "Ellos apartan, tú apruebas",
-        texto = "Mándales su link: ven tus horarios libres sin instalar nada.",
-        ilustracion = { IlustracionAgendaAlumno() }
+        texto = "Elige un avatar o tómate una selfie: le quitamos el fondo y la " +
+            "ponemos en tu color.",
+        ilustracion = { EscenaPerfil() }
     )
 )
 
@@ -183,15 +203,7 @@ private fun Pagina(pagina: PaginaOnboarding) {
 /** Dibujo de alto fijo: así queda en el mismo sitio en todas las páginas. */
 @Composable
 private fun Dibujo(pagina: PaginaOnboarding, modifier: Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(250.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
-    ) { pagina.ilustracion() }
+    Box(modifier.fillMaxWidth().height(260.dp)) { pagina.ilustracion() }
 }
 
 /** Etiqueta, título y texto de mínimo 2 líneas, para que nada salte al deslizar. */

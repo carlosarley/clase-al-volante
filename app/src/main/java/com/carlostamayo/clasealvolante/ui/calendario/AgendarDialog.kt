@@ -13,8 +13,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -28,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,11 +52,12 @@ import com.carlostamayo.clasealvolante.ui.common.SeccionFormulario
 import com.carlostamayo.clasealvolante.ui.common.TonoAviso
 import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 
 private val formatoFecha = SimpleDateFormat("EEE dd MMM yyyy, hh:mm a", Locale("es", "CO"))
 
@@ -166,18 +164,30 @@ fun AgendarOEditarDialog(
     // Congelar un día es "no me lo ofrezcas más en la web"; agendar a mano ahí
     // sigue siendo decisión del instructor, así que solo se advierte.
     val diasBloqueados by vm.diasBloqueados.collectAsState()
+    // Puntos en el selector de día, para ver dónde ya hay clases.
+    val sesiones by vm.sesiones.collectAsState(initial = emptyList())
+    val diasConClases = remember(sesiones) {
+        sesiones.asSequence()
+            .filter { it.sesion.estado != EstadoSesion.CANCELADA }
+            .map {
+                Instant.ofEpochMilli(it.sesion.fechaInicio)
+                    .atZone(ZoneId.systemDefault()).toLocalDate()
+            }
+            .toSet()
+    }
     val diaCongelado = remember(diasBloqueados, fechaMillis) {
         Instant.ofEpochMilli(fechaMillis)
             .atZone(ZoneId.systemDefault()).toLocalDate() in diasBloqueados
     }
     // Igual con las horas congeladas: se avisa, no se impide.
-    val horasBloqueadas by vm.horasBloqueadas.collectAsState()
-    val pisaHoraCongelada = remember(horasBloqueadas, fechaMillis, numeroClases) {
+    val rangosCongelados by vm.rangosCongelados.collectAsState()
+    val pisaHoraCongelada = remember(rangosCongelados, fechaMillis, numeroClases) {
         val inicio = Instant.ofEpochMilli(fechaMillis).atZone(ZoneId.systemDefault())
         val fin = inicio.plusMinutes((numeroClases * minutosPorClase).toLong())
-        horasBloqueadas[inicio.toLocalDate()].orEmpty().any { h ->
-            val desde = inicio.toLocalDate().atTime(h, 0).atZone(inicio.zone)
-            inicio < desde.plusHours(1) && fin > desde
+        rangosCongelados[inicio.toLocalDate()].orEmpty().any { r ->
+            val desde = inicio.toLocalDate().atTime(r.inicio).atZone(inicio.zone)
+            val hasta = inicio.toLocalDate().atTime(r.fin).atZone(inicio.zone)
+            inicio < hasta && fin > desde
         }
     }
 
@@ -271,7 +281,9 @@ fun AgendarOEditarDialog(
         SeccionFormulario("Cuándo", Icons.Rounded.Schedule) {
             SelectorFechaHora(
                 fechaMillis = fechaMillis,
-                onCambio = { fechaMillis = it }
+                onCambio = { fechaMillis = it },
+                diasBloqueados = diasBloqueados,
+                diasConClases = diasConClases
             )
             ContadorFila(
                 etiqueta = "Clases seguidas",
@@ -344,8 +356,8 @@ fun AgendarOEditarDialog(
         avisosTopes.forEach { AvisoFormulario(it, TonoAviso.ADVERTENCIA) }
         if (diaCongelado) {
             AvisoFormulario(
-                "Ese día lo tienes congelado: no se ofrece en la web, pero " +
-                    "puedes agendar a mano.",
+                "Ese día lo tienes congelado. Puedes agendar esta clase a mano; " +
+                    "el resto del día sigue congelado en la web.",
                 TonoAviso.INFO,
                 simbolo = "❄"
             )
@@ -400,11 +412,66 @@ private fun ContadorFila(
     }
 }
 
+/**
+ * Escoge el día de la clase con el mismo calendario de la pestaña: trae la
+ * fila Lun–Dom (el DatePicker de Material no la mostraba) y deja ver los días
+ * congelados. Se pueden escoger igual: agendar a mano una clase urgente ahí
+ * no descongela el resto del día.
+ */
+@Composable
+internal fun SelectorDiaDialog(
+    inicial: LocalDate,
+    diasBloqueados: Set<LocalDate>,
+    diasConClases: Set<LocalDate>,
+    onElegir: (LocalDate) -> Unit,
+    onCancelar: () -> Unit
+) {
+    var elegido by remember(inicial) { mutableStateOf(inicial) }
+    var mesVisto by remember(inicial) { mutableStateOf(YearMonth.from(inicial)) }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Día de la clase") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MesCalendario(
+                    mesActual = mesVisto,
+                    diaSeleccionado = elegido,
+                    diasConClases = diasConClases,
+                    diasBloqueados = diasBloqueados,
+                    onMesAnterior = { mesVisto = mesVisto.minusMonths(1) },
+                    onMesSiguiente = { mesVisto = mesVisto.plusMonths(1) },
+                    onSeleccionDia = {
+                        elegido = it
+                        mesVisto = YearMonth.from(it)
+                    }
+                )
+                if (diasBloqueados.isNotEmpty()) {
+                    Text(
+                        "❄ Los días tachados están congelados. Igual puedes " +
+                            "escogerlos para una clase urgente: el resto del " +
+                            "día sigue congelado en la web.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onElegir(elegido) }) { Text("Siguiente") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar) { Text("Cancelar") }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectorFechaHora(
     fechaMillis: Long,
-    onCambio: (Long) -> Unit
+    onCambio: (Long) -> Unit,
+    diasBloqueados: Set<LocalDate>,
+    diasConClases: Set<LocalDate>
 ) {
     var mostrarFecha by remember { mutableStateOf(false) }
     var mostrarHora by remember { mutableStateOf(false) }
@@ -417,35 +484,21 @@ private fun SelectorFechaHora(
     }
 
     if (mostrarFecha) {
-        // El DatePicker interpreta los millis en UTC: si le pasamos el
-        // instante local directo, de noche (Colombia = UTC-5 después de las
-        // 7 PM) abriría marcando el día SIGUIENTE. Convertimos la fecha local
-        // a medianoche UTC para que siempre resalte el día correcto.
-        val inicialUtc = remember(fechaMillis) {
-            java.time.Instant.ofEpochMilli(fechaMillis)
-                .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        }
-        val estadoFecha = rememberDatePickerState(initialSelectedDateMillis = inicialUtc)
-        DatePickerDialog(
-            onDismissRequest = { mostrarFecha = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    estadoFecha.selectedDateMillis?.let { millisUtc ->
-                        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-                            .apply { timeInMillis = millisUtc }
-                        anio = utc.get(Calendar.YEAR)
-                        mes = utc.get(Calendar.MONTH)
-                        dia = utc.get(Calendar.DAY_OF_MONTH)
-                    }
-                    mostrarFecha = false
-                    mostrarHora = true
-                }) { Text("Siguiente") }
+        SelectorDiaDialog(
+            inicial = remember(fechaMillis) {
+                Instant.ofEpochMilli(fechaMillis).atZone(ZoneId.systemDefault()).toLocalDate()
             },
-            dismissButton = {
-                TextButton(onClick = { mostrarFecha = false }) { Text("Cancelar") }
-            }
-        ) { DatePicker(state = estadoFecha) }
+            diasBloqueados = diasBloqueados,
+            diasConClases = diasConClases,
+            onElegir = { elegido ->
+                anio = elegido.year
+                mes = elegido.monthValue - 1
+                dia = elegido.dayOfMonth
+                mostrarFecha = false
+                mostrarHora = true
+            },
+            onCancelar = { mostrarFecha = false }
+        )
     }
 
     if (mostrarHora) {

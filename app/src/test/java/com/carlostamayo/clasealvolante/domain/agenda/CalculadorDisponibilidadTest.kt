@@ -101,20 +101,33 @@ class CalculadorDisponibilidadTest {
     }
 
     @Test
-    fun `en punto y media no ofrece 11 15 aunque la clase anterior termine ahi`() {
+    fun `en punto y media ofrece arrancar pegado al fin de la clase anterior`() {
+        // Clase de 8:00 con 3 de 45 = termina a las 10:15. Sin margen, la
+        // agenda queda libre a las 10:15 y se ofrece aunque no sea redonda.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(8, 0, 14, 0)),
+            sesiones = listOf(sesion(millis(jueves, 8, 0), clases = 3)),
+            margenMinutos = 0,
+            pasoInicioMinutos = 30
+        )
+        val inicios = slots.map { it.inicio }
+
+        assertEquals(LocalTime.of(10, 15), inicios.first())
+        // Fuera de ese arranque pegado, todo sigue en :00 y :30.
+        assertTrue(inicios.drop(1).all { it.minute % 30 == 0 })
+    }
+
+    @Test
+    fun `el arranque pegado cuenta el margen del instructor`() {
         // Clase de 9:00 a 10:30 (2 de 45) + 45 de margen = libre a las 11:15.
-        // Sin redondear se ofrecería 11:15; redondeando, la primera es 11:30.
         val franjas = listOf(FranjaHoraria.de(9, 0, 14, 0))
         val sesiones = listOf(sesion(millis(jueves, 9, 0), clases = 2))
-
-        val libre = calcular(franjas = franjas, sesiones = sesiones, margenMinutos = 45)
-        assertEquals(LocalTime.of(11, 15), libre.first().inicio)
 
         val redondo = calcular(
             franjas = franjas, sesiones = sesiones, margenMinutos = 45, pasoInicioMinutos = 30
         )
-        assertEquals(LocalTime.of(11, 30), redondo.first().inicio)
-        assertTrue(redondo.all { it.inicio.minute % 30 == 0 })
+        assertEquals(LocalTime.of(11, 15), redondo.first().inicio)
+        assertTrue(redondo.drop(1).all { it.inicio.minute % 30 == 0 })
     }
 
     @Test
@@ -249,7 +262,10 @@ class CalculadorDisponibilidadTest {
         )
 
         val inicios = slots.map { it.inicio }
-        assertTrue("debería ofrecer 7:00", LocalTime.of(7, 0) in inicios)
+        // 7:00 + 2 clases = 8:30 dejaría 30 min muertos antes de las 9:00;
+        // 7:30 llega pegado.
+        assertTrue("no debería ofrecer 7:00", LocalTime.of(7, 0) !in inicios)
+        assertTrue("debería ofrecer 7:30", LocalTime.of(7, 30) in inicios)
         assertTrue("debería ofrecer 10:30", LocalTime.of(10, 30) in inicios)
         // Y nada que se monte sobre la clase existente.
         assertTrue(
@@ -416,13 +432,13 @@ class CalculadorDisponibilidadTest {
      * interesa.
      */
     @Test
-    fun `una hora congelada no se ofrece y la agenda sigue justo despues`() {
-        // Franja 12:00–16:00 con la 1 p. m. congelada (13:00–13:59). De 12:00
-        // solo caben 13:00 → 1 clase (< mínimo). Desde las 14:00, sin margen,
-        // caben 2 clases de 45 hasta las 15:30.
+    fun `un rango congelado no se ofrece y la agenda sigue justo despues`() {
+        // Franja 12:00–16:00 con 13:00–14:00 congelado. De 12:00 solo caben
+        // 13:00 → 1 clase (< mínimo). Desde las 14:00, sin margen, caben 2
+        // clases de 45 hasta las 15:30.
         val slots = calcular(
             franjas = listOf(FranjaHoraria.de(12, 0, 16, 0)),
-            horasBloqueadas = mapOf(jueves to setOf(13))
+            rangosCongelados = mapOf(jueves to listOf(FranjaHoraria.de(13, 0, 14, 0)))
         )
 
         assertTrue(slots.none { s ->
@@ -431,6 +447,152 @@ class CalculadorDisponibilidadTest {
         })
         assertEquals(LocalTime.of(14, 0), slots.first().inicio)
         assertEquals(2, slots.first().maxClases)
+    }
+
+    @Test
+    fun `varios rangos congelados el mismo dia se respetan todos`() {
+        // 7:00–13:00 con 8:30–9:00 y 11:15–13:00 congelados.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            rangosCongelados = mapOf(
+                jueves to listOf(FranjaHoraria.de(8, 30, 9, 0), FranjaHoraria.de(11, 15, 13, 0))
+            ),
+            pasoInicioMinutos = 30
+        )
+        val congelados = listOf(LocalTime.of(8, 30) to LocalTime.of(9, 0), LocalTime.of(11, 15) to LocalTime.of(13, 0))
+        assertTrue(slots.isNotEmpty())
+        assertTrue(slots.all { s ->
+            s.cantidades.all { n ->
+                val fin = s.inicio.plusMinutes(n * 45L)
+                congelados.none { (d, h) -> s.inicio < h && fin > d }
+            }
+        })
+    }
+
+    // -----------------------------------------------------------------
+    // Huecos muertos (solo para lo que aparta el alumno en la web)
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `con clase a las 11 30 no ofrece de 9 30 a 11 porque quedan 30 min muertos`() {
+        // Clases de 45, mínimo 2, horas en punto y media, sin margen.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 11, 30), clases = 2)),
+            margenMinutos = 0,
+            pasoInicioMinutos = 30
+        )
+        val porHora = slots.associate { it.inicio to it.cantidades }
+
+        assertTrue(LocalTime.of(9, 30) !in porHora)
+        // De 10:00 a 11:30 queda pegada a la otra clase: sirve.
+        assertEquals(listOf(2), porHora[LocalTime.of(10, 0)])
+        // Desde las 8:00: 2 deja 2 h libres (sirve); 3 deja 1 h 15 y 4 deja
+        // 30 min, donde no cabe otra reserva de 2 clases.
+        assertEquals(listOf(2), porHora[LocalTime.of(8, 0)])
+        // Desde las 7:00: 2, 3 y 4 dejan 1 h 30 o más; 5 dejaría 45 min
+        // muertos; 6 llega justo a las 11:30.
+        assertEquals(listOf(2, 3, 4, 6), porHora[LocalTime.of(7, 0)])
+    }
+
+    @Test
+    fun `con clases de 1 hora no ofrece de 9 a 11 si hay clase a las 11 30`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 11, 30), clases = 1, minutosPorClase = 60)),
+            margenMinutos = 0,
+            minutosPorClase = 60,
+            pasoInicioMinutos = 30
+        )
+        val porHora = slots.associate { it.inicio to it.cantidades }
+
+        assertTrue(LocalTime.of(9, 0) !in porHora)
+        assertEquals(listOf(2), porHora[LocalTime.of(9, 30)])
+    }
+
+    @Test
+    fun `no ofrece arrancar dejando un hueco muerto despues de otra clase`() {
+        // Clase de 7:00 a 8:30. Arrancar a las 9:00 deja 30 min muertos; a
+        // las 8:30 queda pegada y a las 10:00 deja 1 h 30 (cabe otra reserva).
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 7, 0), clases = 2)),
+            margenMinutos = 0,
+            pasoInicioMinutos = 30
+        )
+        val inicios = slots.map { it.inicio }
+
+        assertTrue(LocalTime.of(8, 30) in inicios)
+        assertTrue(LocalTime.of(9, 0) !in inicios)
+        assertTrue(LocalTime.of(9, 30) !in inicios)
+        assertTrue(LocalTime.of(10, 0) in inicios)
+    }
+
+    @Test
+    fun `el rato que impone el redondeo de la hora de inicio se tolera`() {
+        // Con 15 de margen la otra clase "ocupa" desde las 11:15; nada que
+        // arranque en punto o y media termina justo ahí. 9:30 + 2 clases =
+        // 11:00 deja 15 min, más cortos que el paso de 30: se ofrece.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 11, 30), clases = 2)),
+            margenMinutos = 15,
+            pasoInicioMinutos = 30
+        )
+
+        assertEquals(listOf(2), slots.first { it.inicio == LocalTime.of(9, 30) }.cantidades)
+    }
+
+    @Test
+    fun `con minimo de 1 clase se ofrece una sola y el hueco muerto es menor a una clase`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 11, 30), clases = 2)),
+            margenMinutos = 0,
+            pasoInicioMinutos = 30,
+            minClases = 1
+        )
+        val porHora = slots.associate { it.inicio to it.cantidades }
+
+        // 10:45 no está en la rejilla de :00/:30; de 10:30 cabe 1 (hasta 11:15)
+        // pero deja 15 min (< paso): se tolera.
+        assertEquals(listOf(1), porHora[LocalTime.of(10, 30)])
+        // Desde las 9:30: 1 clase deja 1 h 15 (cabe otra), 2 deja 30 (muerto).
+        assertEquals(listOf(1), porHora[LocalTime.of(9, 30)])
+    }
+
+    @Test
+    fun `cambiar cuantas clases en su lugar no deja huecos muertos`() {
+        // La del alumno: 9:00, 2 clases. Otra clase a las 12:00, sin margen.
+        // Caben hasta 4 (hasta las 12:00). 3 dejaría 45 min muertos.
+        val propia = sesion(millis(jueves, 9, 0), clases = 2, id = 1)
+        val otra = sesion(millis(jueves, 12, 0), clases = 1, id = 2)
+
+        val cantidades = CalculadorDisponibilidad.cantidadesEnSuLugar(
+            sesion = propia,
+            horario = HorarioSemanal(mapOf(jueves.dayOfWeek to listOf(FranjaHoraria.de(7, 0, 13, 0)))),
+            sesiones = listOf(propia, otra),
+            zona = zona,
+            margenMinutos = 0,
+            pasoInicioMinutos = 30
+        )
+
+        assertEquals(listOf(2, 4), cantidades)
+    }
+
+    @Test
+    fun `una clase fuera del horario no se puede cambiar de cantidad desde la web`() {
+        val propia = sesion(millis(jueves, 18, 0), clases = 2)
+
+        val cantidades = CalculadorDisponibilidad.cantidadesEnSuLugar(
+            sesion = propia,
+            horario = HorarioSemanal(mapOf(jueves.dayOfWeek to listOf(FranjaHoraria.de(7, 0, 13, 0)))),
+            sesiones = listOf(propia),
+            zona = zona,
+            margenMinutos = 0
+        )
+
+        assertTrue(cantidades.isEmpty())
     }
 
     private fun calcular(
@@ -443,8 +605,9 @@ class CalculadorDisponibilidadTest {
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
         diasBloqueados: Set<LocalDate> = emptySet(),
         minutosPorClase: Int = 45,
-        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap(),
-        pasoInicioMinutos: Int = 0
+        rangosCongelados: Map<LocalDate, List<FranjaHoraria>> = emptyMap(),
+        pasoInicioMinutos: Int = 0,
+        minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -458,7 +621,8 @@ class CalculadorDisponibilidadTest {
         margenMinutos = margenMinutos,
         modoPorTipo = modoPorTipo,
         diasBloqueados = diasBloqueados,
-        horasBloqueadas = horasBloqueadas,
+        rangosCongelados = rangosCongelados,
+        minClasesPorReserva = minClases,
         minutosPorClase = minutosPorClase,
         pasoInicioMinutos = pasoInicioMinutos
     )
@@ -476,9 +640,10 @@ class CalculadorDisponibilidadTest {
         inicioMillis: Long,
         clases: Int,
         estado: EstadoSesion = EstadoSesion.PROGRAMADA,
-        minutosPorClase: Int = 45
+        minutosPorClase: Int = 45,
+        id: Long = 1
     ) = SesionEntity(
-        id = 1,
+        id = id,
         alumnoId = 1,
         vehiculoId = 1,
         fechaInicio = inicioMillis,

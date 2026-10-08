@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.data.repository
 
+import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
@@ -78,13 +79,22 @@ class ReservasSeguidasTest {
     }
 
     @Test
-    fun `las horas congeladas van y vuelven del texto guardado`() {
-        val horas = mapOf(dia to setOf(14, 13), dia.plusDays(1) to setOf(7))
-        val texto = PreferenciasDiasBloqueados.horasATexto(horas)
+    fun `los rangos congelados van y vuelven del texto guardado`() {
+        val rangos = mapOf(
+            dia to listOf(FranjaHoraria.de(13, 0, 14, 30), FranjaHoraria.de(9, 0, 10, 0)),
+            dia.plusDays(1) to listOf(FranjaHoraria.de(7, 0, 8, 0))
+        )
+        val texto = PreferenciasDiasBloqueados.rangosATexto(rangos)
 
-        assertEquals("2026-10-08@13|14,2026-10-09@7", texto)
-        assertEquals(horas, PreferenciasDiasBloqueados.horasDeTexto(texto))
-        assertEquals(emptyMap<LocalDate, Set<Int>>(), PreferenciasDiasBloqueados.horasDeTexto("basura@99"))
+        assertEquals("2026-10-08@09:00-10:00|13:00-14:30,2026-10-09@07:00-08:00", texto)
+        assertEquals(
+            rangos.mapValues { (_, r) -> r.sortedBy { it.inicio } },
+            PreferenciasDiasBloqueados.rangosDeTexto(texto)
+        )
+        assertEquals(
+            emptyMap<LocalDate, List<FranjaHoraria>>(),
+            PreferenciasDiasBloqueados.rangosDeTexto("basura@99")
+        )
     }
 
     @Test

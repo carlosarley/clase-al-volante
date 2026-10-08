@@ -64,6 +64,38 @@ class EstadoRecorridoTest {
     }
 
     @Test
+    fun cambia_al_recorrido_de_una_pestana_y_avisa_al_suyo() {
+        var inicio = 0
+        var pestana = 0
+        val estado = EstadoRecorrido(pasos) { inicio++ }
+        estado.iniciar(pasosRecorridoPagos) { pestana++ }
+        assertEquals(pasosRecorridoPagos, estado.pasos)
+        repeat(pasosRecorridoPagos.size) { estado.siguiente() }
+        assertFalse(estado.activo)
+        assertEquals(0, inicio)
+        assertEquals(1, pestana)
+    }
+
+    @Test
+    fun no_interrumpe_un_recorrido_en_curso() {
+        val estado = EstadoRecorrido(pasos)
+        estado.iniciar()
+        estado.siguiente()
+        estado.iniciar(pasosRecorridoCuenta) {}
+        assertEquals(pasos, estado.pasos)
+        assertEquals(1, estado.indice)
+    }
+
+    @Test
+    fun cada_recorrido_de_pestana_presenta_con_mascota_y_senala_algo() {
+        assertEquals(setOf("calendario", "alumnos", "pagos", "cuenta"), recorridosPorPestana.keys)
+        recorridosPorPestana.forEach { (ruta, pasos) ->
+            assertTrue(ruta, pasos.first().ilustracion != null)
+            assertTrue(ruta, pasos.drop(1).all { it.objetivo != null })
+        }
+    }
+
+    @Test
     fun cada_pestana_del_recorrido_tiene_objetivo() {
         val objetivos = pasosRecorridoInicio.mapNotNull { it.objetivo }
         listOf("calendario", "alumnos", "pagos", "cuenta").forEach { ruta ->

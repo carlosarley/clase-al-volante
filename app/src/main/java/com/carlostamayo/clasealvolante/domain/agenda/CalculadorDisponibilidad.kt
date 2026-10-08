@@ -27,7 +27,15 @@ data class SlotDisponible(
     val vehiculoId: Long,
     val placa: String,
     /** Duración de cada clase con la que se calculó el slot. */
-    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
+    val minutosPorClase: Int = HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO,
+    /**
+     * Cuántas clases se pueden pedir desde esta hora sin dejar un hueco
+     * muerto antes de la clase siguiente. No siempre son todas hasta
+     * [maxClases]: con mínimo 2 clases de 45 min y otra clase a las 11:30,
+     * desde las 8:00 sirven 2 (quedan 2 h libres), pero no 3 (quedaría 1 h
+     * 15 muerta) ni 4 (quedarían 30 min muertos).
+     */
+    val cantidades: List<Int> = (1..maxClases).toList()
 ) {
     /** Hora a la que terminaría si aparta todas las clases que caben. */
     val finMaximo: LocalTime get() = inicio.plusMinutes((maxClases * minutosPorClase).toLong())
@@ -43,12 +51,11 @@ data class SlotDisponible(
  * Reglas que aplica:
  *  0. Nada en un día congelado por el instructor (ver
  *     `PreferenciasDiasBloqueados`): ese día no se ofrece, punto. Y nada que
- *     pise una hora congelada de ese día (la hora 13 tapa de 1:00 a 2:00).
+ *     pise un rango congelado de ese día (de 9:00 a 10:30, por ejemplo).
  *  1. Solo dentro de las franjas que el instructor declaró para ese día.
  *  2. Las clases arrancan cada `minutosPorClase` minutos
  *     desde el inicio de la franja, y la última tiene que caber completa. Un
- *     hueco donde no quepan al menos [LimitesReserva.MIN_CLASES_POR_RESERVA]
- *     clases seguidas no se ofrece.
+ *     hueco donde no quepa la reserva mínima del instructor no se ofrece.
  *  3. Nada que empiece antes de `ahora + anticipacionMinimaHoras`.
  *  4. Nada que choque con una clase ya agendada. Cada clase existente se
  *     "engorda" [margenMinutos] por lado, que es el tiempo que el instructor
@@ -56,6 +63,12 @@ data class SlotDisponible(
  *  5. El instructor no se clona: una clase a la vez, aunque tenga varios
  *     vehículos. El vehículo solo decide CUÁL usar, no cuántas en paralelo.
  *  6. Debe quedar al menos un vehículo del tipo pedido sin Pico y Placa.
+ *  7. Sin huecos muertos: la reserva no puede dejar, pegado a una clase o a
+ *     un rango congelado, un rato donde no quepa la reserva mínima (con
+ *     mínimo 2 clases de 45 min, cualquier rato de menos de 1 h 30: 30 min,
+ *     45 min, 1 h). Se toleran los ratos más cortos que el paso de las horas
+ *     de inicio, porque esos los impone el redondeo. Solo aplica a la web:
+ *     el instructor, agendando a mano, puede dejar el hueco que quiera.
  */
 object CalculadorDisponibilidad {
 
@@ -73,8 +86,8 @@ object CalculadorDisponibilidad {
         modoPorTipo: Map<TipoVehiculo, ModoOferta> = emptyMap(),
         /** Días que el instructor congeló: no se ofrece ni un bloque en ellos. */
         diasBloqueados: Set<LocalDate> = emptySet(),
-        /** Horas congeladas por fecha (0–23): ninguna clase puede pisarlas. */
-        horasBloqueadas: Map<LocalDate, Set<Int>> = emptyMap(),
+        /** Rangos congelados por fecha: ninguna clase puede pisarlos. */
+        rangosCongelados: Map<LocalDate, List<FranjaHoraria>> = emptyMap(),
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
         maxClasesPorReserva: Int = LimitesReserva.MAX_CLASES_POR_RESERVA,
         /** Duración de cada clase nueva (la que configuró el instructor). */
@@ -89,10 +102,10 @@ object CalculadorDisponibilidad {
             return emptyList()
         }
 
-        // Las horas congeladas se tratan como clases ya agendadas, pero sin
+        // Los rangos congelados se tratan como clases ya agendadas, pero sin
         // margen: no hay que desplazarse a ningún lado.
         val ocupadas = intervalosOcupados(sesiones, margenMinutos) +
-            intervalosCongelados(horasBloqueadas, zona)
+            intervalosCongelados(rangosCongelados, zona)
         val noAntesDe = ahoraMillis + anticipacionMinimaHoras * 3_600_000L
         val resultado = mutableListOf<SlotDisponible>()
 
@@ -114,7 +127,7 @@ object CalculadorDisponibilidad {
 
             for (franja in franjas) {
                 val arranques = if (pasoInicioMinutos > 0) {
-                    arranquesEnPunto(franja, minutosPorClase, pasoInicioMinutos)
+                    arranquesEnPunto(fecha, franja, ocupadas, zona, minutosPorClase, pasoInicioMinutos)
                 } else {
                     arranquesPosibles(fecha, franja, ocupadas, zona, minutosPorClase)
                 }
@@ -131,17 +144,31 @@ object CalculadorDisponibilidad {
                         tope = maxClasesPorReserva,
                         duracionClase = minutosPorClase
                     )
-                    // Un hueco donde no cabe la reserva mínima no se ofrece.
-                    if (maxClases >= minClasesPorReserva) {
+                    val cantidades = cantidadesSinHuecoMuerto(
+                        fecha = fecha,
+                        inicio = inicio,
+                        franja = franja,
+                        zona = zona,
+                        ocupadas = ocupadas,
+                        minimo = minClasesPorReserva,
+                        maxClases = maxClases,
+                        duracionClase = minutosPorClase,
+                        tolerancia = pasoInicioMinutos,
+                        revisarAntes = true
+                    )
+                    // Un hueco donde no cabe la reserva mínima (o donde toda
+                    // reserva dejaría un rato perdido) no se ofrece.
+                    if (cantidades.isNotEmpty()) {
                         for ((tipo, vehiculo) in vehiculoPorTipo) {
                             resultado += SlotDisponible(
                                 fecha = fecha,
                                 inicio = inicio,
-                                maxClases = maxClases,
+                                maxClases = cantidades.last(),
                                 tipo = tipo,
                                 vehiculoId = vehiculo.id,
                                 placa = vehiculo.placa,
-                                minutosPorClase = minutosPorClase
+                                minutosPorClase = minutosPorClase,
+                                cantidades = cantidades
                             )
                         }
                     }
@@ -149,6 +176,103 @@ object CalculadorDisponibilidad {
             }
         }
         return resultado
+    }
+
+    /**
+     * Cuántas clases puede tener una clase YA agendada si el alumno pide
+     * cambiar la cantidad sin moverla de hora: las que caben desde su inicio
+     * sin pisar otra clase ni un rango congelado, sin salirse de la franja y
+     * sin dejar un hueco muerto antes de lo siguiente. Lista vacía si ese día
+     * está congelado o si la clase quedó fuera del horario (la agendó el
+     * instructor a mano): ahí solo él decide.
+     *
+     * Usa la duración con la que se agendó la clase, no la configurada hoy.
+     */
+    fun cantidadesEnSuLugar(
+        sesion: SesionEntity,
+        horario: HorarioSemanal,
+        sesiones: List<SesionEntity>,
+        zona: ZoneId,
+        margenMinutos: Int,
+        diasBloqueados: Set<LocalDate> = emptySet(),
+        rangosCongelados: Map<LocalDate, List<FranjaHoraria>> = emptyMap(),
+        minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
+        maxClasesPorReserva: Int = LimitesReserva.MAX_CLASES_POR_RESERVA,
+        pasoInicioMinutos: Int = 0
+    ): List<Int> {
+        val duracion = sesion.minutosPorClase
+        if (duracion <= 0) return emptyList()
+        val momento = Instant.ofEpochMilli(sesion.fechaInicio).atZone(zona)
+        val fecha = momento.toLocalDate()
+        val inicio = momento.toLocalTime()
+        if (fecha in diasBloqueados) return emptyList()
+        val franja = horario.franjasDe(fecha.dayOfWeek)
+            .firstOrNull { inicio >= it.inicio && inicio < it.fin }
+            ?: return emptyList()
+
+        val ocupadas = intervalosOcupados(
+            sesiones.filter { it.id != sesion.id }, margenMinutos
+        ) + intervalosCongelados(rangosCongelados, zona)
+        val maxClases = clasesQueCaben(
+            fecha, inicio, franja, zona, ocupadas, maxClasesPorReserva, duracion
+        )
+        // El rato de antes ya existe (lo dejó quien agendó la clase): solo
+        // se cuida que el cambio no deje uno nuevo después.
+        return cantidadesSinHuecoMuerto(
+            fecha, inicio, franja, zona, ocupadas, minClasesPorReserva, maxClases,
+            duracion, pasoInicioMinutos, revisarAntes = false
+        )
+    }
+
+    /**
+     * De [minimo] a [maxClases], las cantidades que no dejan un hueco muerto
+     * pegado a una clase o rango congelado de la misma franja. Un hueco es
+     * muerto si no cabe en él la reserva mínima ([minimo] clases), salvo que
+     * sea más corto que [tolerancia] (el paso de las horas de inicio): ese lo
+     * pone el redondeo y no hay cómo evitarlo. Contra el borde de la franja
+     * no se mide: ahí no hay otra clase que quede mal pegada.
+     *
+     * Con [revisarAntes] también se mira el rato entre la ocupación anterior
+     * y [inicio]; si es muerto, no sirve ninguna cantidad.
+     */
+    private fun cantidadesSinHuecoMuerto(
+        fecha: LocalDate,
+        inicio: LocalTime,
+        franja: FranjaHoraria,
+        zona: ZoneId,
+        ocupadas: List<LongRange>,
+        minimo: Int,
+        maxClases: Int,
+        duracionClase: Int,
+        tolerancia: Int,
+        revisarAntes: Boolean
+    ): List<Int> {
+        if (maxClases < minimo) return emptyList()
+        val inicioMillis = millisDe(fecha, inicio, zona)
+        val franjaDesde = millisDe(fecha, franja.inicio, zona)
+        val franjaHasta = millisDe(fecha, franja.fin, zona)
+        val reservaMinima = minimo * duracionClase
+
+        fun esMuerto(huecoMillis: Long): Boolean {
+            val minutos = huecoMillis / 60_000L
+            return minutos > 0 && minutos < reservaMinima && minutos >= tolerancia
+        }
+
+        if (revisarAntes) {
+            val anterior = ocupadas.filter { it.last <= inicioMillis }.maxOfOrNull { it.last }
+            if (anterior != null && anterior >= franjaDesde && esMuerto(inicioMillis - anterior)) {
+                return emptyList()
+            }
+        }
+        // Lo que viene después: como las [maxClases] caben sin choque, la
+        // ocupación siguiente arranca después del fin de cualquiera de ellas.
+        val siguiente = ocupadas.filter { it.first >= inicioMillis }
+            .minOfOrNull { it.first }
+            ?.takeIf { it <= franjaHasta }
+        return (minimo..maxClases).filter { n ->
+            siguiente == null ||
+                !esMuerto(siguiente - (inicioMillis + duracionClase * n * 60_000L))
+        }
     }
 
     /**
@@ -160,7 +284,9 @@ object CalculadorDisponibilidad {
      *  2. El momento en que queda libre después de cada clase ya agendada
      *     (su fin más el margen).
      *
-     * La segunda es la que evita huecos muertos. Sin ella, una clase que
+     *  3. Las que terminan justo cuando arranca la siguiente ocupación.
+     *
+     * La segunda y la tercera son las que evitan huecos muertos. Sin ellas, una clase que
      * termina a las 10:30 en una franja que arrancó a las 7:00 dejaría el
      * siguiente arranque en 10:45 —porque la rejilla va 7:00, 7:45, 8:30…— y
      * se perderían 15 minutos en cada corte.
@@ -180,14 +306,20 @@ object CalculadorDisponibilidad {
             hora = hora.plusMinutes(duracionClase.toLong())
         }
 
+        candidatos += arranquesAlQuedarLibre(fecha, franja, ocupadas, zona, duracionClase)
+
+        // Y los que terminan justo cuando arranca lo siguiente (una clase o
+        // un rango congelado): con clase a las 9:00, 7:30 llega pegado con 2
+        // clases de 45, mientras que la rejilla de 7:00 dejaría 30 min muertos.
         for (rango in ocupadas) {
-            val quedaLibre = Instant.ofEpochMilli(rango.last).atZone(zona)
-            // Solo interesan las clases de ESTE día: una que termina pasada la
-            // medianoche no abre un arranque en la franja de hoy.
-            if (quedaLibre.toLocalDate() != fecha) continue
-            val libreA = quedaLibre.toLocalTime()
-            if (libreA >= franja.inicio && cabeUnaClase(libreA, franja, duracionClase)) {
-                candidatos += libreA
+            val ocupaDesde = Instant.ofEpochMilli(rango.first).atZone(zona)
+            if (ocupaDesde.toLocalDate() != fecha) continue
+            val hasta = ocupaDesde.toLocalTime()
+            if (hasta <= franja.inicio || hasta > franja.fin) continue
+            var arranque = hasta.minusMinutes(duracionClase.toLong())
+            while (arranque >= franja.inicio && arranque < hasta) {
+                candidatos += arranque
+                arranque = arranque.minusMinutes(duracionClase.toLong())
             }
         }
         return candidatos.toList()
@@ -195,26 +327,50 @@ object CalculadorDisponibilidad {
 
     /**
      * Arranques alineados al reloj: con [paso] 30 solo 7:00, 7:30, 8:00…
-     * aunque la franja arranque a las 7:15 o la clase anterior termine a las
-     * 11:15. Hay instructores que prefieren horas redondas aunque se pierda
-     * un rato entre clase y clase.
+     * aunque la franja arranque a las 7:15. Hay instructores que prefieren
+     * horas redondas.
+     *
+     * La única excepción es arrancar pegado a una clase ya agendada (su fin
+     * más el margen): si el alumno de las 8:00 toma 3 clases y termina a las
+     * 10:15, se ofrece 10:15 para no perder ese rato. Nunca un :15 suelto.
      */
     private fun arranquesEnPunto(
+        fecha: LocalDate,
         franja: FranjaHoraria,
+        ocupadas: List<LongRange>,
+        zona: ZoneId,
         duracionClase: Int,
         paso: Int
     ): List<LocalTime> {
         val inicioMin = franja.inicio.toSecondOfDay() / 60
         // Primera marca del reloj que no cae antes del inicio de la franja.
         var minuto = (inicioMin + paso - 1) / paso * paso
-        val resultado = mutableListOf<LocalTime>()
+        val resultado = sortedSetOf<LocalTime>()
         while (minuto < 24 * 60) {
             val hora = LocalTime.of(minuto / 60, minuto % 60)
             if (!cabeUnaClase(hora, franja, duracionClase)) break
             resultado += hora
             minuto += paso
         }
-        return resultado
+        resultado += arranquesAlQuedarLibre(fecha, franja, ocupadas, zona, duracionClase)
+        return resultado.toList()
+    }
+
+    /** El momento en que queda libre la agenda después de cada ocupación de [fecha]. */
+    private fun arranquesAlQuedarLibre(
+        fecha: LocalDate,
+        franja: FranjaHoraria,
+        ocupadas: List<LongRange>,
+        zona: ZoneId,
+        duracionClase: Int
+    ): List<LocalTime> = ocupadas.mapNotNull { rango ->
+        val quedaLibre = Instant.ofEpochMilli(rango.last).atZone(zona)
+        // Solo interesan las clases de ESTE día: una que termina pasada la
+        // medianoche no abre un arranque en la franja de hoy.
+        if (quedaLibre.toLocalDate() != fecha) return@mapNotNull null
+        quedaLibre.toLocalTime().takeIf {
+            it >= franja.inicio && cabeUnaClase(it, franja, duracionClase)
+        }
     }
 
     /**
@@ -279,15 +435,12 @@ object CalculadorDisponibilidad {
             }
     }
 
-    /** Cada hora congelada como rango [h:00, h+1:00) en epoch millis. */
+    /** Cada rango congelado como [inicio, fin) en epoch millis. */
     private fun intervalosCongelados(
-        horas: Map<LocalDate, Set<Int>>,
+        rangos: Map<LocalDate, List<FranjaHoraria>>,
         zona: ZoneId
-    ): List<LongRange> = horas.flatMap { (fecha, delDia) ->
-        delDia.map { h ->
-            val desde = millisDe(fecha, LocalTime.of(h, 0), zona)
-            desde..(desde + 3_600_000L)
-        }
+    ): List<LongRange> = rangos.flatMap { (fecha, delDia) ->
+        delDia.map { millisDe(fecha, it.inicio, zona)..millisDe(fecha, it.fin, zona) }
     }
 
     /**

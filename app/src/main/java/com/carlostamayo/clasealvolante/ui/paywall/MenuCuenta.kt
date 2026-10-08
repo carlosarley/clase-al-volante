@@ -125,7 +125,7 @@ internal fun MenuCuenta(
             ItemMenu(
                 icono = Icons.Rounded.Replay,
                 titulo = "Ver de nuevo la bienvenida",
-                ayuda = "Repite la introducción y el recorrido por Inicio.",
+                ayuda = "Repite la introducción y el recorrido de cada pestaña.",
                 onClick = onVerBienvenida
             )
         }

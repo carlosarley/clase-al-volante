@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.ui.calendario
 
+import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -94,12 +95,19 @@ class CalendarioViewModel(
     /** Días congelados: no se ofrecen en la página de reservas. */
     val diasBloqueados: StateFlow<Set<LocalDate>> = prefsDiasBloqueados.dias
 
-    /** Horas congeladas por fecha (0–23): no se ofrecen en la página de reservas. */
-    val horasBloqueadas: StateFlow<Map<LocalDate, Set<Int>>> = prefsDiasBloqueados.horas
+    /** Rangos de horas congelados por fecha: no se ofrecen en la página de reservas. */
+    val rangosCongelados: StateFlow<Map<LocalDate, List<FranjaHoraria>>> =
+        prefsDiasBloqueados.rangos
 
-    /** Congela o descongela una hora de [fecha] y republica la web. */
-    fun alternarHora(fecha: LocalDate, hora: Int) {
-        prefsDiasBloqueados.alternarHora(fecha, hora)
+    /** Congela de tal hora a tal hora en [fecha] y republica la web. */
+    fun congelarRango(fecha: LocalDate, rango: FranjaHoraria) {
+        prefsDiasBloqueados.agregarRango(fecha, rango)
+        viewModelScope.launch { runCatching { disponibilidad.publicar() } }
+    }
+
+    /** Descongela ese rango de [fecha] y republica la web. */
+    fun descongelarRango(fecha: LocalDate, rango: FranjaHoraria) {
+        prefsDiasBloqueados.quitarRango(fecha, rango)
         viewModelScope.launch { runCatching { disponibilidad.publicar() } }
     }
 

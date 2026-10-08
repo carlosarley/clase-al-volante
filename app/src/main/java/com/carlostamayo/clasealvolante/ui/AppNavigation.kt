@@ -82,6 +82,7 @@ import com.carlostamayo.clasealvolante.ui.recorrido.LocalRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.pasosRecorridoInicio
+import com.carlostamayo.clasealvolante.ui.recorrido.recorridosPorPestana
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
@@ -258,20 +259,28 @@ fun AppNavigation(
     }
 
     // Introducción: la primera vez sale la bienvenida (páginas deslizables) y,
-    // al cerrarla, el recorrido guiado sobre Inicio. "Cómo usar la app" la
-    // puede repetir.
+    // al cerrarla, el recorrido guiado sobre Inicio. Calendario, Alumnos,
+    // Pagos y Cuenta tienen el suyo la primera vez que se abren (después del
+    // de Inicio). "Cómo usar la app" los puede repetir.
     val bienvenidaVista by container.preferenciasRecorrido.bienvenidaVista.collectAsState()
-    val recorrido = remember {
-        EstadoRecorrido(pasosRecorridoInicio, onTerminado = container.preferenciasRecorrido::marcarVisto)
-    }
+    val recorrido = remember { EstadoRecorrido(pasosRecorridoInicio) }
     val recorridoVisto by container.preferenciasRecorrido.visto.collectAsState()
+    val pestanasVistas by container.preferenciasRecorrido.pestanasVistas.collectAsState()
     val avisoVehiculoVisto by container.preferenciasRecorrido.avisoVehiculoVisto.collectAsState()
-    val enInicio = rutaActual?.route == Rutas.HOME
-    LaunchedEffect(enInicio, bienvenidaVista, recorridoVisto) {
-        if (enInicio && bienvenidaVista && !recorridoVisto && !recorrido.activo) {
-            // Deja que Inicio se acomode para que los huecos caigan en su sitio.
-            delay(600)
-            recorrido.iniciar()
+    val rutaVisible = rutaActual?.route
+    LaunchedEffect(rutaVisible, bienvenidaVista, recorridoVisto, pestanasVistas) {
+        if (!bienvenidaVista || recorrido.activo) return@LaunchedEffect
+        val pasosPestana = recorridosPorPestana[rutaVisible]
+        when {
+            rutaVisible == Rutas.HOME && !recorridoVisto -> {
+                // Deja que Inicio se acomode para que los huecos caigan en su sitio.
+                delay(600)
+                recorrido.iniciar(pasosRecorridoInicio, container.preferenciasRecorrido::marcarVisto)
+            }
+            rutaVisible != null && pasosPestana != null && recorridoVisto && rutaVisible !in pestanasVistas -> {
+                delay(600)
+                recorrido.iniciar(pasosPestana) { container.preferenciasRecorrido.marcarPestanaVista(rutaVisible) }
+            }
         }
     }
 
@@ -358,6 +367,9 @@ fun AppNavigation(
                     reservaRepo = container.reservaRepository,
                     prefsContacto = container.preferenciasContacto,
                     ciudad = container.preferenciasPicoYPlaca.ciudad(),
+                    nombre = container.authRepository.usuarioActual()?.displayName,
+                    fotoPerfil = container.preferenciasPerfil.foto.collectAsState().value,
+                    archivoFoto = container.preferenciasPerfil.archivoFoto,
                     // Después de la bienvenida y el recorrido, nunca encima de ellos.
                     mostrarAvisoVehiculo = bienvenidaVista && recorridoVisto &&
                         !recorrido.activo && !avisoVehiculoVisto,

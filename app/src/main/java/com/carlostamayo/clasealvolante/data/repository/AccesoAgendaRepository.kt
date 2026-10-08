@@ -7,7 +7,10 @@ import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.EstadoSesion
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloqueados
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.sync.SyncStatus
+import com.carlostamayo.clasealvolante.domain.agenda.CalculadorDisponibilidad
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import java.time.Instant
@@ -74,7 +77,14 @@ internal fun historialParaWeb(
 class AccesoAgendaRepository(
     private val firestore: FirebaseFirestore?,
     private val alumnoDao: AlumnoDao,
-    private val sesionDao: SesionDao
+    private val sesionDao: SesionDao,
+    /**
+     * Horario y rangos congelados, para decirle a la web a cuántas clases
+     * puede cambiar el alumno cada clase sin moverla de hora. Sin ellos no
+     * se le ofrece ese cambio.
+     */
+    private val preferenciasHorario: PreferenciasHorario? = null,
+    private val preferenciasDiasBloqueados: PreferenciasDiasBloqueados? = null
 ) {
 
     /**
@@ -114,12 +124,15 @@ class AccesoAgendaRepository(
         val cancelacionPedida = cancelacionesPendientesDe(fs, token)
 
         val zona = ZoneId.systemDefault()
-        val payload = clases
+        val programadas = clases
             .filter { it.estado == EstadoSesion.PROGRAMADA }
             .sortedBy { it.fechaInicio }
+        val posibles = clasesPosiblesEnSuLugar(programadas, zona)
+        val payload = programadas
             .map { sesion ->
                 sesion.aMapaWeb(zona).apply {
                     val id = get("id") as String
+                    posibles[sesion.id]?.let { put("clasesPosibles", it) }
                     val cambio = cancelacionPedida[id]
                     when {
                         // Pidió cambiarla: la web muestra a qué hora.
@@ -153,6 +166,39 @@ class AccesoAgendaRepository(
                     SetOptions.merge()
                 ).await()
         }.onFailure { Log.w(TAG, "No se pudieron publicar las clases del alumno", it) }
+    }
+
+    /**
+     * Por clase, a cuántas clases la puede cambiar el alumno sin moverla de
+     * hora (ver [CalculadorDisponibilidad.cantidadesEnSuLugar]). Se cruza con
+     * la agenda de TODOS los alumnos, no solo la de este.
+     */
+    private suspend fun clasesPosiblesEnSuLugar(
+        clases: List<SesionEntity>,
+        zona: ZoneId
+    ): Map<Long, List<Int>> {
+        val horario = preferenciasHorario ?: return emptyMap()
+        if (clases.isEmpty()) return emptyMap()
+        val dia = 86_400_000L
+        val agenda = runCatching {
+            sesionDao.enRango(
+                clases.first().fechaInicio - dia,
+                clases.last().fechaInicio + dia
+            )
+        }.getOrElse { return emptyMap() }
+        return clases.associate { sesion ->
+            sesion.id to CalculadorDisponibilidad.cantidadesEnSuLugar(
+                sesion = sesion,
+                horario = horario.obtenerHorario(),
+                sesiones = agenda,
+                zona = zona,
+                margenMinutos = horario.obtenerMargenMinutos(),
+                diasBloqueados = preferenciasDiasBloqueados?.bloqueados().orEmpty(),
+                rangosCongelados = preferenciasDiasBloqueados?.rangosCongelados().orEmpty(),
+                minClasesPorReserva = horario.obtenerMinClasesPorReserva(),
+                pasoInicioMinutos = horario.obtenerPasoInicioMinutos()
+            )
+        }
     }
 
     /** Igual que [refrescarClases], ubicando al alumno por el token del link. */
@@ -202,13 +248,14 @@ class AccesoAgendaRepository(
     }
 
     /**
-     * Clases con petición sin resolver: `sesionRef` → `{fecha, inicio}` de la
-     * hora nueva si es un cambio de hora, o null si es una cancelación.
+     * Clases con petición sin resolver: `sesionRef` → `{fecha, inicio}` (y
+     * `clases` si pidió otra cantidad) si es un cambio, o null si es una
+     * cancelación.
      */
     private suspend fun cancelacionesPendientesDe(
         fs: FirebaseFirestore,
         token: String
-    ): Map<String, Map<String, String>?> {
+    ): Map<String, Map<String, Any>?> {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return emptyMap()
         val snap = runCatching {
             fs.collection(CancelacionRepository.COLECCION)
@@ -221,7 +268,11 @@ class AccesoAgendaRepository(
             val fecha = doc.getString("nuevaFecha")
             val inicio = doc.getString("nuevoInicio")
             ref to if (fecha != null && inicio != null) {
-                mapOf("fecha" to fecha, "inicio" to inicio)
+                buildMap<String, Any> {
+                    put("fecha", fecha)
+                    put("inicio", inicio)
+                    doc.getLong("nuevasClases")?.let { put("clases", it) }
+                }
             } else null
         }.toMap()
     }

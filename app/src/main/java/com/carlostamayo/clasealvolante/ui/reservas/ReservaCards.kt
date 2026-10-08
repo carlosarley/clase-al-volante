@@ -89,7 +89,8 @@ internal fun CancelacionCard(
             )
             if (cambio != null) {
                 Text(
-                    "Quiere cambiar la hora de su clase",
+                    if (detalle.peticion.nuevasClases != null) "Quiere cambiar su clase"
+                    else "Quiere cambiar la hora de su clase",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 2.dp)
                 )
@@ -120,8 +121,8 @@ internal fun CancelacionCard(
             }
             Text(
                 if (cambio != null) {
-                    "Si apruebas, la clase se mueve a la hora nueva y el cupo " +
-                        "de antes queda libre. Si no te sirve, déjala igual."
+                    "Si apruebas, la clase queda como pide y lo que libere se " +
+                        "vuelve a ofrecer. Si no te sirve, déjala igual."
                 } else {
                     "Si aceptas, la clase queda cancelada y el cupo se libera. " +
                         "Si el aviso llegó tarde según tus términos, descártala y " +

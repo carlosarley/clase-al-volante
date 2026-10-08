@@ -29,4 +29,17 @@ class OnboardingCapturasTest {
             }
         }
     }
+
+    /** Celular angosto: los objetos de la escena no deben chocar con la mascota. */
+    @Test
+    @Config(qualifiers = "w340dp-h740dp-xxhdpi")
+    fun paginas_angosto() {
+        for (pagina in paginasOnboarding.indices) {
+            captureRoboImage("build/outputs/roborazzi/bienvenida_angosto_${pagina + 1}.png") {
+                ClaseAlVolanteTheme(darkTheme = false) {
+                    OnboardingScreen(onTerminar = {}, paginaInicial = pagina)
+                }
+            }
+        }
+    }
 }

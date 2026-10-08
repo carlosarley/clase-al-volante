@@ -33,6 +33,7 @@ class InicioCapturasTest {
             dia = dia,
             ahora = Muestras.ahora,
             saludo = "Buenos días",
+            nombre = "Carlos Tamayo",
             ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(6, 7, 8, 9, 0),
             festivo = null,
@@ -54,6 +55,7 @@ class InicioCapturasTest {
             dia = dia,
             ahora = Muestras.ahora,
             saludo = "Buenos días",
+            nombre = "Carlos Tamayo",
             ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(6, 7, 8, 9, 0),
             festivo = null,
@@ -76,6 +78,7 @@ class InicioCapturasTest {
                 dia = dia,
                 ahora = Muestras.ahora,
                 saludo = "Buenos días",
+                nombre = "Carlos Tamayo",
                 ciudad = "Bogotá",
                 digitosPicoYPlaca = setOf(6, 7, 8, 9, 0),
                 festivo = null,
@@ -97,12 +100,38 @@ class InicioCapturasTest {
             dia = dia,
             ahora = Muestras.ahora,
             saludo = "Buenas tardes",
+            nombre = "Carlos Tamayo",
             ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(1, 2, 3, 4, 5),
             festivo = null,
             placasRestringidas = listOf("JKL482"),
             solicitudes = emptyList(),
             pendientes = pendientes(0, 0, 0, 0),
+            accesos = accesos(),
+            onAprobarSolicitud = {}, onRechazarSolicitud = {}, onVerSolicitudes = {},
+            onLlamar = {}, onWhatsApp = {}, onComoLlegar = {}, onIrACalendario = {}
+        )
+    }
+
+    /** Con un avatar elegido en Cuenta, el saludo lo muestra en vez del zorro. */
+    @Test
+    @Config(qualifiers = "w340dp-h900dp-xxhdpi")
+    fun con_avatar_elegido() = capturar("inicio_con_avatar") {
+        val dia = armarMiDia(Muestras.sesionesDelDia, Muestras.ahora)
+        InicioContenido(
+            dia = dia,
+            ahora = Muestras.ahora,
+            saludo = "Buenas tardes",
+            nombre = "Carlos Tamayo",
+            fotoPerfil = com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil(
+                com.carlostamayo.clasealvolante.data.preferencias.TipoFotoPerfil.AVATAR, avatar = "instructora_3"
+            ),
+            ciudad = "Medellín",
+            digitosPicoYPlaca = null,
+            festivo = null,
+            placasRestringidas = emptyList(),
+            solicitudes = emptyList(),
+            pendientes = pendientes(0, 0, 0, dia.pendientesHoy),
             accesos = accesos(),
             onAprobarSolicitud = {}, onRechazarSolicitud = {}, onVerSolicitudes = {},
             onLlamar = {}, onWhatsApp = {}, onComoLlegar = {}, onIrACalendario = {}

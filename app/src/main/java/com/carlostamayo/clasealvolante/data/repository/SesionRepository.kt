@@ -73,6 +73,10 @@ class SesionRepository(
     fun minutosPorClase(): Int = preferenciasHorario?.obtenerMinutosPorClase()
         ?: HorarioSemanal.MINUTOS_POR_CLASE_PREDETERMINADO
 
+    /** Mínimo de clases por reserva que configuró el instructor. */
+    fun minClasesPorReserva(): Int = preferenciasHorario?.obtenerMinClasesPorReserva()
+        ?: LimitesReserva.MIN_CLASES_POR_RESERVA
+
     /** Valida Pico y Placa para el vehículo/fecha de una sesión propuesta (solo advierte). */
     suspend fun validarPicoYPlaca(
         vehiculoId: Long,
@@ -122,13 +126,16 @@ class SesionRepository(
                         "Al alumno solo le quedan $restantes clase(s) de su " +
                             "paquete y aquí se agendan $numeroClases."
                     )
-                } else if (!LimitesReserva.dejaSaldoAgendable(numeroClases, restantes)) {
+                } else if (!LimitesReserva.dejaSaldoAgendable(
+                        numeroClases, restantes, minClasesPorReserva()
+                    )
+                ) {
                     val quedan = restantes - numeroClases
                     add(
                         "Le quedan $restantes clases: con $numeroClases sobraría " +
                             "$quedan suelta que no se puede programar sola. Agenda " +
                             "las $restantes juntas o deja al menos " +
-                            "${LimitesReserva.MIN_CLASES_POR_RESERVA} para otro día."
+                            "${minClasesPorReserva()} para otro día."
                     )
                 }
             }

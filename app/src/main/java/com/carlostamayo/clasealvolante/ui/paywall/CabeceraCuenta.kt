@@ -1,5 +1,7 @@
 package com.carlostamayo.clasealvolante.ui.paywall
 
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.foundation.border
 import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
@@ -105,13 +108,19 @@ internal fun InicioCuenta(
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TarjetaPerfil(
-            nombre, correo, estadoLicencia, sinPublicidad, foto, archivoFoto, onEditarFoto, exclusivosPermitidos
-        ) {
-            onAbrir(AjusteCuenta.CUENTA)
+        Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CUENTA_PERFIL)) {
+            TarjetaPerfil(
+                nombre, correo, estadoLicencia, sinPublicidad, foto, archivoFoto, onEditarFoto, exclusivosPermitidos
+            ) {
+                onAbrir(AjusteCuenta.CUENTA)
+            }
         }
-        TarjetaVehiculos(carros, motos, onIrAVehiculos)
-        MenuCuenta(onAbrir = onAbrir, onIrAComoUsar = onIrAComoUsar, onVerBienvenida = onVerBienvenida)
+        Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CUENTA_VEHICULOS)) {
+            TarjetaVehiculos(carros, motos, onIrAVehiculos)
+        }
+        Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CUENTA_AJUSTES)) {
+            MenuCuenta(onAbrir = onAbrir, onIrAComoUsar = onIrAComoUsar, onVerBienvenida = onVerBienvenida)
+        }
         // Al final y en rojo: visible, pero lejos de donde se toca a diario.
         OutlinedButton(
             onClick = { confirmarSalida = true },
@@ -202,6 +211,23 @@ private fun TarjetaPerfil(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(8.dp))
+                    // A la vista: el botoncito de la cámara solo no se notaba.
+                    Surface(
+                        onClick = onEditarFoto,
+                        shape = CircleShape,
+                        color = Color.White,
+                        contentColor = MaterialTheme.coloresApp.heroCarro.last()
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Face, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cambiar avatar", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))

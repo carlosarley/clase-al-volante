@@ -8,8 +8,9 @@ import androidx.compose.foundation.layout.Column
 import com.carlostamayo.clasealvolante.ui.calendario.CabeceraDiaSeleccionado
 import com.carlostamayo.clasealvolante.ui.calendario.CongelarHorasDialog
 import com.carlostamayo.clasealvolante.ui.calendario.MesCalendario
+import com.carlostamayo.clasealvolante.ui.calendario.SelectorDiaDialog
 import com.carlostamayo.clasealvolante.ui.calendario.SemanaCalendario
-import com.carlostamayo.clasealvolante.ui.calendario.horasDelDia
+import com.carlostamayo.clasealvolante.ui.calendario.sugerenciaCongelar
 import com.carlostamayo.clasealvolante.ui.calendario.lunesDe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,9 +66,23 @@ class CalendarioCapturasTest {
         val dia = LocalDate.of(2026, 9, 24)
         CongelarHorasDialog(
             titulo = "Jueves 24 de septiembre",
-            horas = horasDelDia(horario, dia),
-            congeladas = setOf(13, 14),
-            onAlternar = {},
+            rangos = listOf(FranjaHoraria.de(9, 0, 10, 30), FranjaHoraria.de(15, 0, 16, 0)),
+            sugerencia = sugerenciaCongelar(horario, dia),
+            onAgregar = {},
+            onQuitar = {},
+            onCerrar = {}
+        )
+    }
+
+    @Test
+    fun congelarHorasEscribiendo() = capturar("calendario_congelar_horas_escribir") {
+        val dia = LocalDate.of(2026, 9, 24)
+        CongelarHorasDialog(
+            titulo = "Jueves 24 de septiembre",
+            rangos = emptyList(),
+            sugerencia = sugerenciaCongelar(horario, dia),
+            onAgregar = {},
+            onQuitar = {},
             onCerrar = {}
         )
     }
@@ -93,7 +108,7 @@ internal fun mesConCabecera(horario: HorarioSemanal) {
             cantidadClases = 2,
             bloqueado = false,
             onAlternarBloqueo = {},
-            horasCongeladas = setOf(13, 14),
+            rangosCongelados = listOf(FranjaHoraria.de(9, 0, 10, 30), FranjaHoraria.de(15, 0, 16, 0)),
             onCongelarHoras = {}
         )
     }
@@ -108,6 +123,19 @@ class CalendarioAngostoCapturasTest {
     fun mes() = capturar("calendario_mes_angosto") {
         mesConCabecera(
             HorarioSemanal(DayOfWeek.entries.associateWith { listOf(FranjaHoraria.de(6, 0, 13, 0)) })
+        )
+    }
+
+    /** Selector de día al agendar: días de la semana y un día congelado escogido. */
+    @Test
+    fun selectorDia() = capturar("calendario_selector_dia_angosto") {
+        val congelado = LocalDate.of(2026, 10, 8)
+        SelectorDiaDialog(
+            inicial = congelado,
+            diasBloqueados = setOf(congelado, LocalDate.of(2026, 10, 9)),
+            diasConClases = setOf(LocalDate.of(2026, 10, 6), congelado),
+            onElegir = {},
+            onCancelar = {}
         )
     }
 }

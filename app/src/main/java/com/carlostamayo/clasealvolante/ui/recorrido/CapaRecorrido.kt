@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.carlostamayo.clasealvolante.ui.common.IlustracionMascota
 
 /** Negro translúcido: oscurece igual en tema claro y oscuro. */
 private val Velo = Color.Black.copy(alpha = 0.72f)
@@ -179,44 +180,54 @@ private fun TarjetaPaso(
     val ultimo = numero == total
     Surface(
         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp)) {
-            Text(
-                "$numero de $total",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                paso.titulo,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                paso.texto,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (!ultimo) {
-                    TextButton(onClick = onSaltar) { Text("Saltar") }
+        Column {
+            // Los pasos de presentación traen a la mascota arriba, a todo lo ancho.
+            paso.ilustracion?.let {
+                IlustracionMascota(
+                    imagen = it,
+                    modifier = Modifier.fillMaxWidth().height(170.dp),
+                    forma = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                )
+            }
+            Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp)) {
+                Text(
+                    "$numero de $total",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    paso.titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    paso.texto,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (!ultimo) {
+                        TextButton(onClick = onSaltar) { Text("Saltar") }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (numero > 1) {
+                        TextButton(onClick = onAnterior) { Text("Atrás") }
+                    }
+                    Button(onClick = onSiguiente) { Text(if (ultimo) "Listo" else "Siguiente") }
                 }
-                Spacer(Modifier.weight(1f))
-                if (numero > 1) {
-                    TextButton(onClick = onAnterior) { Text("Atrás") }
-                }
-                Button(onClick = onSiguiente) { Text(if (ultimo) "Listo" else "Siguiente") }
             }
         }
     }

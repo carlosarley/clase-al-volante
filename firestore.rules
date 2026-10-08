@@ -222,12 +222,13 @@ service cloud.firestore {
         && request.resource.data.fecha.matches('\\d{4}-\\d{2}-\\d{2}')
         && request.resource.data.inicio is string
         && request.resource.data.inicio.matches('\\d{2}:\\d{2}')
-        // Rango de clases por reserva: mínimo 2 (1 h 30, la clase más corta
-        // que se dicta). El 20 es solo un tope técnico contra números
-        // absurdos: el alumno no tiene límite de clases. Que quepan de verdad
-        // en la agenda lo revalida la app al aprobar.
+        // Rango de clases por reserva: el mínimo lo configura cada
+        // instructor (1 a 4) y lo aplica la web; aquí solo se exige 1. El 20
+        // es un tope técnico contra números absurdos: el alumno no tiene
+        // límite de clases. Que quepan de verdad en la agenda (y el mínimo
+        // del instructor) lo revalida la app al aprobar.
         && request.resource.data.numeroClases is int
-        && request.resource.data.numeroClases >= 2
+        && request.resource.data.numeroClases >= 1
         && request.resource.data.numeroClases <= 20
         && request.resource.data.tipoClase in ['CARRO', 'MOTO']
         && request.resource.data.aceptaTerminos == true
@@ -254,7 +255,8 @@ service cloud.firestore {
     //
     // Si trae `nuevaFecha` y `nuevoInicio` es una petición de CAMBIO de hora:
     // al aprobarla la app mueve la clase (revalidando choque y Pico y Placa)
-    // en vez de cancelarla. Vienen los dos o ninguno.
+    // en vez de cancelarla. Vienen los dos o ninguno. Con `nuevasClases`
+    // además cambia cuántas clases son (puede ser a la misma hora).
     match /cancelaciones_clase/{peticionId} {
       allow get: if autenticado() && (resource == null
         || peticionId == resource.data.token + '_' + resource.data.sesionRef);
@@ -283,9 +285,14 @@ service cloud.firestore {
                 && request.resource.data.nuevaFecha.matches('\\d{4}-\\d{2}-\\d{2}')
                 && request.resource.data.nuevoInicio is string
                 && request.resource.data.nuevoInicio.matches('\\d{2}:\\d{2}')))
+        && (!('nuevasClases' in request.resource.data)
+            || ('nuevaFecha' in request.resource.data
+                && request.resource.data.nuevasClases is int
+                && request.resource.data.nuevasClases >= 1
+                && request.resource.data.nuevasClases <= 20))
         && request.resource.data.keys().hasOnly([
           'ownerId', 'token', 'sesionRef', 'motivo', 'createdAt',
-          'nuevaFecha', 'nuevoInicio'
+          'nuevaFecha', 'nuevoInicio', 'nuevasClases'
         ]);
       allow read, delete: if autenticado() && esDueno(resource.data);
       allow update: if false;

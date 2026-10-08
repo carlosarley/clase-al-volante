@@ -200,8 +200,8 @@ private fun construirSecciones(): List<Seccion> = listOf(
             "Las tarjetas de colores son lo pendiente: reservas por aprobar, " +
                 "inscripciones nuevas, clases sin evidencia y lo que queda hoy. " +
                 "Toca cualquiera para ir directo.",
-            "La franja de Pico y Placa dice qué placas no salen hoy. Si aún no " +
-                "tienes vehículos, tócala para agregar tu carro o moto.",
+            "El saludo de arriba te dice si hoy hay pico y placa y si tu vehículo " +
+                "puede salir. Si aún no tienes vehículos, tócalo para agregar tu carro o moto.",
             "El botón de la nube, arriba a la derecha, sincroniza todo al instante."
         ),
         tip = "Tu cuenta, tu foto de perfil y tus vehículos están en la pestaña Cuenta."

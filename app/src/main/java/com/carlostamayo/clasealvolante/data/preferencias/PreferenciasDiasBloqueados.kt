@@ -2,9 +2,11 @@ package com.carlostamayo.clasealvolante.data.preferencias
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Días que el instructor congeló: el sábado que viaja, el lunes del médico, el
@@ -20,8 +22,9 @@ import java.time.LocalDate
  * ("2026-10-23,2026-10-24") y las fechas que ya pasaron se descartan al leer,
  * para que la lista no crezca para siempre.
  *
- * También guarda HORAS congeladas de un día puntual ("el jueves 8 de 1 a
- * 1:59 p. m. no"): la hora 13 congela de 1:00 a 2:00. Mismo criterio que los
+ * También guarda RANGOS congelados de un día puntual ("el jueves 8 de 9:00 a
+ * 10:30 y de 3:00 a 4:00 p. m. no"): el instructor escribe desde qué hora y
+ * hasta qué hora, las veces que quiera en el mismo día. Mismo criterio que los
  * días: solo se dejan de ofrecer en la web; lo agendado sigue en pie.
  */
 class PreferenciasDiasBloqueados(context: Context) {
@@ -34,38 +37,45 @@ class PreferenciasDiasBloqueados(context: Context) {
     /** Días congelados, de hoy en adelante. */
     val dias: StateFlow<Set<LocalDate>> = _dias
 
-    private val _horas = MutableStateFlow(leerHoras())
+    private val _rangos = MutableStateFlow(leerRangos())
 
-    /** Horas congeladas por fecha (0–23, cada una de :00 a :59), de hoy en adelante. */
-    val horas: StateFlow<Map<LocalDate, Set<Int>>> = _horas
+    /** Rangos congelados por fecha, de hoy en adelante, ordenados por hora. */
+    val rangos: StateFlow<Map<LocalDate, List<FranjaHoraria>>> = _rangos
 
-    fun horasBloqueadas(): Map<LocalDate, Set<Int>> = _horas.value
+    fun rangosCongelados(): Map<LocalDate, List<FranjaHoraria>> = _rangos.value
 
-    /** Congela o descongela la [hora] de [fecha]. Devuelve true si quedó congelada. */
-    fun alternarHora(fecha: LocalDate, hora: Int): Boolean {
-        val actuales = _horas.value[fecha].orEmpty()
-        val queda = hora !in actuales
-        val nuevas = if (queda) actuales + hora else actuales - hora
-        guardarHoras(_horas.value + (fecha to nuevas))
-        return queda
+    /** Congela de [rango].inicio a [rango].fin en [fecha]. Un rango repetido no se duplica. */
+    fun agregarRango(fecha: LocalDate, rango: FranjaHoraria) {
+        val actuales = _rangos.value[fecha].orEmpty()
+        if (rango in actuales || rango.fin <= rango.inicio) return
+        guardarRangos(_rangos.value + (fecha to (actuales + rango).sortedBy { it.inicio }))
     }
 
-    private fun guardarHoras(nuevas: Map<LocalDate, Set<Int>>) {
-        val vigentes = horasVigentes(nuevas)
+    /** Descongela ese rango de [fecha]. */
+    fun quitarRango(fecha: LocalDate, rango: FranjaHoraria) {
+        val actuales = _rangos.value[fecha].orEmpty()
+        if (rango !in actuales) return
+        guardarRangos(_rangos.value + (fecha to actuales - rango))
+    }
+
+    private fun guardarRangos(nuevos: Map<LocalDate, List<FranjaHoraria>>) {
+        val vigentes = rangosVigentes(nuevos)
         prefs.edit()
-            .putString(KEY_HORAS, horasATexto(vigentes))
+            .putString(KEY_HORAS, rangosATexto(vigentes))
             .putLong(KEY_MARCA, System.currentTimeMillis())
             .apply()
-        _horas.value = vigentes
+        _rangos.value = vigentes
         alCambiar?.invoke()
     }
 
-    private fun leerHoras(): Map<LocalDate, Set<Int>> =
-        horasVigentes(horasDeTexto(prefs.getString(KEY_HORAS, null).orEmpty()))
+    private fun leerRangos(): Map<LocalDate, List<FranjaHoraria>> =
+        rangosVigentes(rangosDeTexto(prefs.getString(KEY_HORAS, null).orEmpty()))
 
-    private fun horasVigentes(horas: Map<LocalDate, Set<Int>>): Map<LocalDate, Set<Int>> {
+    private fun rangosVigentes(
+        rangos: Map<LocalDate, List<FranjaHoraria>>
+    ): Map<LocalDate, List<FranjaHoraria>> {
         val hoy = LocalDate.now()
-        return horas.filter { (fecha, h) -> !fecha.isBefore(hoy) && h.isNotEmpty() }
+        return rangos.filter { (fecha, r) -> !fecha.isBefore(hoy) && r.isNotEmpty() }
     }
 
     fun bloqueados(): Set<LocalDate> = _dias.value
@@ -117,20 +127,20 @@ class PreferenciasDiasBloqueados(context: Context) {
     /** Los días congelados vigentes, en el mismo texto que se guarda. */
     fun comoTexto(): String = aTexto(_dias.value)
 
-    /** Las horas congeladas vigentes, en el mismo texto que se guarda. */
-    fun horasComoTexto(): String = horasATexto(_horas.value)
+    /** Los rangos congelados vigentes, en el mismo texto que se guarda. */
+    fun horasComoTexto(): String = rangosATexto(_rangos.value)
 
     /** Pone lo que vino de la nube con su misma marca y sin avisar a [alCambiar]. */
     fun aplicarDesdeNube(texto: String, marca: Long, textoHoras: String = "") {
         val fechas = soloVigentes(deTexto(texto))
-        val horas = horasVigentes(horasDeTexto(textoHoras))
+        val rangos = rangosVigentes(rangosDeTexto(textoHoras))
         prefs.edit()
             .putString(KEY_DIAS, aTexto(fechas))
-            .putString(KEY_HORAS, horasATexto(horas))
+            .putString(KEY_HORAS, rangosATexto(rangos))
             .putLong(KEY_MARCA, marca)
             .apply()
         _dias.value = fechas
-        _horas.value = horas
+        _rangos.value = rangos
     }
 
     private fun aTexto(fechas: Set<LocalDate>): String =
@@ -163,21 +173,45 @@ class PreferenciasDiasBloqueados(context: Context) {
         const val KEY_HORAS = "horas"
         const val KEY_MARCA = "actualizado_en"
 
-        /** {jueves 8 → [13, 14]} → "2026-10-08@13|14". Fechas separadas por coma. */
-        fun horasATexto(horas: Map<LocalDate, Set<Int>>): String =
-            horas.filterValues { it.isNotEmpty() }.toSortedMap()
-                .map { (fecha, h) -> "$fecha@" + h.sorted().joinToString("|") }
+        /**
+         * {jueves 8 → [9:00–10:30, 15:00–16:00]} → "2026-10-08@09:00-10:30|15:00-16:00".
+         * Fechas separadas por coma.
+         */
+        fun rangosATexto(rangos: Map<LocalDate, List<FranjaHoraria>>): String =
+            rangos.filterValues { it.isNotEmpty() }.toSortedMap()
+                .map { (fecha, r) ->
+                    "$fecha@" + r.sortedBy { it.inicio }.joinToString("|") { it.aTexto() }
+                }
                 .joinToString(",")
 
-        /** Lo contrario de [horasATexto]. Lo que no se entienda se ignora. */
-        fun horasDeTexto(texto: String): Map<LocalDate, Set<Int>> =
+        /**
+         * Lo contrario de [rangosATexto]. Entiende también el formato viejo de
+         * horas sueltas ("2026-10-08@13|14"): la hora 13 es de 1:00 a 2:00.
+         * Lo que no se entienda se ignora.
+         */
+        fun rangosDeTexto(texto: String): Map<LocalDate, List<FranjaHoraria>> =
             texto.split(",").mapNotNull { parte ->
                 val fecha = runCatching { LocalDate.parse(parte.substringBefore('@').trim()) }
                     .getOrNull() ?: return@mapNotNull null
-                val horas = parte.substringAfter('@', "").split("|")
-                    .mapNotNull { it.trim().toIntOrNull()?.takeIf { h -> h in 0..23 } }
-                    .toSet()
-                if (horas.isEmpty()) null else fecha to horas
+                val rangos = parte.substringAfter('@', "").split("|")
+                    .mapNotNull { rangoDeTexto(it.trim()) }
+                    .distinct()
+                    .sortedBy { it.inicio }
+                if (rangos.isEmpty()) null else fecha to rangos
             }.toMap()
+
+        private fun rangoDeTexto(texto: String): FranjaHoraria? {
+            texto.toIntOrNull()?.let { h ->
+                if (h !in 0..23) return null
+                // La hora 23 no puede terminar a las 24:00: se corta a las 11:59 p. m.
+                val fin = if (h == 23) LocalTime.of(23, 59) else LocalTime.of(h + 1, 0)
+                return FranjaHoraria(LocalTime.of(h, 0), fin)
+            }
+            val partes = texto.split("-")
+            if (partes.size != 2) return null
+            val inicio = runCatching { LocalTime.parse(partes[0].trim()) }.getOrNull() ?: return null
+            val fin = runCatching { LocalTime.parse(partes[1].trim()) }.getOrNull() ?: return null
+            return if (fin > inicio) FranjaHoraria(inicio, fin) else null
+        }
     }
 }

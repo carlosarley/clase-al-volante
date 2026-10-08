@@ -82,7 +82,8 @@ class DisponibilidadRepository(
                 margenMinutos = preferenciasHorario.obtenerMargenMinutos(),
                 modoPorTipo = preferenciasHorario.obtenerModoPorTipo(),
                 diasBloqueados = preferenciasDiasBloqueados.bloqueados(),
-                horasBloqueadas = preferenciasDiasBloqueados.horasBloqueadas(),
+                rangosCongelados = preferenciasDiasBloqueados.rangosCongelados(),
+                minClasesPorReserva = preferenciasHorario.obtenerMinClasesPorReserva(),
                 minutosPorClase = preferenciasHorario.obtenerMinutosPorClase(),
                 pasoInicioMinutos = preferenciasHorario.obtenerPasoInicioMinutos()
             )
@@ -104,7 +105,7 @@ class DisponibilidadRepository(
             "minutosListoAntes" to preferencias.obtenerMinutosListoAntes(),
             "anticipacionHoras" to ANTICIPACION_MINIMA_HORAS,
             "minutosPorClase" to preferenciasHorario.obtenerMinutosPorClase(),
-            "minClasesPorReserva" to LimitesReserva.MIN_CLASES_POR_RESERVA,
+            "minClasesPorReserva" to preferenciasHorario.obtenerMinClasesPorReserva(),
             // Sin topes por alumno: solo el técnico. Se sigue llamando así
             // para que una página vieja en caché lo entienda.
             "maxClasesPorDia" to LimitesReserva.MAX_CLASES_POR_RESERVA,
@@ -123,7 +124,7 @@ class DisponibilidadRepository(
 
     /**
      * Agrupa los slots por fecha en la forma que consume `agenda.js`:
-     * `[{ fecha: "2026-09-17", slots: [{ inicio, maxClases, tipo }] }]`.
+     * `[{ fecha: "2026-09-17", slots: [{ inicio, maxClases, clases, tipo }] }]`.
      */
     private fun aFormatoWeb(slots: List<SlotDisponible>): List<Map<String, Any>> =
         slots
@@ -138,6 +139,9 @@ class DisponibilidadRepository(
                             mapOf(
                                 "inicio" to FranjaHoraria.hhmm(it.inicio),
                                 "maxClases" to it.maxClases,
+                                // Las que no dejan huecos muertos (puede
+                                // faltar alguna entre el mínimo y el máximo).
+                                "clases" to it.cantidades,
                                 "tipo" to it.tipo.name
                             )
                         }

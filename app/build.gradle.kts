@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Súbelo en 1 cada vez que mandes una versión a Play Console.
-        versionCode = 7
-        versionName = "1.3"
+        versionCode = 10
+        versionName = "1.4.2"
         vectorDrawables { useSupportLibrary = true }
     }
 

@@ -97,10 +97,14 @@ class TelefonoCapturasTest {
     @Test
     fun inicio() = capturar("inicio", "home", "Inicio", TemaCabecera.INICIO, acciones = {
         IconButton(onClick = {}) { Icon(Icons.Rounded.CloudSync, contentDescription = null) }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.carlostamayo.clasealvolante.ui.theme.LocalModoTema provides
+                com.carlostamayo.clasealvolante.ui.theme.ModoTema(oscuro = false) {}
+        ) { com.carlostamayo.clasealvolante.ui.home.BotonModoTema() }
     }) { padding ->
         val dia = armarMiDia(Muestras.sesionesDelDia, Muestras.ahora)
         InicioContenido(
-            dia = dia, ahora = Muestras.ahora, saludo = "Buenos días", ciudad = "Bogotá",
+            dia = dia, ahora = Muestras.ahora, saludo = "Buenos días", nombre = "Carlos Tamayo", ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(6, 7, 8, 9, 0), festivo = null, placasRestringidas = emptyList(),
             solicitudes = emptyList(),
             pendientes = listOf(

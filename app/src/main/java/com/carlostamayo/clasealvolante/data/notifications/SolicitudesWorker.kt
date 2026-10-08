@@ -199,13 +199,13 @@ class SolicitudesWorker(
             notificar(
                 canal = CanalesNotificacion.CANCELACIONES,
                 notificacionId = NOTIFICACION_ID_CANCELACIONES,
-                titulo = if (sonCambios) "Piden cambiar la hora de una clase"
+                titulo = if (sonCambios) "Piden cambiar una clase"
                 else "Piden cancelar una clase",
                 texto = when {
                     nuevas.size > 1 ->
                         "${nuevas.size} alumnos quieren cancelar o cambiar clase. Ábrelas para revisarlas."
                     sonCambios ->
-                        "$nombre quiere cambiar la hora de su clase. Ábrela para aprobar o dejarla igual."
+                        "$nombre pide un cambio en su clase (hora o número de clases). Ábrela para aprobar o dejarla igual."
                     else ->
                         "$nombre quiere cancelar su clase. Ábrela para aceptar o rechazar."
                 }

@@ -36,7 +36,9 @@ import com.carlostamayo.clasealvolante.ui.recorrido.EstadoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.LocalRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.PasoRecorrido
 import com.carlostamayo.clasealvolante.ui.recorrido.pasosRecorridoInicio
+import com.carlostamayo.clasealvolante.ui.recorrido.recorridosPorPestana
 import com.carlostamayo.clasealvolante.ui.theme.ClaseAlVolanteTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.carlostamayo.clasealvolante.ui.theme.IconosPestanas
@@ -62,11 +64,20 @@ class RecorridoCapturasTest {
 
     @Test fun pestana_cuenta() = capturarPaso("recorrido_cuenta", pasosRecorridoInicio.lastIndex)
 
+    @Test fun pendientes_evidencia() = capturarPaso("recorrido_pendientes", paso(ObjetivoRecorrido.PENDIENTES))
+
+    /** Primer paso del recorrido de cada pestaña: la mascota y la presentación. */
+    @Test fun presentacion_pestanas() {
+        recorridosPorPestana.forEach { (ruta, pasos) ->
+            capturarPaso("recorrido_pestana_$ruta", 0, pasos)
+        }
+    }
+
     private fun paso(objetivo: String) = pasosRecorridoInicio.indexOfFirst { it.objetivo == objetivo }
 
-    private fun capturarPaso(nombre: String, paso: Int) {
+    private fun capturarPaso(nombre: String, paso: Int, pasos: List<PasoRecorrido> = pasosRecorridoInicio) {
         for (oscuro in listOf(false, true)) {
-            val estado = EstadoRecorrido(pasosRecorridoInicio).apply {
+            val estado = EstadoRecorrido(pasos).apply {
                 iniciar()
                 repeat(paso) { siguiente() }
             }
@@ -96,6 +107,7 @@ class RecorridoCapturasTest {
             dia = dia,
             ahora = Muestras.ahora,
             saludo = "Buenos días",
+            nombre = "Carlos Tamayo",
             ciudad = "Bogotá",
             digitosPicoYPlaca = setOf(6, 7, 8, 9, 0),
             festivo = null,

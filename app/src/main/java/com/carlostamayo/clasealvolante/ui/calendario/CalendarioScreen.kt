@@ -1,9 +1,14 @@
 package com.carlostamayo.clasealvolante.ui.calendario
 
+import com.carlostamayo.clasealvolante.ui.horario.textoFranja
+import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
 import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.theme.coloresApp
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -143,7 +148,7 @@ fun CalendarioScreen(
     val nombreFestivo = FestivosColombia.nombre(diaSel)
     val bloqueados by vm.diasBloqueados.collectAsState()
     val diaBloqueado = diaSel in bloqueados
-    val horasBloqueadas by vm.horasBloqueadas.collectAsState()
+    val rangosCongelados by vm.rangosCongelados.collectAsState()
     var congelandoHoras by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -159,7 +164,10 @@ fun CalendarioScreen(
         tema = TemaCabecera.CALENDARIO,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { mostrarFormulario = true }) {
+            FloatingActionButton(
+                onClick = { mostrarFormulario = true },
+                modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.CALENDARIO_AGENDAR)
+            ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Agendar clase")
             }
         }
@@ -177,7 +185,9 @@ fun CalendarioScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SingleChoiceSegmentedButtonRow(
+                    Modifier.fillMaxWidth().objetivoRecorrido(ObjetivoRecorrido.CALENDARIO_VISTA)
+                ) {
                     SegmentedButton(
                         selected = !verSemana,
                         onClick = { verSemana = false },
@@ -227,15 +237,17 @@ fun CalendarioScreen(
                 }
             }
             item {
-                CabeceraDiaSeleccionado(
-                    dia = diaSel,
-                    nombreFestivo = nombreFestivo,
-                    cantidadClases = sesionesDelDia.size,
-                    bloqueado = diaBloqueado,
-                    onAlternarBloqueo = { vm.alternarBloqueo(diaSel) },
-                    horasCongeladas = horasBloqueadas[diaSel].orEmpty(),
-                    onCongelarHoras = { congelandoHoras = true }
-                )
+                Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CALENDARIO_DIA)) {
+                    CabeceraDiaSeleccionado(
+                        dia = diaSel,
+                        nombreFestivo = nombreFestivo,
+                        cantidadClases = sesionesDelDia.size,
+                        bloqueado = diaBloqueado,
+                        onAlternarBloqueo = { vm.alternarBloqueo(diaSel) },
+                        rangosCongelados = rangosCongelados[diaSel].orEmpty(),
+                        onCongelarHoras = { congelandoHoras = true }
+                    )
+                }
             }
             if (sesionesDelDia.isEmpty()) {
                 item {
@@ -279,9 +291,10 @@ fun CalendarioScreen(
             titulo = formatoDiaLargo.format(
                 Date.from(diaSel.atStartOfDay(zona).toInstant())
             ).replaceFirstChar { it.uppercase() },
-            horas = remember(horario, diaSel) { horasDelDia(horario, diaSel) },
-            congeladas = horasBloqueadas[diaSel].orEmpty(),
-            onAlternar = { vm.alternarHora(diaSel, it) },
+            rangos = rangosCongelados[diaSel].orEmpty(),
+            sugerencia = remember(horario, diaSel) { sugerenciaCongelar(horario, diaSel) },
+            onAgregar = { vm.congelarRango(diaSel, it) },
+            onQuitar = { vm.descongelarRango(diaSel, it) },
             onCerrar = { congelandoHoras = false }
         )
     }
@@ -372,9 +385,9 @@ internal fun CabeceraDiaSeleccionado(
     cantidadClases: Int,
     bloqueado: Boolean,
     onAlternarBloqueo: () -> Unit,
-    /** Horas congeladas de este día (0–23). */
-    horasCongeladas: Set<Int> = emptySet(),
-    /** Abre la lista de horas para congelar; null la esconde. */
+    /** Rangos de horas congelados de este día. */
+    rangosCongelados: List<FranjaHoraria> = emptyList(),
+    /** Abre el diálogo para congelar rangos de horas; null lo esconde. */
     onCongelarHoras: (() -> Unit)? = null
 ) {
     val fmt = remember { SimpleDateFormat("EEEE dd 'de' MMMM", Locale("es", "CO")) }
@@ -397,17 +410,20 @@ internal fun CabeceraDiaSeleccionado(
         // estén agendadas ahí siguen en pie: esto no cancela nada.
         if (bloqueado) {
             Text(
-                "❄ Día congelado: los alumnos no ven horarios libres este día.",
+                "❄ Día congelado: los alumnos no ven horarios libres este día. " +
+                    "Si te sale una clase urgente, agéndala con +; el resto " +
+                    "del día sigue congelado.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        if (!bloqueado && horasCongeladas.isNotEmpty()) {
+        if (!bloqueado && rangosCongelados.isNotEmpty()) {
             Text(
                 "❄ Horas congeladas: " +
-                    horasCongeladas.sorted().joinToString(", ") { textoHoraCongelada(it) },
+                    // Espacios que no se cortan: cada rango queda entero en su línea.
+                    rangosCongelados.joinToString(", ") { textoFranja(it).replace(' ', '\u00A0') },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium,

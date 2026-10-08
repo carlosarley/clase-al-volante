@@ -17,6 +17,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasDiasBloquea
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPicoYPlaca
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasRecorrido
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasTema
 import com.carlostamayo.clasealvolante.data.remote.AgendaEnLaNube
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
@@ -71,11 +72,18 @@ class AppContainer(context: Context) {
         } else null
     }.getOrNull()
 
+    /** Horas en las que atiendes y margen entre alumnos (editable en Mi cuenta). */
+    val preferenciasHorario = PreferenciasHorario(context)
+    /** Días y rangos de horas que congelaste en el calendario: no se ofrecen en la web. */
+    val preferenciasDiasBloqueados = PreferenciasDiasBloqueados(context)
+
     /** Links personales de agenda: uno por alumno, con sus categorías. */
     val accesoAgendaRepository = AccesoAgendaRepository(
         firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
         alumnoDao = database.alumnoDao(),
-        sesionDao = database.sesionDao()
+        sesionDao = database.sesionDao(),
+        preferenciasHorario = preferenciasHorario,
+        preferenciasDiasBloqueados = preferenciasDiasBloqueados
     )
 
     val alumnoRepository = AlumnoRepository(
@@ -93,19 +101,17 @@ class AppContainer(context: Context) {
     val preferenciasContacto = PreferenciasContacto(context)
     /** Textos que se le mandan al alumno y si se mandan o no (Mi cuenta). */
     val preferenciasMensajes = PreferenciasMensajes(context)
-    /** Horas en las que atiendes y margen entre alumnos (editable en Mi cuenta). */
-    val preferenciasHorario = PreferenciasHorario(context)
     /**
      * Regla de Pico y Placa de tu ciudad. Se aplica de una al validador para
      * que todo lo que ya lo consulta use el esquema configurado.
      */
     val preferenciasPicoYPlaca = PreferenciasPicoYPlaca(context).also { it.aplicar() }
-    /** Días que congelaste en el calendario: no se ofrecen en la web. */
-    val preferenciasDiasBloqueados = PreferenciasDiasBloqueados(context)
     /** Si ya se mostró el recorrido guiado de Inicio. */
     val preferenciasRecorrido = PreferenciasRecorrido(context)
     /** Foto de perfil: inicial, avatar ilustrado o foto sin fondo, y su color. */
     val preferenciasPerfil = PreferenciasPerfil(context)
+    /** Modo claro/oscuro elegido a mano (null = el del celular). */
+    val preferenciasTema = PreferenciasTema(context)
 
     /**
      * Respaldo en la nube del horario y los días congelados, para que no se

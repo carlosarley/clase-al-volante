@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -205,6 +206,20 @@ private val huecos = listOf(
 )
 
 /**
+ * En Inicio el saludo tapa casi todo el fondo: las figuras van repartidas a
+ * lo ancho de la franja de la barra, separadas, en vez de amontonadas en la
+ * esquina. [x] es dónde queda el centro, como fracción del ancho.
+ */
+private data class HuecoRepartido(val x: Float, val y: Dp, val ancho: Dp, val giro: Float)
+
+private val huecosInicio = listOf(
+    HuecoRepartido(0.60f, 8.dp, ancho = 104.dp, giro = -4f),
+    HuecoRepartido(0.36f, 22.dp, ancho = 62.dp, giro = 6f),
+    HuecoRepartido(0.89f, 2.dp, ancho = 58.dp, giro = 14f),
+    HuecoRepartido(0.15f, 40.dp, ancho = 30.dp, giro = -10f)
+)
+
+/**
  * Fondo decorativo de la parte de arriba: un degradado suave del azul de la
  * app que se pierde en el fondo, con cuatro siluetas tenues de la pestaña en
  * la esquina derecha. Va detrás de la barra superior; no se lee con TalkBack.
@@ -232,7 +247,9 @@ fun FondoCabecera(
                 )
             )
     ) {
-        tema.figuras.zip(huecos).forEach { (figura, hueco) ->
+        if (tema == TemaCabecera.INICIO) {
+            FigurasRepartidas(tema.figuras, tinte)
+        } else tema.figuras.zip(huecos).forEach { (figura, hueco) ->
             val lugar = Modifier.align(Alignment.TopEnd).offset(x = hueco.x, y = hueco.y)
             when (figura) {
                 is Figura.Imagen -> Silueta(figura.recurso, tinte, lugar.width(hueco.ancho).rotate(hueco.giro))
@@ -284,6 +301,25 @@ fun PantallaConCabecera(
             floatingActionButton = floatingActionButton,
             content = contenido
         )
+    }
+}
+
+@Composable
+private fun FigurasRepartidas(figuras: List<Figura>, tinte: Color) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        figuras.zip(huecosInicio).forEach { (figura, hueco) ->
+            val lugar = Modifier
+                .offset(x = maxWidth * hueco.x - hueco.ancho / 2, y = hueco.y)
+                .width(hueco.ancho)
+                .rotate(hueco.giro)
+            when (figura) {
+                is Figura.Imagen -> Silueta(figura.recurso, tinte, lugar)
+                is Figura.Icono -> Icon(
+                    figura.vector, contentDescription = null, tint = tinte,
+                    modifier = lugar.size(hueco.ancho)
+                )
+            }
+        }
     }
 }
 

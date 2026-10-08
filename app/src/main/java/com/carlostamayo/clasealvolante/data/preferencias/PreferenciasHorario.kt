@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
+import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
 import com.carlostamayo.clasealvolante.domain.agenda.ModoOferta
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,10 @@ class PreferenciasHorario(context: Context) {
     private val _pasoInicio = MutableStateFlow(leerPasoInicio())
     /** Cada cuántos minutos del reloj arranca una clase en la web (0 = libre). */
     val pasoInicioMinutos: StateFlow<Int> = _pasoInicio
+
+    private val _minClases = MutableStateFlow(leerMinClases())
+    /** Mínimo de clases seguidas que un alumno puede apartar desde la web. */
+    val minClasesPorReserva: StateFlow<Int> = _minClases
 
     private val _modoPorTipo = MutableStateFlow(leerModos())
     val modoPorTipo: StateFlow<Map<TipoVehiculo, ModoOferta>> = _modoPorTipo
@@ -96,8 +101,10 @@ class PreferenciasHorario(context: Context) {
         minutosPorClase: Int,
         modos: Map<TipoVehiculo, ModoOferta>,
         marca: Long,
-        pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO
+        pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
+        minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
     ) {
+        val minimoLimpio = LimitesReserva.minClasesValido(minClasesPorReserva)
         val pasoLimpio = HorarioSemanal.pasoInicioValido(pasoInicioMinutos)
         val margenLimpio = margen.coerceIn(0, MAX_MARGEN)
         val minutosLimpio = minutosPorClase.coerceIn(
@@ -110,6 +117,7 @@ class PreferenciasHorario(context: Context) {
             putInt(KEY_MARGEN, margenLimpio)
             putInt(KEY_MINUTOS_POR_CLASE, minutosLimpio)
             putInt(KEY_PASO_INICIO, pasoLimpio)
+            putInt(KEY_MIN_CLASES, minimoLimpio)
             todosLosModos.forEach { (tipo, modo) -> putString(claveModo(tipo), modo.name) }
             putLong(KEY_MARCA, marca)
         }.apply()
@@ -117,6 +125,7 @@ class PreferenciasHorario(context: Context) {
         _margenMinutos.value = margenLimpio
         _minutosPorClase.value = minutosLimpio
         _pasoInicio.value = pasoLimpio
+        _minClases.value = minimoLimpio
         _modoPorTipo.value = todosLosModos
     }
 
@@ -126,6 +135,15 @@ class PreferenciasHorario(context: Context) {
         val limpio = HorarioSemanal.pasoInicioValido(minutos)
         prefs.edit().putInt(KEY_PASO_INICIO, limpio).apply()
         _pasoInicio.value = limpio
+        marcarCambio()
+    }
+
+    fun obtenerMinClasesPorReserva(): Int = _minClases.value
+
+    fun guardarMinClasesPorReserva(minimo: Int) {
+        val limpio = LimitesReserva.minClasesValido(minimo)
+        prefs.edit().putInt(KEY_MIN_CLASES, limpio).apply()
+        _minClases.value = limpio
         marcarCambio()
     }
 
@@ -192,6 +210,10 @@ class PreferenciasHorario(context: Context) {
         prefs.getInt(KEY_PASO_INICIO, HorarioSemanal.PASO_INICIO_PREDETERMINADO)
     )
 
+    private fun leerMinClases(): Int = LimitesReserva.minClasesValido(
+        prefs.getInt(KEY_MIN_CLASES, LimitesReserva.MIN_CLASES_POR_RESERVA)
+    )
+
     private fun leerModos():Map<TipoVehiculo, ModoOferta> =
         TipoVehiculo.entries.associateWith { tipo ->
             val guardado = prefs.getString(claveModo(tipo), null)
@@ -207,10 +229,11 @@ class PreferenciasHorario(context: Context) {
         private const val KEY_MARGEN = "margen_minutos"
         private const val KEY_MINUTOS_POR_CLASE = "minutos_por_clase"
         private const val KEY_PASO_INICIO = "paso_inicio_minutos"
+        private const val KEY_MIN_CLASES = "min_clases_por_reserva"
         private const val KEY_MARCA = "agenda_actualizada_en"
         private const val KEY_DUENO = "agenda_dueno"
         private val TODAS_LAS_CLAVES = listOf(
-            KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE, KEY_PASO_INICIO,
+            KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE, KEY_PASO_INICIO, KEY_MIN_CLASES,
             "modo_oferta_${TipoVehiculo.CARRO.name}", "modo_oferta_${TipoVehiculo.MOTO.name}"
         )
 

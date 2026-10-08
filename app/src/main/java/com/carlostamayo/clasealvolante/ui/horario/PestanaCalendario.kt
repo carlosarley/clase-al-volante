@@ -181,14 +181,7 @@ internal fun SlotCard(slot: SlotDisponible) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Puede apartar de ${LimitesReserva.MIN_CLASES_POR_RESERVA} a " +
-                        "${slot.maxClases} clases " +
-                        "(${LimitesReserva.duracionTexto(
-                            LimitesReserva.MIN_CLASES_POR_RESERVA, slot.minutosPorClase
-                        )}" +
-                        " a ${LimitesReserva.duracionTexto(
-                            slot.maxClases, slot.minutosPorClase
-                        )})",
+                    textoCantidades(slot.cantidades, slot.minutosPorClase),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -223,3 +216,28 @@ internal fun motivoSinCupo(dia: LocalDate, hoy: LocalDate, ultimoDia: LocalDate)
 // -----------------------------------------------------------------
 // Pestaña 2: configuración de las franjas
 // -----------------------------------------------------------------
+
+/**
+ * Qué puede apartar el alumno en un slot: "Puede apartar de 2 a 5 clases
+ * (1 h 30 a 3 h 45)" si sirven todas, o "Puede apartar 2 o 4 clases (1 h 30
+ * o 3 h)" si alguna se salta por dejar un hueco muerto.
+ */
+internal fun textoCantidades(cantidades: List<Int>, minutosPorClase: Int): String {
+    if (cantidades.isEmpty()) return ""
+    val primera = cantidades.first()
+    val ultima = cantidades.last()
+    fun dur(n: Int) = LimitesReserva.duracionTexto(n, minutosPorClase)
+    val seguidas = cantidades.size == ultima - primera + 1
+    return when {
+        cantidades.size == 1 ->
+            "Puede apartar $primera ${if (primera == 1) "clase" else "clases"} (${dur(primera)})"
+        seguidas ->
+            "Puede apartar de $primera a $ultima clases (${dur(primera)} a ${dur(ultima)})"
+        else -> {
+            val lista = cantidades.dropLast(1).joinToString(", ") + " o $ultima"
+            val duraciones = cantidades.dropLast(1).joinToString(", ") { dur(it) } +
+                " o ${dur(ultima)}"
+            "Puede apartar $lista clases ($duraciones)"
+        }
+    }
+}

@@ -54,6 +54,8 @@ const elSinCupos   = document.getElementById("sin-cupos");
 const elPaso       = document.getElementById("paso-horarios");
 const elPasos      = document.getElementById("pasos");
 const elFiltro     = document.getElementById("filtro-tipo");
+const elFiltroClases = document.getElementById("filtro-clases");
+const elFiltroClasesCampo = document.getElementById("filtro-clases-campo");
 const elCalendario = document.getElementById("calendario");
 const elLista      = document.getElementById("lista-dias");
 const elFormulario = document.getElementById("formulario");
@@ -76,6 +78,11 @@ let dias = [];
 let diasPublicados = [];
 /** Filtro activo: "TODOS" | "CARRO" | "MOTO". */
 let tipoFiltro = "TODOS";
+/**
+ * Cuántas clases quiere tomar: con eso se escogen las horas que se le
+ * muestran. Null hasta que carga la disponibilidad.
+ */
+let clasesFiltro = null;
 /** Día escogido en el calendario ("YYYY-MM-DD"), o null si no hay ninguno. */
 let diaElegido = null;
 /** Mes que muestra el calendario (Date en el día 1). */
@@ -240,6 +247,8 @@ async function cargarDisponibilidad() {
     return;
   }
 
+  pintarFiltroClases();
+
   // El filtro de tipo solo vale la pena si hay clases de carro Y de moto.
   if (hayVariosTipos()) {
     elFiltro.hidden = false;
@@ -249,6 +258,7 @@ async function cargarDisponibilidad() {
         for (const otro of elFiltro.querySelectorAll(".chip")) {
           otro.classList.toggle("activo", otro === chip);
         }
+        pintarFiltroClases();
         pintarPaso1();
       });
     }
@@ -283,9 +293,53 @@ function leerConfig(snap) {
 
 function pintarReglaTopes() {
   if (!elReglaTopes) return;
-  elReglaTopes.textContent =
-    `Cada reserva es de mínimo ${config.minClasesPorReserva} clases ` +
-    `(${textoDuracion(config.minClasesPorReserva)}) seguidas.`;
+  const min = config.minClasesPorReserva;
+  elReglaTopes.textContent = min === 1
+    ? `Cada reserva es de mínimo 1 clase (${textoDuracion(1)}).`
+    : `Cada reserva es de mínimo ${min} clases (${textoDuracion(min)}) seguidas.`;
+}
+
+/** 1 → "1 clase", 3 → "3 clases". */
+function textoClases(n) {
+  return n === 1 ? "1 clase" : `${n} clases`;
+}
+
+/**
+ * Cantidades que se pueden pedir en algún horario publicado. Son los botones
+ * de "¿Cuántas clases?": escoger una deja solo las horas donde cabe.
+ */
+function cantidadesOfrecidas() {
+  const todas = new Set();
+  for (const dia of dias) {
+    for (const s of dia.slots) {
+      if (tipoFiltro !== "TODOS" && s.tipo !== tipoFiltro) continue;
+      for (const n of opcionesDeSlot(s)) todas.add(n);
+    }
+  }
+  return [...todas].sort((a, b) => a - b);
+}
+
+/** Los botones de cuántas clases, arriba del calendario. */
+function pintarFiltroClases() {
+  if (!elFiltroClases) return;
+  const cantidades = cantidadesOfrecidas();
+  if (!cantidades.includes(clasesFiltro)) clasesFiltro = cantidades[0] ?? null;
+  elFiltroClases.innerHTML = "";
+  for (const n of cantidades) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (n === clasesFiltro ? " activo" : "");
+    chip.setAttribute("role", "radio");
+    chip.setAttribute("aria-checked", String(n === clasesFiltro));
+    chip.textContent = `${textoClases(n)} · ${textoDuracion(n)}`;
+    chip.addEventListener("click", () => {
+      clasesFiltro = n;
+      pintarFiltroClases();
+      pintarPaso1();
+    });
+    elFiltroClases.appendChild(chip);
+  }
+  if (elFiltroClasesCampo) elFiltroClasesCampo.hidden = cantidades.length === 0;
 }
 
 /**
@@ -536,7 +590,7 @@ function filaClase(clase) {
   duracion.className = "duracion";
   duracion.textContent =
     (clase.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
-    ` · ${n} clases (${textoDuracion(n, minutos)})`;
+    ` · ${textoClases(n)} (${textoDuracion(n, minutos)})`;
   detalle.appendChild(duracion);
 
   detalle.appendChild(enlacesCalendario({
@@ -556,10 +610,13 @@ function filaClase(clase) {
   const cambio = cambioPedido(clase);
   if (cambio) {
     fila.classList.add("pendiente");
-    detalle.appendChild(pildora(
-      "⏳ Pediste pasarla al " + textoDia(cambio.fecha) + " a las " +
-      textoHora(cambio.inicio) + ". Esperando a que tu instructor la apruebe"
-    ));
+    const nuevas = Number(cambio.clases);
+    const mismaHora = cambio.fecha === clase.fecha && cambio.inicio === clase.inicio;
+    const texto = mismaHora && nuevas
+      ? `⏳ Pediste que sea de ${textoClases(nuevas)}`
+      : "⏳ Pediste pasarla al " + textoDia(cambio.fecha) + " a las " +
+        textoHora(cambio.inicio) + (nuevas ? ` (${textoClases(nuevas)})` : "");
+    detalle.appendChild(pildora(texto + ". Esperando a que tu instructor la apruebe"));
     return fila;
   }
   if (cancelacionYaPedida(clase)) {
@@ -576,7 +633,7 @@ function filaClase(clase) {
   const cambiar = document.createElement("button");
   cambiar.type = "button";
   cambiar.className = "cambiar";
-  cambiar.textContent = "Cambiar hora";
+  cambiar.textContent = "Cambiar";
   cambiar.addEventListener("click", () => abrirCambio(clase, fila, detalle, botones));
   botones.appendChild(cambiar);
 
@@ -612,25 +669,69 @@ function cambioPedido(clase) {
 }
 
 /**
- * Horarios a los que se puede mover la clase: los publicados del mismo tipo
- * donde quepa completa. Sale de lo que el instructor publicó, así que ya
- * viene cruzado con su horario, su agenda y el Pico y Placa.
+ * Cantidades a las que puede cambiar la clase en un horario: las que no le
+ * dejan al instructor un hueco perdido y no le dejan clases sueltas en el
+ * paquete. La clase que ya tiene devuelve sus clases al saldo.
+ */
+function cantidadesDeCambio(clase, posibles) {
+  const n = Number(clase.numeroClases) || 1;
+  const restantes = acceso?.restantes?.[clase.tipo];
+  const saldo = Number.isInteger(restantes) ? restantes + n : null;
+  return posibles
+    .filter((c) => Number.isInteger(c) && c >= config.minClasesPorReserva)
+    .filter((c) => saldo == null || c <= saldo)
+    .filter((c) => dejaSaldo(c, saldo));
+}
+
+/**
+ * Horarios a los que se puede cambiar la clase, por día:
+ * `[{ fecha, horas: [{ inicio, clases: [2, 3, 4] }] }]`.
+ *
+ * Su misma hora entra si la app publicó a cuántas clases se puede alargar o
+ * acortar ahí (`clasesPosibles`), sin contar la cantidad que ya tiene. Las
+ * demás salen de lo que el instructor publicó, así que ya vienen cruzadas
+ * con su horario, su agenda, los huecos y el Pico y Placa.
  */
 function opcionesDeCambio(clase) {
   const n = Number(clase.numeroClases) || 1;
   const minutos = Number(clase.minutosPorClase) || 45;
-  const resultado = [];
-  for (const dia of diasPublicados) {
-    const horas = dia.slots
-      .filter((s) => s.tipo === clase.tipo)
-      .filter((s) => (Number(s.maxClases) || config.minClasesPorReserva) *
-        config.minutosPorClase >= n * minutos)
-      .filter((s) => !(dia.fecha === clase.fecha && s.inicio === clase.inicio))
-      .map((s) => s.inicio);
-    const unicas = [...new Set(horas)].sort();
-    if (unicas.length > 0) resultado.push({ fecha: dia.fecha, horas: unicas });
+  const mismaDuracion = minutos === config.minutosPorClase;
+  const porDia = new Map();
+  const agregar = (fecha, inicio, clases) => {
+    if (clases.length === 0) return;
+    const horas = porDia.get(fecha) || new Map();
+    const antes = horas.get(inicio) || [];
+    horas.set(inicio, [...new Set([...antes, ...clases])].sort((a, b) => a - b));
+    porDia.set(fecha, horas);
+  };
+
+  if (Array.isArray(clase.clasesPosibles)) {
+    agregar(
+      clase.fecha,
+      clase.inicio,
+      cantidadesDeCambio(clase, clase.clasesPosibles).filter((c) => c !== n)
+    );
   }
-  return resultado;
+  for (const dia of diasPublicados) {
+    for (const s of dia.slots) {
+      if (s.tipo !== clase.tipo) continue;
+      if (dia.fecha === clase.fecha && s.inicio === clase.inicio) continue;
+      // Con la misma duración por clase sirven las cantidades publicadas.
+      // Si el instructor cambió la duración después, solo se mueve tal cual
+      // y donde quepa completa.
+      const clases = mismaDuracion
+        ? cantidadesDeCambio(clase, Array.isArray(s.clases) ? s.clases : opcionesDeSlot(s))
+        : ((Number(s.maxClases) || config.minClasesPorReserva) *
+            config.minutosPorClase >= n * minutos ? [n] : []);
+      agregar(dia.fecha, s.inicio, clases);
+    }
+  }
+  return [...porDia.keys()].sort().map((fecha) => ({
+    fecha,
+    horas: [...porDia.get(fecha).entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([inicio, clases]) => ({ inicio, clases }))
+  }));
 }
 
 /**
@@ -656,7 +757,8 @@ function abrirCambio(clase, fila, detalle, botones) {
   if (opciones.length === 0) {
     const aviso = document.createElement("p");
     aviso.textContent =
-      "Ahora mismo no hay otro horario libre donde quepa esta clase. " +
+      "Ahora mismo no hay otro horario libre ni se puede cambiar cuántas " +
+      "clases son. " +
       "Escríbele a tu instructor para coordinar.";
     const acciones = document.createElement("div");
     acciones.className = "acciones";
@@ -670,8 +772,9 @@ function abrirCambio(clase, fila, detalle, botones) {
 
   const aviso = document.createElement("p");
   aviso.textContent =
-    `Escoge la nueva hora. Recuerda avisar con mínimo ${config.anticipacionHoras} ` +
-    "horas de anticipación. Tu instructor revisa la petición y te confirma por WhatsApp.";
+    "Escoge el día, la hora y cuántas clases. Recuerda avisar con mínimo " +
+    `${config.anticipacionHoras} horas de anticipación. Tu instructor revisa ` +
+    "la petición y te confirma por WhatsApp.";
   panel.appendChild(aviso);
 
   const etiquetaDia = document.createElement("label");
@@ -691,21 +794,46 @@ function abrirCambio(clase, fila, detalle, botones) {
   const selHora = document.createElement("select");
   etiquetaHora.appendChild(selHora);
 
+  const etiquetaClases = document.createElement("label");
+  etiquetaClases.textContent = "Clases";
+  const selClases = document.createElement("select");
+  etiquetaClases.appendChild(selClases);
+
   const n = Number(clase.numeroClases) || 1;
   const minutos = Number(clase.minutosPorClase) || 45;
+  const horaElegida = () => {
+    const dia = opciones.find((o) => o.fecha === selDia.value) || opciones[0];
+    return dia.horas.find((h) => h.inicio === selHora.value) || dia.horas[0];
+  };
+  const llenarClases = () => {
+    selClases.innerHTML = "";
+    const hora = horaElegida();
+    for (const c of hora.clases) {
+      const opt = document.createElement("option");
+      opt.value = String(c);
+      opt.textContent = `${textoClases(c)} · ${rangoHora(hora.inicio, c * minutos)}` +
+        (c === n ? " (las mismas)" : "");
+      selClases.appendChild(opt);
+    }
+    // Se queda con las clases que ya tiene si se puede.
+    if (hora.clases.includes(n)) selClases.value = String(n);
+  };
   const llenarHoras = () => {
     selHora.innerHTML = "";
     const elegido = opciones.find((o) => o.fecha === selDia.value) || opciones[0];
     for (const h of elegido.horas) {
       const opt = document.createElement("option");
-      opt.value = h;
-      opt.textContent = rangoHora(h, n * minutos);
+      opt.value = h.inicio;
+      opt.textContent = textoHora(h.inicio) +
+        (elegido.fecha === clase.fecha && h.inicio === clase.inicio ? " (tu hora actual)" : "");
       selHora.appendChild(opt);
     }
+    llenarClases();
   };
   selDia.addEventListener("change", llenarHoras);
+  selHora.addEventListener("change", llenarClases);
   llenarHoras();
-  panel.append(etiquetaDia, etiquetaHora);
+  panel.append(etiquetaDia, etiquetaHora, etiquetaClases);
 
   const campo = document.createElement("input");
   campo.type = "text";
@@ -723,7 +851,7 @@ function abrirCambio(clase, fila, detalle, botones) {
   confirmar.addEventListener("click", () =>
     pedirCambio(
       clase,
-      { fecha: selDia.value, inicio: selHora.value },
+      { fecha: selDia.value, inicio: selHora.value, clases: Number(selClases.value) },
       campo.value.trim().slice(0, 200),
       confirmar
     )
@@ -745,18 +873,28 @@ async function pedirCambio(clase, nueva, motivo, boton) {
   boton.disabled = true;
   boton.textContent = "Enviando…";
   const ref = doc(db, "cancelaciones_clase", `${token}_${sesionRef}`);
+  const actuales = Number(clase.numeroClases) || 1;
+  const datos = {
+    ownerId,
+    token,
+    sesionRef,
+    motivo,
+    nuevaFecha: nueva.fecha,
+    nuevoInicio: nueva.inicio,
+    createdAt: serverTimestamp()
+  };
+  // Solo viaja si cambia: así la app vieja sigue entendiendo la petición.
+  if (Number.isInteger(nueva.clases) && nueva.clases !== actuales) {
+    datos.nuevasClases = nueva.clases;
+  }
   try {
     await signInAnonymously(auth);
-    await setDoc(ref, {
-      ownerId,
-      token,
-      sesionRef,
-      motivo,
-      nuevaFecha: nueva.fecha,
-      nuevoInicio: nueva.inicio,
-      createdAt: serverTimestamp()
+    await setDoc(ref, datos);
+    guardarCancelacion(sesionRef, {
+      fecha: nueva.fecha,
+      inicio: nueva.inicio,
+      ...(datos.nuevasClases ? { clases: datos.nuevasClases } : {})
     });
-    guardarCancelacion(sesionRef, nueva);
     pintarMisClases();
   } catch (e) {
     console.error(e);
@@ -1014,14 +1152,17 @@ const NOMBRES_DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const FMT_MES = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric" });
 
 /**
- * Días con cupo según el filtro activo: "YYYY-MM-DD" → sus slots. El filtro de
- * carro/moto puede dejar un día sin nada, y entonces ese día no se ofrece.
+ * Días con cupo según los filtros activos: "YYYY-MM-DD" → sus slots. Solo
+ * entran las horas donde cabe la cantidad de clases escogida sin dejar un
+ * hueco perdido (eso ya lo calculó la app del instructor). El filtro de
+ * carro/moto o de clases puede dejar un día sin nada, y ese día no se ofrece.
  */
 function diasSegunFiltro() {
   const mapa = new Map();
   for (const dia of dias) {
     const slots = dia.slots.filter(
-      (s) => tipoFiltro === "TODOS" || s.tipo === tipoFiltro
+      (s) => (tipoFiltro === "TODOS" || s.tipo === tipoFiltro) &&
+        (clasesFiltro == null || opcionesDeSlot(s).includes(clasesFiltro))
     );
     if (slots.length > 0) mapa.set(dia.fecha, slots);
   }
@@ -1169,7 +1310,7 @@ function pintarHorasDelDia(mapa) {
   if (!diaElegido) {
     const vacio = document.createElement("p");
     vacio.className = "nota";
-    vacio.textContent = "No hay horarios de ese tipo disponibles.";
+    vacio.textContent = "No hay horarios disponibles para esa cantidad de clases.";
     elLista.appendChild(vacio);
     return;
   }
@@ -1210,23 +1351,19 @@ function botonSlot(fecha, slot) {
   boton.type = "button";
   boton.className = "bloque";
 
-  // De qué hora a qué hora, calculado con la reserva más corta posible: es
-  // lo primero que el alumno quiere saber y antes le tocaba sacarlo de cabeza.
+  // De qué hora a qué hora con las clases que escogió arriba: es lo primero
+  // que el alumno quiere saber y antes le tocaba sacarlo de cabeza.
   const opciones = opcionesDeSlot(slot);
-  const menor = opciones[0];
-  const tope = opciones[opciones.length - 1];
+  const n = opciones.includes(clasesFiltro) ? clasesFiltro : opciones[0];
   const hora = document.createElement("span");
   hora.className = "hora";
-  hora.textContent = rangoHora(slot.inicio, menor * config.minutosPorClase);
+  hora.textContent = rangoHora(slot.inicio, n * config.minutosPorClase);
   boton.appendChild(hora);
 
   const tipo = document.createElement("span");
   tipo.className = "tipo";
   tipo.textContent =
-    (slot.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") +
-    (tope > menor
-      ? " · hasta " + tope + " clases"
-      : " · " + tope + " clases");
+    (slot.tipo === "MOTO" ? "🏍 Moto" : "🚗 Carro") + " · " + textoClases(n);
   boton.appendChild(tipo);
 
   // Si ya pidió esa misma hora, no se le deja pedirla de nuevo.
@@ -1245,7 +1382,8 @@ function botonSlot(fecha, slot) {
 
 /**
  * Cuántas clases seguidas se pueden pedir en ese slot, ya con el tope diario.
- * Nunca baja del mínimo: el instructor no publica slots donde no quepa.
+ * Nunca baja del mínimo: el instructor no publica slots donde no quepa. Solo
+ * se usa con disponibilidad publicada por una app vieja, sin `clases`.
  */
 function topeDeSlot(slot) {
   const cabe = Number.isInteger(slot.maxClases)
@@ -1287,34 +1425,42 @@ function guardarPedidas(lista) {
 function opcionesDeSlot(slot) {
   const min = config.minClasesPorReserva;
   const restantes = acceso?.restantes?.[slot.tipo];
-  const opciones = [];
-  for (let n = min; n <= topeDeSlot(slot); n++) {
-    if (Number.isInteger(restantes)) {
-      const quedan = restantes - n;
-      if (quedan !== 0 && quedan < min) continue;
-    }
-    opciones.push(n);
-  }
-  return opciones;
+  // La app publica en `clases` solo las cantidades que no le dejan al
+  // instructor un hueco perdido antes de la clase siguiente.
+  const posibles = Array.isArray(slot.clases)
+    ? slot.clases.filter((n) => Number.isInteger(n) && n >= min && n <= config.maxClasesPorDia)
+    : Array.from({ length: Math.max(0, topeDeSlot(slot) - min + 1) }, (_, i) => min + i);
+  return posibles.filter((n) => dejaSaldo(n, restantes));
+}
+
+/**
+ * True si apartar [n] deja el paquete en un saldo que se puede seguir
+ * agendando: nada, o al menos el mínimo. Sin paquete (no entero), siempre.
+ */
+function dejaSaldo(n, restantes) {
+  if (!Number.isInteger(restantes)) return true;
+  const quedan = restantes - n;
+  return quedan === 0 || (quedan > 0 && quedan >= config.minClasesPorReserva);
 }
 
 function escoger(fecha, slot) {
   seleccion = { fecha, ...slot };
-  llenarSelectorDeClases(opcionesDeSlot(slot));
+  llenarSelectorDeClases(opcionesDeSlot(slot), clasesFiltro);
   actualizarResumen();
 
   elPaso.hidden = true;
   elFiltro.hidden = true;
+  if (elFiltroClasesCampo) elFiltroClasesCampo.hidden = true;
   elError.hidden = true;
   elFormulario.hidden = false;
   marcarPaso(2);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function llenarSelectorDeClases(opciones) {
+function llenarSelectorDeClases(opciones, preferida = null) {
   if (!elNumClases) return;
   elNumClases.innerHTML = "";
-  clasesElegidas = opciones[0];
+  clasesElegidas = opciones.includes(preferida) ? preferida : opciones[0];
   for (const n of opciones) elNumClases.appendChild(opcionDeClases(n));
 }
 
@@ -1329,7 +1475,7 @@ function opcionDeClases(n) {
 
   const cuantas = document.createElement("span");
   cuantas.className = "cuantas";
-  cuantas.textContent = n + " clases";
+  cuantas.textContent = textoClases(n);
   boton.appendChild(cuantas);
 
   const detalle = document.createElement("span");
@@ -1370,6 +1516,7 @@ btnVolver?.addEventListener("click", () => {
   elPaso.hidden = false;
   marcarPaso(1);
   if (hayVariosTipos()) elFiltro.hidden = false;
+  pintarFiltroClases();
 });
 
 function hayVariosTipos() {
@@ -1459,7 +1606,7 @@ elFormulario?.addEventListener("submit", async (ev) => {
     elFormulario.hidden = true;
     if (elPasos) elPasos.hidden = true;
     elExito.textContent =
-      "✅ ¡Listo! Pediste " + numeroClases + " clases (" +
+      "✅ ¡Listo! Pediste " + textoClases(numeroClases) + " (" +
       textoDuracion(numeroClases) + ") el " + textoDia(seleccion.fecha) +
       " a las " + textoHora(seleccion.inicio) +
       " Queda pendiente hasta que tu instructor la apruebe; te confirma por WhatsApp.";

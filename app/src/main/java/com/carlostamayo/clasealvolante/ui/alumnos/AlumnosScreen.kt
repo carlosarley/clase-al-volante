@@ -1,9 +1,12 @@
 package com.carlostamayo.clasealvolante.ui.alumnos
 
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
 import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
 import com.carlostamayo.clasealvolante.ui.common.ListaCargando
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -165,7 +168,10 @@ fun AlumnosScreen(
         titulo = "Alumnos",
         tema = TemaCabecera.ALUMNOS,
         floatingActionButton = {
-            FloatingActionButton(onClick = { mostrarNuevo = true }) {
+            FloatingActionButton(
+                onClick = { mostrarNuevo = true },
+                modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.ALUMNOS_AGREGAR)
+            ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Agregar alumno")
             }
         }
@@ -193,7 +199,9 @@ fun AlumnosScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
-            SelectorFiltroAlumnos(filtro = filtro, onFiltro = { filtro = it })
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.ALUMNOS_FILTRO)) {
+                SelectorFiltroAlumnos(filtro = filtro, onFiltro = { filtro = it })
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -201,7 +209,7 @@ fun AlumnosScreen(
             OutlinedTextField(
                 value = consulta,
                 onValueChange = { consulta = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().objetivoRecorrido(ObjetivoRecorrido.ALUMNOS_BUSCAR),
                 singleLine = true,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(

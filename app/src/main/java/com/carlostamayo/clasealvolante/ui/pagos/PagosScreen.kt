@@ -1,7 +1,10 @@
 package com.carlostamayo.clasealvolante.ui.pagos
 
+import com.carlostamayo.clasealvolante.ui.recorrido.ObjetivoRecorrido
+import com.carlostamayo.clasealvolante.ui.recorrido.objetivoRecorrido
 import com.carlostamayo.clasealvolante.ui.common.PantallaConCabecera
 import com.carlostamayo.clasealvolante.ui.common.TemaCabecera
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.StrokeCap
@@ -105,7 +108,10 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
         titulo = "Pagos",
         tema = TemaCabecera.PAGOS,
         floatingActionButton = {
-            FloatingActionButton(onClick = { mostrarDialogo = true }) {
+            FloatingActionButton(
+                onClick = { mostrarDialogo = true },
+                modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.PAGOS_REGISTRAR)
+            ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Registrar pago")
             }
         }
@@ -115,8 +121,12 @@ fun PagosScreen(pagoRepo: PagoRepository, alumnoRepo: AlumnoRepository) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SelectorMes(mes = mes, onAnterior = vm::mesAnterior, onSiguiente = vm::mesSiguiente)
-            ResumenMes(total = total, cantidad = pagos.size, totalAnterior = totalAnterior)
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PAGOS_MES)) {
+                SelectorMes(mes = mes, onAnterior = vm::mesAnterior, onSiguiente = vm::mesSiguiente)
+            }
+            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PAGOS_RESUMEN)) {
+                ResumenMes(total = total, cantidad = pagos.size, totalAnterior = totalAnterior)
+            }
 
             LazyColumn(
                 modifier = Modifier

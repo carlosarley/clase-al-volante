@@ -28,7 +28,6 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -77,18 +76,6 @@ internal fun cuandoEs(d: LocalDate, hoy: LocalDate): String = when (d) {
     hoy -> "hoy"
     hoy.plusDays(1) -> "mañana"
     else -> "el " + d.dayOfWeek.getDisplayName(TextStyle.FULL, ES_CO) + " ${d.dayOfMonth}"
-}
-
-@Composable
-internal fun CabeceraDia(saludo: String, hoy: LocalDate) {
-    Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
-        Text(
-            saludo,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(fechaLarga(hoy), style = MaterialTheme.typography.headlineSmall)
-    }
 }
 
 /** Colores de fondo y texto para lo que es de carro o de moto. */
@@ -361,72 +348,6 @@ private fun TarjetaPendiente(p: Pendiente, modifier: Modifier) {
             }
             Spacer(Modifier.height(4.dp))
             Text(p.titulo, style = MaterialTheme.typography.labelLarge, minLines = 2, maxLines = 2)
-        }
-    }
-}
-
-/**
- * Una línea con el Pico y Placa de hoy y cuáles de tus vehículos caen. Sin
- * vehículos registrados se vuelve el recordatorio de agregarlos: toda la
- * franja lleva a Mis vehículos.
- */
-@Composable
-internal fun PicoYPlacaHoy(
-    ciudad: String,
-    digitos: Set<Int>?,
-    festivo: String?,
-    placasRestringidas: List<String>,
-    sinVehiculos: Boolean = false,
-    onAgregarVehiculo: () -> Unit = {}
-) {
-    val restringe = digitos != null && placasRestringidas.isNotEmpty()
-    val (fondo, texto) = when {
-        restringe -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        sinVehiculos -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow to MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        onClick = onAgregarVehiculo,
-        enabled = sinVehiculos,
-        shape = MaterialTheme.shapes.medium,
-        color = fondo,
-        contentColor = texto
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Rounded.Traffic, contentDescription = null)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when {
-                        festivo != null -> "Festivo: $festivo"
-                        digitos == null -> "Sin Pico y Placa hoy"
-                        else -> "Pico y Placa: placas en " +
-                            digitos.sortedBy { if (it == 0) 10 else it }.joinToString(", ")
-                    },
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Text(
-                    when {
-                        sinVehiculos -> "Agrega tu carro o moto para saber cada día si puede salir."
-                        digitos == null -> ciudad.ifBlank { "Tu ciudad" }
-                        placasRestringidas.isEmpty() -> "Todos tus vehículos pueden salir."
-                        else -> "No puede salir: " + placasRestringidas.joinToString(", ")
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            if (sinVehiculos) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Agregar",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
         }
     }
 }

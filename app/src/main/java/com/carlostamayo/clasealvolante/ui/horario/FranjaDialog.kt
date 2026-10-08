@@ -81,7 +81,8 @@ internal fun FranjaDialog(
     minutosPorClase: Int,
     onConfirmar: (FranjaHoraria) -> Unit,
     onCancelar: () -> Unit,
-    inicial: FranjaHoraria? = null
+    inicial: FranjaHoraria? = null,
+    minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
 ) {
     var inicio by remember { mutableStateOf<LocalTime?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -95,8 +96,7 @@ internal fun FranjaDialog(
         is24Hour = false
     )
 
-    val minimoMinutos =
-        LimitesReserva.MIN_CLASES_POR_RESERVA * minutosPorClase
+    val minimoMinutos = minClases * minutosPorClase
     val nombreDia = HorarioSemanal.NOMBRES_DIA[dia] ?: dia.name
 
     AlertDialog(
@@ -153,9 +153,8 @@ internal fun FranjaDialog(
                 // Una franja donde no cabe la reserva mínima no le sirve a nadie.
                 if (franja.duracionMinutos < minimoMinutos) {
                     error = "La franja debe durar al menos " +
-                        "${LimitesReserva.duracionTexto(
-                            LimitesReserva.MIN_CLASES_POR_RESERVA, minutosPorClase
-                        )} (la reserva más corta)."
+                        "${LimitesReserva.duracionTexto(minClases, minutosPorClase)} " +
+                        "(la reserva más corta)."
                     return@Button
                 }
                 onConfirmar(franja)

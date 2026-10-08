@@ -110,8 +110,9 @@ data class HorarioSemanal(
 
         /**
          * Cada cuántos minutos del reloj arranca una clase en la web: 30 =
-         * 10:00, 10:30, 11:00… y nunca 11:15. 0 = lo más pegado posible a la
-         * clase anterior (puede dar horas como 11:15).
+         * 10:00, 10:30, 11:00…; un 11:15 solo si ahí queda libre la agenda
+         * tras otra clase. 0 = lo más pegado posible (rejilla desde el inicio
+         * de la franja, puede dar horas como 11:15).
          */
         const val PASO_INICIO_PREDETERMINADO = 30
 
@@ -207,11 +208,18 @@ enum class ModoOferta {
 
 object LimitesReserva {
     /**
-     * Mínimo de clases por reserva. No se sale a la calle por una sola clase:
-     * lo más corto que se agenda son 2 clases seguidas (1 h 30 con clases de
-     * 45 min).
+     * Mínimo de clases por reserva si el instructor no ha configurado otro.
+     * Hay quien no sale a la calle por una sola clase (2 seguidas = 1 h 30
+     * con clases de 45 min) y quien sí: se cambia en Agenda y horarios y vive
+     * en `PreferenciasHorario`.
      */
     const val MIN_CLASES_POR_RESERVA = 2
+
+    /** Mínimos que se ofrecen en Agenda y horarios. */
+    val OPCIONES_MIN_CLASES: List<Int> = listOf(1, 2, 3, 4)
+
+    fun minClasesValido(minimo: Int): Int =
+        if (minimo in OPCIONES_MIN_CLASES) minimo else MIN_CLASES_POR_RESERVA
 
     /**
      * Tope técnico de clases seguidas en una reserva, solo para que nadie

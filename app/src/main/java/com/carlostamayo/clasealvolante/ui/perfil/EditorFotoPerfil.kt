@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import com.carlostamayo.clasealvolante.data.billing.LicenciaVitalicia
 import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.TipoFotoPerfil
+import com.carlostamayo.clasealvolante.ui.common.SelectorCapsula
 import com.carlostamayo.clasealvolante.util.recortarFotoPerfil
 import kotlinx.coroutines.launch
 import java.io.File
@@ -88,6 +90,10 @@ fun EditorFotoPerfil(prefs: PreferenciasPerfil, inicial: String, onCerrar: () ->
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var procesando by remember { mutableStateOf(false) }
+    // Avatar, inicial y color se eligen en borrador y se aplican con "Guardar".
+    // Una selfie o foto nueva sí se guarda al momento (ya quedó procesada) y
+    // reinicia el borrador.
+    var borrador by remember(foto.version) { mutableStateOf(foto) }
 
     // Selfie y galería terminan igual: se quita el fondo y queda sobre el color.
     val usarFoto: (Uri) -> Unit = { uri ->
@@ -132,9 +138,13 @@ fun EditorFotoPerfil(prefs: PreferenciasPerfil, inicial: String, onCerrar: () ->
         else Toast.makeText(context, "Sin permiso de cámara no se puede tomar la selfie.", Toast.LENGTH_LONG).show()
     }
 
-    ModalBottomSheet(onDismissRequest = onCerrar) {
+    // Abre completa: a media altura los avatares quedaban escondidos abajo.
+    ModalBottomSheet(
+        onDismissRequest = onCerrar,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         ContenidoEditorFoto(
-            foto = foto,
+            foto = borrador,
             inicial = inicial,
             archivoFoto = prefs.archivoFoto,
             procesando = procesando,
@@ -146,10 +156,20 @@ fun EditorFotoPerfil(prefs: PreferenciasPerfil, inicial: String, onCerrar: () ->
             onSubirFoto = {
                 elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onInicial = prefs::usarInicial,
-            onAvatar = prefs::elegirAvatar,
-            onColor = prefs::elegirColor,
-            mostrarExclusivos = LicenciaVitalicia.tiene()
+            onInicial = { borrador = borrador.copy(tipo = TipoFotoPerfil.INICIAL) },
+            onAvatar = { borrador = borrador.copy(tipo = TipoFotoPerfil.AVATAR, avatar = it) },
+            onColor = { borrador = borrador.copy(color = it) },
+            mostrarExclusivos = LicenciaVitalicia.tiene(),
+            hayCambios = borrador != foto,
+            onGuardar = {
+                when (borrador.tipo) {
+                    TipoFotoPerfil.AVATAR -> borrador.avatar?.let(prefs::elegirAvatar)
+                    TipoFotoPerfil.INICIAL -> prefs.usarInicial()
+                    TipoFotoPerfil.FOTO -> Unit
+                }
+                if (borrador.color != foto.color) prefs.elegirColor(borrador.color)
+                onCerrar()
+            }
         )
     }
 }
@@ -167,7 +187,10 @@ internal fun ContenidoEditorFoto(
     onAvatar: (String) -> Unit,
     onColor: (Int) -> Unit,
     /** Avatares personales, solo para la cuenta del desarrollador. */
-    mostrarExclusivos: Boolean = false
+    mostrarExclusivos: Boolean = false,
+    /** Si hay algo elegido que todavía no se guardó. */
+    hayCambios: Boolean = false,
+    onGuardar: () -> Unit = {}
 ) {
     Column(
         Modifier
@@ -176,10 +199,53 @@ internal fun ContenidoEditorFoto(
             .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Tu foto de perfil", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
-        AvatarPerfil(foto, inicial, 120.dp, archivoFoto = archivoFoto, exclusivosPermitidos = mostrarExclusivos)
+        // "Guardar" arriba, al lado del título: se ve apenas se elige un avatar.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Tu foto de perfil",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = onGuardar, enabled = hayCambios) {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Guardar")
+            }
+        }
         Spacer(Modifier.height(12.dp))
+        AvatarPerfil(foto, inicial, 104.dp, archivoFoto = archivoFoto, exclusivosPermitidos = mostrarExclusivos)
+
+        // Los avatares van primero y por grupos: así se ven todos sin bajar.
+        Titulo("Elige tu avatar")
+        val grupos = buildList {
+            add(GrupoAvatares.PERSONAS)
+            add(GrupoAvatares.ANIMALES)
+            if (mostrarExclusivos) add(GrupoAvatares.EXCLUSIVOS)
+        }
+        var grupo by remember {
+            mutableStateOf(
+                if (AvataresAnimales.any { it.first == foto.avatar }) GrupoAvatares.ANIMALES else GrupoAvatares.PERSONAS
+            )
+        }
+        SelectorCapsula(
+            opciones = grupos,
+            elegida = grupo,
+            onElegir = { grupo = it },
+            texto = { it.titulo }
+        )
+        Spacer(Modifier.height(8.dp))
+        GrillaAvatares(
+            when (grupo) {
+                GrupoAvatares.PERSONAS -> AvataresPersonas
+                GrupoAvatares.ANIMALES -> AvataresAnimales
+                GrupoAvatares.EXCLUSIVOS -> AvataresExclusivos
+            },
+            foto, inicial, onAvatar,
+            exclusivos = grupo == GrupoAvatares.EXCLUSIVOS
+        )
+
+        Titulo("O usa una foto tuya")
         if (procesando) {
             Text("Quitando el fondo…", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
@@ -203,18 +269,8 @@ internal fun ContenidoEditorFoto(
             "A la selfie o foto le quitamos el fondo y la ponemos sobre tu color.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 4.dp)
         )
-
-        Titulo("O elige un avatar")
-        if (mostrarExclusivos) {
-            Subtitulo("Solo para ti")
-            GrillaAvatares(AvataresExclusivos, foto, inicial, onAvatar, exclusivos = true)
-        }
-        Subtitulo("Personas")
-        GrillaAvatares(AvataresPersonas, foto, inicial, onAvatar)
-        Subtitulo("Animales")
-        GrillaAvatares(AvataresAnimales, foto, inicial, onAvatar)
 
         Titulo("Color de fondo")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -234,6 +290,10 @@ internal fun ContenidoEditorFoto(
             }
         }
     }
+}
+
+private enum class GrupoAvatares(val titulo: String) {
+    PERSONAS("Personas"), ANIMALES("Animales"), EXCLUSIVOS("Solo para ti")
 }
 
 private const val AVATARES_POR_FILA = 4
@@ -276,16 +336,6 @@ private fun GrillaAvatares(
             repeat(AVATARES_POR_FILA - fila.size) { Spacer(Modifier.size(72.dp)) }
         }
     }
-}
-
-@Composable
-private fun Subtitulo(texto: String) {
-    Text(
-        texto,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
-    )
 }
 
 @Composable

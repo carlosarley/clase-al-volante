@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlostamayo.clasealvolante.R
 import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
@@ -129,6 +131,46 @@ fun AvatarPerfil(
                 fontSize = (tamano.value * 0.42f).sp
             )
         }
+    }
+}
+
+/**
+ * El personaje del saludo de Inicio, sin círculo: el avatar que eligió el
+ * instructor o su foto sin fondo. Con la inicial (o sin nada elegido) sale el
+ * zorro de la app.
+ */
+@Composable
+fun RetratoInicio(
+    foto: FotoPerfil,
+    modifier: Modifier = Modifier,
+    archivoFoto: File? = null,
+    exclusivosPermitidos: Boolean = false
+) {
+    val avatar = recursoAvatar(foto.avatar)?.takeIf {
+        exclusivosPermitidos || AvataresExclusivos.none { e -> e.first == foto.avatar }
+    }
+    val bitmap = remember(archivoFoto, foto.version) {
+        archivoFoto?.takeIf { foto.tipo == TipoFotoPerfil.FOTO && it.exists() }
+            ?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+    }
+    when {
+        // Foto a la que no se le pudo quitar el fondo: en su círculo de color.
+        foto.tipo == TipoFotoPerfil.FOTO && bitmap != null && foto.fotoConFondo -> Box(
+            modifier, contentAlignment = Alignment.Center
+        ) {
+            AvatarPerfil(foto, "", 96.dp, Modifier.border(3.dp, Color.White, CircleShape), archivoFoto)
+        }
+        foto.tipo == TipoFotoPerfil.FOTO && bitmap != null -> Image(
+            bitmap, contentDescription = null, contentScale = ContentScale.Fit,
+            alignment = Alignment.BottomCenter, modifier = modifier
+        )
+        else -> Image(
+            painterResource(
+                if (foto.tipo == TipoFotoPerfil.AVATAR && avatar != null) avatar else R.drawable.ilus_inicio
+            ),
+            contentDescription = null, contentScale = ContentScale.Fit,
+            alignment = Alignment.BottomEnd, modifier = modifier
+        )
     }
 }
 

@@ -85,21 +85,32 @@ private fun leerFoto(context: Context, uri: Uri): Bitmap? {
     return Bitmap.createBitmap(foto, 0, 0, foto.width, foto.height, Matrix().apply { postRotate(grados) }, true)
 }
 
+/**
+ * Si el segmentador falló una vez en este celular (pasa en emuladores x86 y en
+ * equipos sin soporte de MediaPipe), no se vuelve a intentar en la sesión.
+ */
+@Volatile
+private var segmentacionRota = false
+
 /** La persona sola, con fondo transparente. Pide el modelo a Play Services si falta. */
 private suspend fun quitarFondo(context: Context, foto: Bitmap): Bitmap {
+    if (segmentacionRota) error("Este celular no puede quitar el fondo.")
     val opciones = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
     val segmentador = SubjectSegmentation.getClient(opciones)
-    try {
-        withTimeout(ESPERA_MODELO_MS) {
-            ModuleInstall.getClient(context)
-                .installModules(ModuleInstallRequest.newBuilder().addApi(segmentador).build())
-                .await()
-        }
-        val resultado = segmentador.process(InputImage.fromBitmap(foto, 0)).await()
-        return resultado.foregroundBitmap ?: error("ML Kit no encontró a nadie en la foto.")
-    } finally {
-        segmentador.close()
+    withTimeout(ESPERA_MODELO_MS) {
+        ModuleInstall.getClient(context)
+            .installModules(ModuleInstallRequest.newBuilder().addApi(segmentador).build())
+            .await()
     }
+    val resultado = runCatching { segmentador.process(InputImage.fromBitmap(foto, 0)).await() }
+        .getOrElse { e ->
+            // No se llama close(): tras un fallo del grafo de MediaPipe, ML Kit lanza la
+            // excepción en su propio hilo al liberarlo y cierra la app (no se puede atrapar).
+            segmentacionRota = true
+            throw e
+        }
+    segmentador.close()
+    return resultado.foregroundBitmap ?: error("ML Kit no encontró a nadie en la foto.")
 }
 
 /**

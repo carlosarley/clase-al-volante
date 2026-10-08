@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Tema de la app: paleta azul de la marca (el del logo), tipografía Plus
@@ -28,6 +29,12 @@ fun ClaseAlVolanteTheme(
         )
     }
 }
+
+/** Modo del tema que se está viendo y cómo cambiarlo (botón de Inicio). */
+class ModoTema(val oscuro: Boolean, val alternar: () -> Unit)
+
+/** Null fuera de la actividad (capturas, vistas previas): ahí no hay botón. */
+val LocalModoTema = staticCompositionLocalOf<ModoTema?> { null }
 
 /** Colores de estado y de tipo de vehículo del tema activo. */
 val MaterialTheme.coloresApp: ColoresApp

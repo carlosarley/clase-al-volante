@@ -43,7 +43,8 @@ class CuentaCapturasTest {
             archivoFoto = null,
             procesando = false,
             onTomarSelfie = {}, onSubirFoto = {}, onInicial = {}, onAvatar = {}, onColor = {},
-            mostrarExclusivos = true
+            mostrarExclusivos = true,
+            hayCambios = true
         )
     }
 

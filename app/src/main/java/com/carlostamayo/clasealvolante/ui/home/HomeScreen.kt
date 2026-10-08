@@ -23,7 +23,9 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PriceCheck
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.carlostamayo.clasealvolante.ui.common.FondoCabecera
 import androidx.compose.runtime.Composable
+import com.carlostamayo.clasealvolante.ui.theme.LocalModoTema
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,7 +62,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.carlostamayo.clasealvolante.data.billing.LicenciaVitalicia
+import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
+import java.io.File
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
 import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
@@ -109,6 +115,11 @@ fun HomeScreen(
     prefsContacto: PreferenciasContacto,
     /** Ciudad del instructor: Pico y Placa y la dirección al abrir el mapa. */
     ciudad: String = "",
+    /** Nombre del instructor (el de su cuenta de Google) para el saludo. */
+    nombre: String? = null,
+    /** Avatar o foto elegidos en Cuenta; sin elegir, el saludo lleva al zorro. */
+    fotoPerfil: FotoPerfil = FotoPerfil(),
+    archivoFoto: File? = null,
     /** Si toca mostrar (una vez) el aviso de agregar vehículo. */
     mostrarAvisoVehiculo: Boolean = false,
     onAvisoVehiculoCerrado: () -> Unit = {}
@@ -162,12 +173,17 @@ fun HomeScreen(
             ) {
                 Icon(Icons.Rounded.CloudSync, contentDescription = "Sincronizar ahora")
             }
+            BotonModoTema()
         }
     ) { padding ->
         InicioContenido(
             dia = dia,
             ahora = ahora,
             saludo = saludoSegunHora(ahora.toLocalTime()),
+            nombre = nombre,
+            fotoPerfil = fotoPerfil,
+            archivoFoto = archivoFoto,
+            exclusivosPermitidos = LicenciaVitalicia.tiene(),
             ciudad = ciudad,
             digitosPicoYPlaca = digitos,
             festivo = festivo,
@@ -196,6 +212,7 @@ fun HomeScreen(
             onTomarEvidencia = { onTomarEvidencia(it.detalle.sesion.id) },
             onIrACalendario = onIrACalendario,
             sinVehiculos = vehiculosCargados?.isEmpty() == true,
+            totalVehiculos = vehiculos.size,
             onAgregarVehiculo = onIrAVehiculos,
             contentPadding = padding
         )
@@ -237,9 +254,16 @@ internal fun InicioContenido(
     onComoLlegar: (ClaseDelDia) -> Unit,
     onIrACalendario: () -> Unit,
     onTomarEvidencia: (ClaseDelDia) -> Unit = {},
-    /** Sin vehículos registrados: la franja de Pico y Placa invita a agregarlos. */
+    /** Sin vehículos registrados: el saludo invita a agregarlos. */
     sinVehiculos: Boolean = false,
+    totalVehiculos: Int = 1,
     onAgregarVehiculo: () -> Unit = {},
+    /** Nombre del instructor para el saludo; sin nombre, solo "Buenos días". */
+    nombre: String? = null,
+    fotoPerfil: FotoPerfil = FotoPerfil(),
+    archivoFoto: File? = null,
+    /** Si puede mostrar los avatares personales (cuenta del desarrollador). */
+    exclusivosPermitidos: Boolean = false,
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val ahoraMillis = remember(solicitudes) { System.currentTimeMillis() }
@@ -253,7 +277,21 @@ internal fun InicioContenido(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { CabeceraDia(saludo, dia.hoy) }
+        item {
+            SaludoDelDia(
+                saludo = saludo,
+                nombre = nombre,
+                hoy = dia.hoy,
+                mensaje = mensajePicoYPlaca(
+                    digitosPicoYPlaca, festivo, placasRestringidas, sinVehiculos, totalVehiculos, ciudad
+                ),
+                onAgregarVehiculo = onAgregarVehiculo,
+                modifier = Modifier.objetivoRecorrido(ObjetivoRecorrido.PICO_Y_PLACA),
+                foto = fotoPerfil,
+                archivoFoto = archivoFoto,
+                exclusivosPermitidos = exclusivosPermitidos
+            )
+        }
         item {
             Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.CLASE_DESTACADA)) {
             ClaseDestacadaCard(
@@ -281,15 +319,6 @@ internal fun InicioContenido(
         item {
             Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PENDIENTES)) {
                 GrillaPendientes(pendientes)
-            }
-        }
-        item {
-            Box(Modifier.objetivoRecorrido(ObjetivoRecorrido.PICO_Y_PLACA)) {
-                PicoYPlacaHoy(
-                    ciudad, digitosPicoYPlaca, festivo, placasRestringidas,
-                    sinVehiculos = sinVehiculos,
-                    onAgregarVehiculo = onAgregarVehiculo
-                )
             }
         }
         if (dia.clases.isNotEmpty()) {
@@ -398,4 +427,19 @@ internal fun saludoSegunHora(hora: LocalTime): String = when (hora.hour) {
     in 5..11 -> "Buenos días"
     in 12..18 -> "Buenas tardes"
     else -> "Buenas noches"
+}
+
+/**
+ * Cambia entre modo claro y oscuro, al lado de sincronizar. Muestra el modo
+ * al que se pasa: la luna en claro, el sol en oscuro.
+ */
+@Composable
+internal fun BotonModoTema() {
+    val modo = LocalModoTema.current ?: return
+    IconButton(onClick = modo.alternar) {
+        Icon(
+            if (modo.oscuro) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+            contentDescription = if (modo.oscuro) "Pasar a modo claro" else "Pasar a modo oscuro"
+        )
+    }
 }
