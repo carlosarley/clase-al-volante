@@ -1,0 +1,6 @@
+# Falsos positivos revisados el 2026-10-23:
+# - apiKey de Firebase web: pública por diseño (se restringe por dominio en Google Cloud).
+# - key: de actions/cache en CI (nombre de caché, no un secreto).
+cb075ee393fcda85c1e46a9acfe4b9a19ebba649:.github/workflows/ci.yml:generic-api-key:43
+20d79f12c09c467edc649dff518996947cf2252d:hosting/registro.js:gcp-api-key:24
+20d79f12c09c467edc649dff518996947cf2252d:hosting/agenda.js:gcp-api-key:35

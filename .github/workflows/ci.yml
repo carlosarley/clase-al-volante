@@ -63,6 +63,17 @@ jobs:
           name: reporte-pruebas
           path: app/build/reports/tests/
 
+  secrets:
+    name: Secretos en el historial
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # GitHub no ofrece secret scanning gratis en repos privados.
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo --redact --no-banner -v
+
   web:
     name: Revisión de la página web
     runs-on: ubuntu-latest

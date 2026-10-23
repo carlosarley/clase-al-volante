@@ -152,6 +152,9 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.1.0"))
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-auth-ktx")
+    // App Check: solo la app real (Play Integrity) habla con Firestore. En debug, proveedor de depuración.
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
     // Reporte automático de crashes en producción (consola de Firebase).
     // Analytics habilita los "breadcrumbs" (qué pantallas visitó el usuario
     // antes del crash).

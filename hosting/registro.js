@@ -7,6 +7,7 @@
 // nada por sí sola): la seguridad la dan las reglas de Firestore.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import { activarAppCheck } from "./app-check.js";
 import {
   getAuth,
   signInAnonymously
@@ -28,6 +29,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+activarAppCheck(app);
 const auth = getAuth(app);
 const db = getFirestore(app);
 

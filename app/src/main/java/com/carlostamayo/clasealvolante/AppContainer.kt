@@ -34,7 +34,11 @@ import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
 import com.carlostamayo.clasealvolante.data.repository.SolicitudRepository
 import com.carlostamayo.clasealvolante.data.repository.VehiculoRepository
+import android.content.pm.ApplicationInfo
 import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +63,7 @@ class AppContainer(context: Context) {
         val inicializado = FirebaseApp.getApps(context).isNotEmpty() ||
             FirebaseApp.initializeApp(context) != null
         if (inicializado) {
+            instalarAppCheck(context)
             FirebaseSync(
                 firestore = FirebaseFirestore.getInstance(),
                 alumnoDao = database.alumnoDao(),
@@ -210,4 +215,17 @@ class AppContainer(context: Context) {
 
     /** Cliente de Google Play Billing. Se conecta apenas se construye. */
     val billingManager: BillingManager = BillingManager(context).also { it.iniciar() }
+}
+
+/**
+ * Firebase App Check (regla 11 de seguridad): Firestore solo acepta pedidos de
+ * la app real, verificada con Play Integrity. En debug usa el proveedor de
+ * depuración: el token sale en logcat y se registra en la consola de Firebase.
+ * Se exige desde la consola (App Check → Firestore → Aplicar).
+ */
+private fun instalarAppCheck(context: Context) {
+    val depurable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+        if (depurable) DebugAppCheckProviderFactory.getInstance() else PlayIntegrityAppCheckProviderFactory.getInstance()
+    )
 }
