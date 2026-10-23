@@ -170,7 +170,7 @@ dependencies {
     implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
-    implementation("com.google.android.gms:play-services-ads:23.2.0")
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
 
     // --- ML Kit: quita el fondo de la foto de perfil en el propio celular ---
     // Va por Play Services: el modelo se descarga aparte y no engorda el APK.
