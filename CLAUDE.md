@@ -16,7 +16,7 @@ Línea base de The Architect (`knowledge/building-blocks/security-baseline.md`).
 8. **Sesión**: sin web autenticada (el sitio es público). Firebase Auth guarda la sesión en el celular; cerrar sesión borra la sesión local.
 9. **Contraseñas**: solo Firebase Auth; nunca se guardan.
 10. **Intentos de login**: protección de abuso de Firebase Auth activa; errores genéricos.
-11. **Bots**: App Check con Play Integrity en la app (`AppContainer`) y reCAPTCHA v3 en la web (`hosting/app-check.js`, apagado mientras `RECAPTCHA_SITE_KEY` esté vacía). Se exige en la consola de Firebase (App Check → Firestore → Aplicar).
+11. **Bots**: App Check con Play Integrity en la app (`AppContainer`); se exige en la consola de Firebase (App Check → Firestore → Aplicar). ⚠️ Sin CAPTCHA/reCAPTCHA en la web por decisión de Carlos (2026-10-23).
 12. **Monitoreo**: alertas de presupuesto en Google Cloud y de uso de Firestore en la consola (configuración manual).
 13. **Entradas**: las reglas validan tipos y longitudes de cada campo; los formularios de `hosting/` validan antes de escribir.
 14. **Escape**: en `hosting/*.js` usar `textContent`, nunca `innerHTML` con datos del usuario.
