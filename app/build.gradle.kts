@@ -164,7 +164,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     // --- Google Sign-In (autenticación de usuario, no anónima) ---
-    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 
     // --- Google Play Billing (suscripciones + compra única in-app) ---
     implementation("com.android.billingclient:billing-ktx:8.0.0")
