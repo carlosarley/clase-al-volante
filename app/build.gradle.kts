@@ -167,7 +167,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.2.0")
 
     // --- Google Play Billing (suscripciones + compra única in-app) ---
-    implementation("com.android.billingclient:billing-ktx:8.0.0")
+    implementation("com.android.billingclient:billing-ktx:9.1.0")
 
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
     implementation("com.google.android.gms:play-services-ads:23.2.0")
