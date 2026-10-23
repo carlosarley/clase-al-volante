@@ -110,7 +110,7 @@ configurations.configureEach {
 
 dependencies {
     // --- Core / Lifecycle / Compose ---
-    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.activity:activity-compose:1.12.4")
@@ -122,7 +122,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.navigation:navigation-compose:2.10.1")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // --- Room (BD local, SSOT) ---
     implementation("androidx.room:room-runtime:2.8.5")
@@ -130,7 +130,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     // --- WorkManager (sincronización en background) ---
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // --- Media3 / ExoPlayer (reproducción de video con loop en registros) ---
     val media3 = "1.4.1"
@@ -146,7 +146,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraX")
     implementation("androidx.camera:camera-view:$cameraX")
     // Necesario para ListenableFuture de CameraX
-    implementation("com.google.guava:guava:33.2.1-android")
+    implementation("com.google.guava:guava:33.7.2-android")
 
     // --- Firebase (sync nube). Requiere google-services.json + plugin activo ---
     implementation(platform("com.google.firebase:firebase-bom:33.1.0"))
@@ -161,7 +161,7 @@ dependencies {
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-analytics")
     // Permite usar .await() sobre las Task de Firebase desde corrutinas
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
 
     // --- Google Sign-In (autenticación de usuario, no anónima) ---
     implementation("com.google.android.gms:play-services-auth:21.2.0")
@@ -180,7 +180,7 @@ dependencies {
     // Excluimos protobuf-java porque Firestore usa protobuf-javalite y al
     // mezclarlos se cargan dos versiones de io.grpc.LoadBalancer y revienta
     // Firestore con NoSuchMethodError en runtime.
-    implementation("com.google.api-client:google-api-client-android:2.6.0") {
+    implementation("com.google.api-client:google-api-client-android:2.9.1") {
         exclude(group = "org.apache.httpcomponents")
         exclude(group = "com.google.protobuf", module = "protobuf-java")
     }
@@ -199,17 +199,17 @@ dependencies {
     // topes de reserva. Nada de esto necesita Android, así que corre en
     // segundos con `gradle :app:testDebugUnitTest`.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     // Base de datos real (SQLite de Robolectric) para probar DAOs y migraciones.
     testImplementation("androidx.room:room-testing:2.8.5")
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("androidx.test:core-ktx:1.6.1")
     // Capturas de pantallas Compose con datos de ejemplo.
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.75.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.75.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.76.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.76.0")
 
     // Desugaring de java.time para minSdk < 26
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
