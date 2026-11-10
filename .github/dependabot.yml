@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Los saltos de version mayor rompen codigo (login, anuncios, mapa): se hacen a mano.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       gradle-minor:
         update-types: [minor, patch]
@@ -14,3 +18,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      acciones:
+        patterns: ["*"]
