@@ -107,7 +107,7 @@ fun ReservasScreen(
         SelectorAlumno(
             reserva = estado.reserva,
             candidatos = estado.candidatos,
-            onElegir = { vm.aprobar(estado.reserva, it.id) },
+            onElegir = { vm.aprobar(estado.reserva, contacto, mensajes, it.id) },
             onCancelar = vm::cerrarSelector
         )
     }
@@ -221,7 +221,7 @@ fun ReservasScreen(
                 items(reservas, key = { it.id }) { reserva ->
                     ReservaCard(
                         reserva = reserva,
-                        onAprobar = { vm.aprobar(reserva) },
+                        onAprobar = { vm.aprobar(reserva, contacto, mensajes) },
                         onRechazar = { vm.rechazar(reserva) }
                     )
                 }

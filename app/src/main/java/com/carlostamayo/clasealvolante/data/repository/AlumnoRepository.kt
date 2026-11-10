@@ -5,6 +5,7 @@ import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.RegistroFotoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
+import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoPersona
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
@@ -12,6 +13,7 @@ import com.carlostamayo.clasealvolante.data.sync.SyncStatus
 import com.carlostamayo.clasealvolante.data.sync.SyncWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -137,6 +139,33 @@ class AlumnoRepository(
     }
 
     /**
+     * Fotos de clases que siguen ocupando espacio en el celular de alumnos
+     * que terminaron hace más de [DIAS_FOTOS_TERMINADO] días.
+     */
+    fun fotosDeTerminadosViejos(): Flow<List<SesionEntity>> =
+        sesionDao.observarFotosDeTerminadosAntes(limiteFotosTerminados())
+
+    /**
+     * Borra del celular las fotos de clases de los alumnos que terminaron hace
+     * más de un mes. La copia en Google Drive (si se subió) se queda: es el
+     * respaldo. Con [soloRespaldadas] se dejan las que aún no tienen copia.
+     *
+     * La sesión no se marca para subir: la ruta local no viaja a Firestore y
+     * el `driveFileId` sigue igual.
+     *
+     * @return cuántas fotos se borraron.
+     */
+    suspend fun liberarFotosDeTerminados(soloRespaldadas: Boolean): Int {
+        val sesiones = sesionDao.observarFotosDeTerminadosAntes(limiteFotosTerminados()).first()
+            .filter { !soloRespaldadas || it.fotoEvidenciaDriveId != null }
+        sesiones.forEach { s ->
+            s.fotoEvidenciaPath?.let { runCatching { File(it).takeIf { f -> f.exists() }?.delete() } }
+            sesionDao.upsert(s.copy(fotoEvidenciaPath = null))
+        }
+        return sesiones.size
+    }
+
+    /**
      * Borra al alumno por completo: archivos de fotos en disco, su fila local
      * (con cascada SQLite a sesiones/pagos/registros), y el documento en
      * Firestore con su cascada (sesiones/pagos/registros relacionados).
@@ -163,5 +192,13 @@ class AlumnoRepository(
             runCatching { sync.eliminarAlumnoCascada(fbId) }
         }
         SyncWorker.encolar(context)
+    }
+
+    companion object {
+        /** Días después de terminar en que sus fotos de clase ya sobran en el celular. */
+        const val DIAS_FOTOS_TERMINADO = 30L
+
+        fun limiteFotosTerminados(ahora: Long = System.currentTimeMillis()): Long =
+            ahora - DIAS_FOTOS_TERMINADO * 86_400_000L
     }
 }

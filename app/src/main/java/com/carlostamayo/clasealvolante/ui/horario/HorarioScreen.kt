@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
 import com.carlostamayo.clasealvolante.data.repository.DisponibilidadRepository
+import com.carlostamayo.clasealvolante.domain.agenda.BloquesAgenda
 import com.carlostamayo.clasealvolante.domain.agenda.FranjaHoraria
 import com.carlostamayo.clasealvolante.domain.agenda.HorarioSemanal
 import com.carlostamayo.clasealvolante.domain.agenda.LimitesReserva
@@ -99,6 +100,7 @@ fun HorarioScreen(
     val modoPorTipo by preferencias.modoPorTipo.collectAsState()
     val pasoInicio by preferencias.pasoInicioMinutos.collectAsState()
     val minClases by preferencias.minClasesPorReserva.collectAsState()
+    val porBloques by preferencias.porBloques.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -111,7 +113,7 @@ fun HorarioScreen(
     // resultado puede variar.
     var slots by remember { mutableStateOf<List<SlotDisponible>>(emptyList()) }
     var calculando by remember { mutableStateOf(true) }
-    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo, pasoInicio, minClases) {
+    LaunchedEffect(horario, margen, minutosPorClase, modoPorTipo, pasoInicio, minClases, porBloques) {
         calculando = true
         slots = disponibilidad.calcular()
         calculando = false
@@ -196,7 +198,11 @@ fun HorarioScreen(
             )
 
             if (pestana == 0) {
-                PestanaCalendario(slots = slots, calculando = calculando)
+                PestanaCalendario(
+                    slots = slots,
+                    calculando = calculando,
+                    bloqueMinutos = if (porBloques) minClases * minutosPorClase else 0
+                )
             } else {
                 PestanaHorarios(
                     horario = horario,
@@ -248,6 +254,13 @@ fun HorarioScreen(
                             accion = { preferencias.guardarMinClasesPorReserva(opcion) },
                             mensaje = "Listo: mínimo ${etiquetaMinClases(opcion)} por reserva"
                         )
+                    },
+                    porBloques = porBloques,
+                    onPorBloques = { activo ->
+                        guardarYPublicar(
+                            accion = { preferencias.guardarPorBloques(activo) },
+                            mensaje = if (activo) "Listo: agenda por bloques" else "Listo: agenda por horas"
+                        )
                     }
                 )
             }
@@ -276,7 +289,9 @@ internal fun PestanaHorarios(
     pasoInicio: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
     onPasoInicio: (Int) -> Unit = {},
     minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
-    onMinClases: (Int) -> Unit = {}
+    onMinClases: (Int) -> Unit = {},
+    porBloques: Boolean = false,
+    onPorBloques: (Boolean) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -408,38 +423,16 @@ internal fun PestanaHorarios(
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Horas de inicio", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "A qué horas puede arrancar una clase que el alumno " +
-                            "aparta desde su link. Cuando agendas tú, puedes " +
-                            "poner la hora que quieras.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        HorarioSemanal.OPCIONES_PASO_INICIO.forEach { opcion ->
-                            FilterChip(
-                                selected = opcion == pasoInicio,
-                                onClick = { if (opcion != pasoInicio) onPasoInicio(opcion) },
-                                label = { Text(etiquetaPasoInicio(opcion)) }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        ejemploPasoInicio(pasoInicio),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            TarjetaHorasInicio(
+                horario = horario,
+                minutosPorClase = minutosPorClase,
+                minClases = minClases,
+                margen = margen,
+                porBloques = porBloques,
+                onPorBloques = onPorBloques,
+                pasoInicio = pasoInicio,
+                onPasoInicio = onPasoInicio
+            )
         }
 
         item {
@@ -479,6 +472,8 @@ internal fun PestanaHorarios(
                 dia = dia,
                 franjas = horario.franjasDe(dia),
                 minutosPorClase = minutosPorClase,
+                bloqueMinutos = if (porBloques) minClases * minutosPorClase else 0,
+                margen = margen,
                 onAgregar = { onAgregarFranja(dia) },
                 onEditar = { onEditarFranja(dia, it) },
                 onEliminar = { onEliminarFranja(dia, it) },
@@ -491,24 +486,6 @@ internal fun PestanaHorarios(
 /** 1 → "1 clase", 2 → "2 clases". */
 internal fun etiquetaMinClases(clases: Int): String =
     if (clases == 1) "1 clase" else "$clases clases"
-
-internal fun etiquetaPasoInicio(minutos: Int): String = when (minutos) {
-    0 -> "Lo más pegado posible"
-    60 -> "Solo en punto"
-    30 -> "En punto y media"
-    else -> "Cada $minutos min"
-}
-
-/** Qué va a ver el alumno con cada opción. */
-internal fun ejemploPasoInicio(minutos: Int): String = when (minutos) {
-    0 -> "Ejemplo: si una clase termina a las 11:15, la siguiente se ofrece " +
-        "desde las 11:15 (más el margen). No se pierde ni un minuto."
-    60 -> "El alumno solo ve 10:00, 11:00, 12:00… y, si una clase termina " +
-        "a las 10:15, también 10:15 para no perder ese rato."
-    30 -> "El alumno ve 10:00, 10:30, 11:00, 11:30… y, si una clase termina " +
-        "a las 10:15, también 10:15 para no perder ese rato."
-    else -> "El alumno ve 10:00, 10:15, 10:30, 10:45…"
-}
 
 internal fun etiquetaModo(modo: ModoOferta): String = when (modo) {
     ModoOferta.SIEMPRE -> "Siempre"
@@ -581,6 +558,9 @@ internal fun DiaCard(
     dia: DayOfWeek,
     franjas: List<FranjaHoraria>,
     minutosPorClase: Int,
+    /** > 0 si la agenda va por bloques de este largo: se cuentan bloques. */
+    bloqueMinutos: Int = 0,
+    margen: Int = 0,
     onAgregar: () -> Unit,
     onEliminar: (FranjaHoraria) -> Unit,
     onCopiar: () -> Unit,
@@ -633,8 +613,12 @@ internal fun DiaCard(
                     Column(Modifier.weight(1f)) {
                         Text(textoFranja(franja))
                         Text(
-                            "Caben ${cuantasClases(franja, minutosPorClase)} clases de " +
-                                "$minutosPorClase min",
+                            if (bloqueMinutos > 0) {
+                                textoBloquesFranja(franja, bloqueMinutos, margen)
+                            } else {
+                                "Caben ${cuantasClases(franja, minutosPorClase)} clases de " +
+                                    "$minutosPorClase min"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -666,6 +650,15 @@ internal fun DiaCard(
  */
 internal fun cuantasClases(franja: FranjaHoraria, minutosPorClase: Int): Int =
     franja.duracionMinutos / minutosPorClase
+
+/** "4 bloques de 1 h 30" o "3 bloques de 1 h 30 · sobran 30 min". */
+internal fun textoBloquesFranja(franja: FranjaHoraria, bloqueMinutos: Int, margen: Int): String {
+    val bloques = BloquesAgenda.deLaFranja(franja, bloqueMinutos, margen)
+    if (bloques.isEmpty()) return "No cabe ningún bloque de ${etiquetaDuracion(bloqueMinutos)}"
+    val sobra = (franja.fin.toSecondOfDay() - bloques.last().fin.toSecondOfDay()) / 60
+    return "${bloques.size} ${if (bloques.size == 1) "bloque" else "bloques"} de " +
+        etiquetaDuracion(bloqueMinutos) + (if (sobra > 0) " · sobran $sobra min" else "")
+}
 
 internal fun textoFranja(franja: FranjaHoraria): String =
     "${hora12(franja.inicio)} a ${hora12(franja.fin)}"

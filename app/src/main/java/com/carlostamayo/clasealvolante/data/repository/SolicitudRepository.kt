@@ -2,6 +2,7 @@ package com.carlostamayo.clasealvolante.data.repository
 
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.ModalidadAlumno
+import com.carlostamayo.clasealvolante.domain.cuenta.PaquetesClases
 import com.carlostamayo.clasealvolante.util.DireccionColombia
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -24,10 +25,14 @@ data class SolicitudAlumno(
     val telefono: String,
     val direccion: String,
     val profesion: String,
+    val cedula: String = "",
+    val fechaExpedicion: String = "",
     val categoriaCarro: String,
     val categoriaMoto: String,
     val modalidad: ModalidadAlumno,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Paquete de clases que escogió (opcional); 0 = no escogió. */
+    val paqueteClases: Int = 0
 )
 
 /**
@@ -81,6 +86,8 @@ class SolicitudRepository(
                             .take(20),
                         direccion = (doc.getString("direccion") ?: "").trim().take(120),
                         profesion = (doc.getString("profesion") ?: "").trim().take(60),
+                        cedula = (doc.getString("cedula") ?: "").trim().take(20),
+                        fechaExpedicion = (doc.getString("fechaExpedicion") ?: "").trim().take(20),
                         categoriaCarro = (doc.getString("categoriaCarro") ?: "").trim().take(4),
                         categoriaMoto = (doc.getString("categoriaMoto") ?: "").trim().take(4),
                         modalidad = runCatching {
@@ -92,7 +99,10 @@ class SolicitudRepository(
                         // que el doc se materializa (latency compensation):
                         // usamos `now` como fallback solo para ordenar.
                         createdAt = doc.getTimestamp("createdAt")?.toDate()?.time
-                            ?: System.currentTimeMillis()
+                            ?: System.currentTimeMillis(),
+                        paqueteClases = doc.getLong("paqueteClases")?.toInt()
+                            ?.takeIf { it in PaquetesClases.MIN_CLASES..PaquetesClases.MAX_CLASES }
+                            ?: 0
                     )
                 }.sortedByDescending { it.createdAt }
                 trySend(items)
@@ -117,9 +127,15 @@ class SolicitudRepository(
                 // encuentre (ver DireccionColombia).
                 direccion = DireccionColombia.normalizar(solicitud.direccion),
                 profesion = solicitud.profesion,
+                cedula = solicitud.cedula,
+                fechaExpedicion = solicitud.fechaExpedicion,
                 categoriaCarro = solicitud.categoriaCarro,
                 categoriaMoto = solicitud.categoriaMoto,
-                modalidad = solicitud.modalidad
+                modalidad = solicitud.modalidad,
+                // El paquete va a las clases de moto solo si se inscribió
+                // únicamente a moto; si no, a carro. Se ajusta en su ficha.
+                clasesAsignadasCarro = if (paqueteEsDeMoto(solicitud)) 0 else solicitud.paqueteClases,
+                clasesAsignadasMoto = if (paqueteEsDeMoto(solicitud)) solicitud.paqueteClases else 0
             )
         )
         runCatching {
@@ -128,6 +144,9 @@ class SolicitudRepository(
         }
         return nuevoId
     }
+
+    private fun paqueteEsDeMoto(s: SolicitudAlumno): Boolean =
+        s.categoriaMoto.isNotBlank() && s.categoriaCarro.isBlank()
 
     /** Borra la solicitud sin crear ningún alumno. */
     suspend fun rechazar(solicitud: SolicitudAlumno) {

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Map
@@ -43,6 +44,12 @@ internal enum class AjusteCuenta(
     /** Las siluetas del fondo cuando la sección está abierta. */
     val tema: TemaCabecera
 ) {
+    REFERIDOS(
+        "Invita y gana",
+        "Días sin publicidad por cada instructor que invites.",
+        Icons.Rounded.CardGiftcard,
+        TemaCabecera.CUENTA
+    ),
     CUENTA(
         "Cuenta y licencia",
         "Publicidad, suscripción, sesión y eliminar cuenta.",
@@ -69,7 +76,7 @@ internal enum class AjusteCuenta(
     ),
     FORMULARIO(
         "Formulario de inscripción",
-        "Términos que ve el alumno al inscribirse.",
+        "Términos y paquetes que ve el alumno al inscribirse.",
         Icons.Rounded.Description,
         TemaCabecera.FORMULARIO
     ),
@@ -99,6 +106,9 @@ internal fun MenuCuenta(
     onVerBienvenida: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GrupoMenu("Comparte la app") {
+            ItemAjuste(AjusteCuenta.REFERIDOS, onAbrir)
+        }
         GrupoMenu("Tu agenda") {
             ItemAjuste(AjusteCuenta.CLASES, onAbrir)
             SeparadorItem()

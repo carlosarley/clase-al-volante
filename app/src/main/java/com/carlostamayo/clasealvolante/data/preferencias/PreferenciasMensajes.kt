@@ -3,8 +3,10 @@ package com.carlostamayo.clasealvolante.data.preferencias
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.SesionEntity
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
+import com.carlostamayo.clasealvolante.domain.avisos.GruposAlumnos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
@@ -41,7 +43,11 @@ enum class TipoMensaje(val clave: String) {
  * El aviso antes de la clase guarda su texto en [com.carlostamayo.clasealvolante
  * .data.notifications.PreferenciasNotificacion], porque lo lee la alarma.
  */
-class PreferenciasMensajes(context: Context) {
+class PreferenciasMensajes(
+    context: Context,
+    /** Grupos de WhatsApp: se agregan al link de agenda y a la despedida. */
+    private val grupos: PreferenciasGrupos? = null
+) {
 
     private val prefs: SharedPreferences = context.applicationContext
         .getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
@@ -75,6 +81,16 @@ class PreferenciasMensajes(context: Context) {
         }
         _enlaceResena.value = enlaceLimpio
         _redes.value = redesLimpias
+    }
+
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        plantillas.forEach { (tipo, flujo) -> flujo.value = leerPlantilla(tipo) }
+        activos.forEach { (tipo, flujo) ->
+            flujo.value = prefs.getBoolean(KEY_ACTIVO + tipo.clave, true)
+        }
+        _enlaceResena.value = prefs.getString(KEY_ENLACE_RESENA, "").orEmpty()
+        _redes.value = prefs.getString(KEY_REDES, "").orEmpty()
     }
 
     fun plantilla(tipo: TipoMensaje): StateFlow<String> = plantillas.getValue(tipo)
@@ -117,29 +133,40 @@ class PreferenciasMensajes(context: Context) {
         )
     }
 
-    /** Texto con el link de agenda. Apagado, va solo el link. */
-    fun linkAgenda(url: String, nombreAlumno: String?): String {
-        if (!estaActivo(TipoMensaje.LINK_AGENDA)) return url
+    /**
+     * Texto con el link de agenda. Apagado, va solo el link. Si el instructor
+     * tiene grupos de WhatsApp, al final van los que le tocan a este alumno.
+     */
+    fun linkAgenda(url: String, alumno: AlumnoEntity): String {
+        val bloqueGrupos = grupos?.let { GruposAlumnos.bloquePara(alumno, it.enlaces.value) }.orEmpty()
+        val conGrupos = if (bloqueGrupos.isEmpty()) "" else "\n\n$bloqueGrupos"
+        if (!estaActivo(TipoMensaje.LINK_AGENDA)) return url + conGrupos
         val texto = rellenar(
             plantilla(TipoMensaje.LINK_AGENDA).value,
-            "{alumno}" to primerNombre(nombreAlumno.orEmpty())
+            "{alumno}" to primerNombre(alumno.nombre)
         )
-        return "$texto\n\n$url"
+        return "$texto\n\n$url$conGrupos"
     }
 
     /** Invitación a inscribirse. Apagada, va solo el link. */
     fun invitacion(textoInvitacion: String, url: String): String =
         if (estaActivo(TipoMensaje.INVITACION)) "${textoInvitacion.trim()}\n\n$url" else url
 
-    /** Pedido de reseña, o null si está apagado. */
+    /**
+     * Pedido de reseña, o null si está apagado. Es el mensaje de despedida
+     * del curso: si hay grupo general, al final va la invitación a quedarse
+     * en la comunidad.
+     */
     fun resena(nombreAlumno: String): String? {
         if (!estaActivo(TipoMensaje.RESENA)) return null
-        return textoResena(
+        val texto = textoResena(
             plantilla(TipoMensaje.RESENA).value,
             nombreAlumno,
             enlaceResena.value,
             redes.value
         )
+        val comunidad = GruposAlumnos.invitacionComunidad(grupos?.enlaces?.value?.general.orEmpty())
+        return if (comunidad.isEmpty()) texto else "$texto\n\n$comunidad"
     }
 
     private fun leerPlantilla(tipo: TipoMensaje): String =

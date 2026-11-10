@@ -53,6 +53,19 @@
                  placeholder="Estudiante, comerciante…" />
         </label>
 
+        <div class="grid-2">
+          <label>
+            Cédula de ciudadanía
+            <input id="cedula" type="text" inputmode="numeric" pattern="[0-9]{5,12}" maxlength="12"
+                   placeholder="Número de documento" />
+          </label>
+
+          <label>
+            Fecha de expedición
+            <input id="fechaExpedicion" type="date" />
+          </label>
+        </div>
+
         <h2 class="seccion">Tu proceso</h2>
 
         <div class="grid-2">
@@ -83,6 +96,19 @@
             <option value="REFUERZO">Refuerzo (solo clases adicionales)</option>
             <option value="RECATEGORIZACION">Recategorización (ya tengo licencia)</option>
           </select>
+        </label>
+
+        <label>
+          Paquete de clases
+          <!-- Las opciones las pone el instructor en la app (Cuenta →
+               Formulario); registro.js las carga. -->
+          <select id="paqueteClases">
+            <option value="">Todavía no sé</option>
+            <option value="6">6 clases</option>
+            <option value="12">12 clases</option>
+            <option value="20">20 clases</option>
+          </select>
+          <small class="pista">Opcional. Tu instructor lo confirma contigo.</small>
         </label>
 
         <section class="terminos">

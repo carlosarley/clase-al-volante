@@ -28,6 +28,15 @@ class PreferenciasContacto(context: Context) {
     private val _appMapas = MutableStateFlow(prefs.getString(KEY_MAPAS, PREGUNTAR) ?: PREGUNTAR)
     val appMapas: StateFlow<String> = _appMapas
 
+    /**
+     * Vuelve a leer lo guardado (después de bajar el respaldo de la nube). Si
+     * la app elegida no está en este celular, [ContactoLauncher] pregunta.
+     */
+    fun recargar() {
+        _appWhatsApp.value = prefs.getString(KEY_WHATSAPP, PREGUNTAR) ?: PREGUNTAR
+        _appMapas.value = prefs.getString(KEY_MAPAS, PREGUNTAR) ?: PREGUNTAR
+    }
+
     fun guardarAppWhatsApp(valor: String) {
         prefs.edit { putString(KEY_WHATSAPP, valor) }
         _appWhatsApp.value = valor

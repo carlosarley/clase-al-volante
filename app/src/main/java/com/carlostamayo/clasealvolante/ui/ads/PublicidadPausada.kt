@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Es media hora a propósito: alcanza para salir del paso, pero la forma de
  * quitar la publicidad de verdad es un plan.
+ *
+ * Aparte del video está el regalo: la semana de bienvenida y los días ganados
+ * por referidos ([aplicarRegalo]). La pausa vigente es la que dure más.
  */
 object PublicidadPausada {
 
@@ -20,8 +23,11 @@ object PublicidadPausada {
 
     private const val PREFS = "publicidad_pausada"
     private const val PREF_HASTA = "sin_publicidad_hasta"
+    private const val PREF_REGALO = "regalo_hasta"
     private const val DURACION_MS = DURACION_MINUTOS * 60L * 1000
 
+    private var videoHasta = 0L
+    private var regaloHasta = 0L
     private val _hastaMillis = MutableStateFlow(0L)
 
     /** Instante (epoch millis) hasta el que la publicidad está pausada. */
@@ -29,14 +35,28 @@ object PublicidadPausada {
 
     /** Cargar el valor persistido. Llamar una vez desde Application.onCreate. */
     fun iniciar(context: Context) {
-        _hastaMillis.value = prefs(context).getLong(PREF_HASTA, 0L)
+        videoHasta = prefs(context).getLong(PREF_HASTA, 0L)
+        regaloHasta = prefs(context).getLong(PREF_REGALO, 0L)
+        publicar()
     }
 
     /** Activa [DURACION_MINUTOS] minutos sin publicidad a partir de ahora (recompensa ganada). */
     fun activar(context: Context) {
         val hasta = System.currentTimeMillis() + DURACION_MS
         prefs(context).edit().putLong(PREF_HASTA, hasta).apply()
-        _hastaMillis.value = hasta
+        videoHasta = hasta
+        publicar()
+    }
+
+    /** Sin publicidad hasta [hasta] por bienvenida y referidos (lo calcula el ReferidoRepository). */
+    fun aplicarRegalo(context: Context, hasta: Long) {
+        prefs(context).edit().putLong(PREF_REGALO, hasta).apply()
+        regaloHasta = hasta
+        publicar()
+    }
+
+    private fun publicar() {
+        _hastaMillis.value = maxOf(videoHasta, regaloHasta)
     }
 
     /** ¿La pausa sigue vigente en este momento? */

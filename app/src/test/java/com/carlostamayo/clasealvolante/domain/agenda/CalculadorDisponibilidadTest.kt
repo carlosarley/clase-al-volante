@@ -559,12 +559,15 @@ class CalculadorDisponibilidadTest {
         assertEquals(listOf(1), porHora[LocalTime.of(10, 30)])
         // Desde las 9:30: 1 clase deja 1 h 15 (cabe otra), 2 deja 30 (muerto).
         assertEquals(listOf(1), porHora[LocalTime.of(9, 30)])
+        // Pero caben 2 sin chocar: eso es lo que sirve para mover una clase.
+        assertEquals(2, slots.first { it.inicio == LocalTime.of(9, 30) }.cabenClases)
     }
 
     @Test
-    fun `cambiar cuantas clases en su lugar no deja huecos muertos`() {
+    fun `cambiar cuantas clases en su lugar solo lo frena un choque`() {
         // La del alumno: 9:00, 2 clases. Otra clase a las 12:00, sin margen.
-        // Caben hasta 4 (hasta las 12:00). 3 dejaría 45 min muertos.
+        // Caben hasta 4 (hasta las 12:00). 3 deja 45 min libres, pero en un
+        // cambio eso no lo bloquea: mejor que cambie a que cancele.
         val propia = sesion(millis(jueves, 9, 0), clases = 2, id = 1)
         val otra = sesion(millis(jueves, 12, 0), clases = 1, id = 2)
 
@@ -577,7 +580,50 @@ class CalculadorDisponibilidadTest {
             pasoInicioMinutos = 30
         )
 
-        assertEquals(listOf(2, 4), cantidades)
+        assertEquals(listOf(2, 3, 4), cantidades)
+    }
+
+    @Test
+    fun `puede moverse dentro de su propia clase, que no cuenta como ocupada`() {
+        // 4 clases a las 14:30 (hasta las 17:30), franja hasta las 18:00 y
+        // nada más ese día: 2 clases a las 15:30 (hasta las 17:00) sirve.
+        val propia = sesion(millis(jueves, 14, 30), clases = 4)
+
+        val horas = CalculadorDisponibilidad.horasEnSuDia(
+            sesion = propia,
+            horario = HorarioSemanal(mapOf(jueves.dayOfWeek to listOf(FranjaHoraria.de(13, 0, 18, 0)))),
+            sesiones = listOf(propia),
+            zona = zona,
+            margenMinutos = 15,
+            noAntesDeMillis = ahoraLejos,
+            pasoInicioMinutos = 30
+        )
+
+        assertTrue(2 in horas.getValue(LocalTime.of(15, 30)))
+        assertEquals(listOf(2, 3, 4), horas[LocalTime.of(14, 30)])
+    }
+
+    @Test
+    fun `moverse dentro del dia no puede pisar otra clase`() {
+        // Otra clase de 13:00 a 14:30 (sin margen) y la propia a las 14:30.
+        // A las 15:00 sirve aunque deje 30 min libres; a las 16:30 caben
+        // máximo 2 porque la franja cierra a las 18:00.
+        val otra = sesion(millis(jueves, 13, 0), clases = 2, id = 2)
+        val propia = sesion(millis(jueves, 14, 30), clases = 4, id = 1)
+
+        val horas = CalculadorDisponibilidad.horasEnSuDia(
+            sesion = propia,
+            horario = HorarioSemanal(mapOf(jueves.dayOfWeek to listOf(FranjaHoraria.de(13, 0, 18, 0)))),
+            sesiones = listOf(otra, propia),
+            zona = zona,
+            margenMinutos = 0,
+            noAntesDeMillis = ahoraLejos,
+            pasoInicioMinutos = 30
+        )
+
+        assertEquals(listOf(2, 3, 4), horas[LocalTime.of(15, 0)])
+        assertEquals(listOf(2), horas[LocalTime.of(16, 30)])
+        assertTrue(LocalTime.of(14, 0) !in horas)
     }
 
     @Test
@@ -595,6 +641,87 @@ class CalculadorDisponibilidadTest {
         assertTrue(cantidades.isEmpty())
     }
 
+    // -----------------------------------------------------------------
+    // Agenda por bloques
+    // -----------------------------------------------------------------
+
+    @Test
+    fun `por bloques de 7 a 1 con 2 clases de 45 ofrece 7, 8 30, 10 y 11 30`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            margenMinutos = 0,
+            porBloques = true
+        )
+
+        assertEquals(
+            listOf(LocalTime.of(7, 0), LocalTime.of(8, 30), LocalTime.of(10, 0), LocalTime.of(11, 30)),
+            slots.map { it.inicio }
+        )
+        // Desde cada bloque se pueden pedir más clases: el bloque solo se corre.
+        assertEquals(listOf(2, 3, 4, 5, 6, 7, 8), slots.first().cantidades)
+        assertEquals(listOf(2), slots.last().cantidades)
+    }
+
+    @Test
+    fun `por bloques si el alumno aparta 3 clases los bloques siguientes se corren`() {
+        // 7:00 + 3 × 45 = 9:15 → 9:15, 10:45 (y 12:15 + 1 h 30 ya no cabe).
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            sesiones = listOf(sesion(millis(jueves, 7, 0), clases = 3)),
+            margenMinutos = 0,
+            porBloques = true
+        )
+
+        assertEquals(listOf(LocalTime.of(9, 15), LocalTime.of(10, 45)), slots.map { it.inicio })
+    }
+
+    @Test
+    fun `por bloques el margen va entre bloque y bloque`() {
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 13, 0)),
+            margenMinutos = 30,
+            porBloques = true
+        )
+
+        assertEquals(
+            listOf(LocalTime.of(7, 0), LocalTime.of(9, 0), LocalTime.of(11, 0)),
+            slots.map { it.inicio }
+        )
+    }
+
+    @Test
+    fun `por bloques no deja un hueco mayor al sobrante antes de otra clase`() {
+        // Clase a mano a las 10:15: de 7:00 caben 2 bloques y sobran 15 min.
+        // Desde 8:30 sirven 2 clases (sobran esos 15). Desde 7:00, 3 clases
+        // dejarían 1 h muerta: no se ofrecen; 4 dejan los mismos 15 min.
+        val slots = calcular(
+            franjas = listOf(FranjaHoraria.de(7, 0, 14, 0)),
+            sesiones = listOf(sesion(millis(jueves, 10, 15), clases = 2)),
+            margenMinutos = 0,
+            porBloques = true
+        )
+
+        val siete = slots.first { it.inicio == LocalTime.of(7, 0) }
+        assertEquals(listOf(2, 4), siete.cantidades)
+        val ochoYMedia = slots.first { it.inicio == LocalTime.of(8, 30) }
+        assertEquals(listOf(2), ochoYMedia.cantidades)
+        // Después de la clase (11:45) el bloque arranca pegado.
+        assertEquals(LocalTime.of(11, 45), slots.last().inicio)
+    }
+
+    @Test
+    fun `bloques de ejemplo de una franja`() {
+        val bloques = BloquesAgenda.deLaFranja(FranjaHoraria.de(7, 0, 13, 0), 90, 0)
+
+        assertEquals(
+            listOf(
+                FranjaHoraria.de(7, 0, 8, 30), FranjaHoraria.de(8, 30, 10, 0),
+                FranjaHoraria.de(10, 0, 11, 30), FranjaHoraria.de(11, 30, 13, 0)
+            ),
+            bloques
+        )
+    }
+
     private fun calcular(
         franjas: List<FranjaHoraria>,
         vehiculos: List<VehiculoEntity> = listOf(carro("ABC101")),
@@ -607,7 +734,8 @@ class CalculadorDisponibilidadTest {
         minutosPorClase: Int = 45,
         rangosCongelados: Map<LocalDate, List<FranjaHoraria>> = emptyMap(),
         pasoInicioMinutos: Int = 0,
-        minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
+        minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
+        porBloques: Boolean = false
     ) = CalculadorDisponibilidad.calcular(
         desde = jueves,
         diasHaciaAdelante = 1,
@@ -624,7 +752,8 @@ class CalculadorDisponibilidadTest {
         rangosCongelados = rangosCongelados,
         minClasesPorReserva = minClases,
         minutosPorClase = minutosPorClase,
-        pasoInicioMinutos = pasoInicioMinutos
+        pasoInicioMinutos = pasoInicioMinutos,
+        porBloques = porBloques
     )
 
     private fun millis(fecha: LocalDate, hora: Int, minuto: Int): Long =

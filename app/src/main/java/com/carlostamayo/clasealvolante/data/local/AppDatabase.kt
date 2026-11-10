@@ -46,7 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** Versión del esquema. Al subirla, agrega su migración a [MIGRACIONES]. */
-        const val VERSION = 20
+        const val VERSION = 21
 
         @Volatile private var INSTANCE: AppDatabase? = null
 

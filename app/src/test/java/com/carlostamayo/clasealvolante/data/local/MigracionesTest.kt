@@ -117,6 +117,25 @@ class MigracionesTest {
         db.close()
     }
 
+    @Test
+    fun `la migracion 20 a 21 agrega cedula y fechaExpedicion con defaults vacios`() {
+        val archivo = instrumentation.targetContext.getDatabasePath("migra-cedula")
+        val paso = MigrationTestHelper(
+            instrumentation, archivo, AndroidSQLiteDriver(), AppDatabase::class
+        )
+        paso.createDatabase(20).apply {
+            insertarAlumno(this)
+            close()
+        }
+        val db = paso.runMigrationsAndValidate(21, AppDatabase.MIGRACIONES.toList())
+        db.prepare("SELECT cedula, fechaExpedicion FROM alumnos").use {
+            assertTrue(it.step())
+            assertEquals("", it.getText(0))
+            assertEquals("", it.getText(1))
+        }
+        db.close()
+    }
+
     /**
      * Inserta a "Ana" llenando todas las columnas obligatorias que tenga la
      * tabla en esa versión: cada migración agrega columnas y un INSERT fijo

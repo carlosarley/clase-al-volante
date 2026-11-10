@@ -140,7 +140,9 @@ sealed interface ResultadoAprobacion {
     data class Aprobada(
         val sesionId: Long,
         val alumno: AlumnoEntity,
-        val totalClases: Int = 0
+        val totalClases: Int = 0,
+        /** La clase como quedó, para avisarle al alumno día y hora. */
+        val sesion: SesionEntity? = null
     ) : ResultadoAprobacion
 
     /**
@@ -315,25 +317,24 @@ class ReservaRepository(
             tipo = reserva.tipoClase,
             minutosPorClase = reserva.minutosPorClase
         )
-        val (sesionId, total) = if (pegada != null) {
+        val sesion = if (pegada != null) {
             val unida = pegada.copy(
                 fechaInicio = minOf(pegada.fechaInicio, inicioMillis),
                 numeroClases = pegada.numeroClases + reserva.numeroClases
             )
             sesionRepository.actualizar(unida)
-            pegada.id to unida.numeroClases
+            unida
         } else {
-            sesionRepository.agendar(
-                SesionEntity(
-                    alumnoId = alumno.id,
-                    vehiculoId = vehiculo.id,
-                    fechaInicio = inicioMillis,
-                    numeroClases = reserva.numeroClases,
-                    minutosPorClase = reserva.minutosPorClase,
-                    ciudad = ciudad,
-                    tipoClase = reserva.tipoClase
-                )
-            ) to reserva.numeroClases
+            val nueva = SesionEntity(
+                alumnoId = alumno.id,
+                vehiculoId = vehiculo.id,
+                fechaInicio = inicioMillis,
+                numeroClases = reserva.numeroClases,
+                minutosPorClase = reserva.minutosPorClase,
+                ciudad = ciudad,
+                tipoClase = reserva.tipoClase
+            )
+            nueva.copy(id = sesionRepository.agendar(nueva))
         }
 
         // La clase ya existe en local: si el borrado remoto falla, la reserva
@@ -342,7 +343,7 @@ class ReservaRepository(
         // Al agendar ya se refrescó su página, pero con la reserva todavía en
         // Firestore: se habría descontado dos veces. Se refresca otra vez.
         runCatching { accesoAgenda?.refrescarClases(alumno.id) }
-        return ResultadoAprobacion.Aprobada(sesionId, alumno, total)
+        return ResultadoAprobacion.Aprobada(sesion.id, alumno, sesion.numeroClases, sesion)
     }
 
     /** Borra la reserva sin agendar nada y le devuelve el saldo al alumno. */

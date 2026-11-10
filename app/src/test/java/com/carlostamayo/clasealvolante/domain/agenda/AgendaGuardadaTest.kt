@@ -21,7 +21,8 @@ class AgendaGuardadaTest {
         minutosPorClase = 60,
         modos = mapOf("CARRO" to "SIEMPRE", "MOTO" to "SOLO_DE_RESPALDO"),
         actualizadoEn = 1_790_000_000_000,
-        pasoInicioMinutos = 60
+        pasoInicioMinutos = 60,
+        porBloques = true
     )
 
     /** Firestore devuelve los números enteros como Long, no como Int. */
@@ -53,6 +54,7 @@ class AgendaGuardadaTest {
         assertEquals(emptyMap<String, String>(), leida.modos)
         // Copias de antes de que existiera la opción: horas en punto y media.
         assertEquals(HorarioSemanal.PASO_INICIO_PREDETERMINADO, leida.pasoInicioMinutos)
+        assertEquals(false, leida.porBloques)
     }
 
     @Test

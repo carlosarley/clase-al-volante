@@ -139,7 +139,7 @@ class InicioCapturasTest {
     }
 
     private fun pendientes(reservas: Int, inscripciones: Int, evidencias: Int, hoy: Int) = listOf(
-        Pendiente("Reservas por aprobar", reservas, Icons.Rounded.EventAvailable) {},
+        Pendiente("Reservas y cancelaciones", reservas, Icons.Rounded.EventAvailable) {},
         Pendiente("Inscripciones nuevas", inscripciones, Icons.Rounded.PersonAdd, tono = TonoPendiente.NUEVO) {},
         Pendiente("Clases sin evidencia", evidencias, Icons.Rounded.CameraAlt, tono = TonoPendiente.FALTA) {},
         Pendiente("Por delante hoy", hoy, Icons.Rounded.Today, tono = TonoPendiente.INFORMA) {}

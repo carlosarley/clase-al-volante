@@ -22,6 +22,10 @@ interface AlumnoDao {
     @Query("SELECT * FROM alumnos WHERE tipo = 'ALUMNO' AND terminado = 0 ORDER BY nombre ASC")
     fun observarActivos(): Flow<List<AlumnoEntity>>
 
+    /** Alumnos que terminaron antes de [limite]: sus fotos ya no se bajan de Drive. */
+    @Query("SELECT id FROM alumnos WHERE terminado = 1 AND terminadoAt IS NOT NULL AND terminadoAt < :limite")
+    suspend fun idsTerminadosAntes(limite: Long): List<Long>
+
     @Query("SELECT * FROM alumnos WHERE tipo = 'ALUMNO' AND terminado = 1 ORDER BY nombre ASC")
     fun observarTerminados(): Flow<List<AlumnoEntity>>
 

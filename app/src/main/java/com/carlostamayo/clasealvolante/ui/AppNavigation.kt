@@ -109,6 +109,8 @@ private object Rutas {
     const val HORARIO = "horario"
     const val PICO_Y_PLACA = "pico_y_placa"
     const val AVISOS_DEL_DIA = "avisos_del_dia"
+    const val HUECO_LIBRE = "hueco_libre"
+    const val INVITAR_GRUPOS = "invitar_grupos"
     const val COMO_USAR = "como_usar"
     const val PAYWALL = "paywall"
 }
@@ -202,18 +204,23 @@ fun AppNavigation(
         }
 
         SyncWorker.encolar(notiContext)
+        // Código de invitación, enlace de Play y días sin publicidad ganados.
+        container.referidoRepository.sincronizar()
     }
 
     val navController = rememberNavController()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    // Reservas por aprobar e inscripciones nuevas: burbuja con el total en
-    // la pestaña de Inicio, que es donde se atienden las dos.
+    // Reservas por aprobar, cancelaciones o cambios pedidos e inscripciones
+    // nuevas: burbuja con el total en la pestaña de Inicio, desde donde se atienden.
     val reservasPendientes by container.reservaRepository.observar()
         .collectAsState(initial = emptyList())
     val inscripcionesPendientes by container.solicitudRepository.observar()
         .collectAsState(initial = emptyList())
-    val pendientesInicio = reservasPendientes.size + inscripcionesPendientes.size
+    val cancelacionesPendientes by container.cancelacionRepository.observar()
+        .collectAsState(initial = emptyList())
+    val pendientesInicio = reservasPendientes.size + cancelacionesPendientes.size +
+        inscripcionesPendientes.size
 
     // Alumno que acaba de terminar su paquete: se le ofrece pedir la reseña.
     var alumnoParaResena by remember { mutableStateOf<AlumnoEntity?>(null) }
@@ -237,7 +244,7 @@ fun AppNavigation(
     // detectar licencia inactiva y se muestran al cambiar entre pestañas
     // principales, nunca más seguido que el cooldown interno (3 min).
     val estadoLicencia by container.billingManager.estado.collectAsState()
-    val activity = LocalContext.current as? android.app.Activity
+    val activity = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(estadoLicencia) {
         if (estadoLicencia is com.carlostamayo.clasealvolante.data.billing.LicenseState.Inactiva &&
             !com.carlostamayo.clasealvolante.data.billing.LicenciaVitalicia.tiene() &&
@@ -365,6 +372,7 @@ fun AppNavigation(
                     onTomarEvidencia = ::tomarEvidencia,
                     solicitudRepo = container.solicitudRepository,
                     reservaRepo = container.reservaRepository,
+                    cancelacionRepo = container.cancelacionRepository,
                     prefsContacto = container.preferenciasContacto,
                     ciudad = container.preferenciasPicoYPlaca.ciudad(),
                     nombre = container.authRepository.usuarioActual()?.displayName,
@@ -580,6 +588,24 @@ fun AppNavigation(
                     sesionRepo = container.sesionRepository,
                     preferencias = container.preferenciasNotificacion,
                     enviados = container.avisosEnviados,
+                    onAvisarHorarioLibre = { navController.navigate(Rutas.HUECO_LIBRE) },
+                    onInvitarGrupos = { navController.navigate(Rutas.INVITAR_GRUPOS) },
+                    onVolver = { navController.popBackStack() }
+                )
+            }
+            composable(Rutas.HUECO_LIBRE) {
+                com.carlostamayo.clasealvolante.ui.avisos.HuecoLibreScreen(
+                    alumnosActivos = remember { container.alumnoRepository.observarActivos() },
+                    prefsContacto = container.preferenciasContacto,
+                    enlaces = container.preferenciasGrupos.enlaces.collectAsState().value,
+                    onVolver = { navController.popBackStack() }
+                )
+            }
+            composable(Rutas.INVITAR_GRUPOS) {
+                com.carlostamayo.clasealvolante.ui.avisos.InvitarGruposScreen(
+                    alumnosActivos = remember { container.alumnoRepository.observarActivos() },
+                    prefsContacto = container.preferenciasContacto,
+                    enlaces = container.preferenciasGrupos.enlaces.collectAsState().value,
                     onVolver = { navController.popBackStack() }
                 )
             }

@@ -32,6 +32,12 @@ data class AlumnoEntity(
     val direccion: String,
     val profesion: String,
 
+    /** Número de documento (Cédula de Ciudadanía). Opcional. */
+    val cedula: String = "",
+
+    /** Fecha de expedición del documento. Opcional. */
+    val fechaExpedicion: String = "",
+
     /** Notas libres del instructor sobre el alumno. */
     val notas: String = "",
 

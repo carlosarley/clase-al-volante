@@ -114,7 +114,7 @@ class RecorridoCapturasTest {
             placasRestringidas = emptyList(),
             solicitudes = emptyList(),
             pendientes = listOf(
-                Pendiente("Reservas por aprobar", 2, Icons.Rounded.EventAvailable) {},
+                Pendiente("Reservas y cancelaciones", 2, Icons.Rounded.EventAvailable) {},
                 Pendiente("Inscripciones nuevas", 0, Icons.Rounded.PersonAdd, tono = TonoPendiente.NUEVO) {},
                 Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Rounded.CameraAlt, tono = TonoPendiente.FALTA) {},
                 Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Rounded.Today, tono = TonoPendiente.INFORMA) {}

@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.data.repository
 
+import com.carlostamayo.clasealvolante.domain.cuenta.PaquetesClases
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -146,11 +147,61 @@ class ConfiguracionRepository(
         }.getOrDefault(false)
     }
 
+    /**
+     * Emite los paquetes de clases que el alumno puede escoger al inscribirse,
+     * o [PaquetesClases.POR_DEFECTO] (6, 12 y 20) si no se han editado.
+     */
+    fun observarPaquetes(): Flow<List<Int>> = callbackFlow {
+        val fs = firestore
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (fs == null || uid == null) {
+            trySend(PaquetesClases.POR_DEFECTO)
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val reg: ListenerRegistration = fs.collection(COLECCION)
+            .document(uid)
+            .addSnapshotListener { snap, err ->
+                if (err != null || snap == null) {
+                    trySend(PaquetesClases.POR_DEFECTO)
+                    return@addSnapshotListener
+                }
+                trySend(PaquetesClases.desdeFirestore(snap.get(CAMPO_PAQUETES)))
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /**
+     * Guarda los paquetes (máximo 5) en la config privada y en la pública,
+     * que es la que lee el formulario web. Misma semántica que
+     * [guardarTerminos].
+     */
+    suspend fun guardarPaquetes(paquetes: List<Int>): Boolean {
+        val fs = firestore ?: return false
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return false
+        val limpios = PaquetesClases.limpiar(paquetes)
+        if (limpios.isEmpty()) return false
+        val datos = mapOf(
+            "ownerId" to uid,
+            CAMPO_PAQUETES to limpios,
+            "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+        )
+        return runCatching {
+            fs.collection(COLECCION).document(uid)
+                .set(datos, com.google.firebase.firestore.SetOptions.merge()).await()
+            fs.collection(COLECCION_PUBLICA).document(uid)
+                .set(datos, com.google.firebase.firestore.SetOptions.merge()).await()
+            true
+        }.getOrDefault(false)
+    }
+
     companion object {
         private const val COLECCION = "configuraciones"
         private const val COLECCION_PUBLICA = "configuraciones_publicas"
         private const val CAMPO_TERMINOS = "terminosTexto"
         private const val CAMPO_MENSAJE_INVITACION = "mensajeInvitacion"
+        private const val CAMPO_PAQUETES = "paquetesClases"
 
         val MENSAJE_INVITACION_POR_DEFECTO =
             "Hola 👋 Te comparto el formulario para inscribirte en mis " +

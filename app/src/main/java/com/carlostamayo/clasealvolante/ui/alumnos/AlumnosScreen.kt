@@ -134,6 +134,8 @@ fun AlumnosScreen(
     val alumnosCargados by vm.alumnos.collectAsState(initial = null)
     val alumnos = alumnosCargados.orEmpty()
     val terminados by vm.terminados.collectAsState(initial = emptyList())
+    val fotosViejas by vm.fotosTerminadosViejos.collectAsState(initial = emptyList())
+    val context = LocalContext.current
     var mostrarNuevo by remember { mutableStateOf(value = false) }
     var alumnoAEditar by remember { mutableStateOf<AlumnoEntity?>(null) }
     var alumnoAEliminar by remember { mutableStateOf<AlumnoEntity?>(null) }
@@ -239,11 +241,29 @@ fun AlumnosScreen(
                 } else {
                     Text(
                         "Su info se conserva por si vuelven por clases de " +
-                            "refuerzo. Las fotos se borraron al cerrar el proceso.",
+                            "refuerzo. Las fotos del registro se borraron al cerrar " +
+                            "el proceso; las de las clases, al mes de terminar.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 12.dp)
                     )
+                    if (fotosViejas.isNotEmpty()) {
+                        TarjetaFotosTerminados(
+                            total = fotosViejas.size,
+                            respaldadas = fotosViejas.count { it.fotoEvidenciaDriveId != null },
+                            onBorrar = { soloRespaldadas ->
+                                vm.liberarFotosTerminados(soloRespaldadas) { n ->
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (n == 1) "Se borró 1 foto del celular."
+                                        else "Se borraron $n fotos del celular.",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier.padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

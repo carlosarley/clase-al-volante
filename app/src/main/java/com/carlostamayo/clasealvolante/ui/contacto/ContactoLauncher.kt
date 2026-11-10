@@ -112,6 +112,17 @@ class ContactoLauncher(
         }
     }
 
+    /**
+     * Abre WhatsApp en "Enviar a…" para mandarle [mensaje] a un grupo. Usa la
+     * app que el instructor eligió antes; si no eligió, la normal.
+     */
+    fun compartirEnGrupo(mensaje: String) {
+        val instalados = AccionesContacto.whatsAppInstalados(this.context)
+        val pref = prefs.appWhatsApp.value
+        val paquete = if (instalados.contains(pref)) pref else instalados.firstOrNull()
+        AccionesContacto.compartirEnWhatsApp(this.context, mensaje, paquete)
+    }
+
     fun confirmarWhatsApp(paquete: String, recordar: Boolean) {
         val s = solicitudWhatsApp ?: return
         if (recordar) prefs.guardarAppWhatsApp(paquete)

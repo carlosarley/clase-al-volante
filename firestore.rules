@@ -126,16 +126,29 @@ service cloud.firestore {
         && (!('profesion' in request.resource.data)
             || (request.resource.data.profesion is string
                 && request.resource.data.profesion.size() <= 60))
+        && (!('cedula' in request.resource.data)
+            || (request.resource.data.cedula is string
+                && request.resource.data.cedula.size() <= 20))
+        && (!('fechaExpedicion' in request.resource.data)
+            || (request.resource.data.fechaExpedicion is string
+                && request.resource.data.fechaExpedicion.size() <= 20))
         && (!('categoriaCarro' in request.resource.data)
             || request.resource.data.categoriaCarro in ['', 'B1', 'C1', 'C2', 'C3'])
         && (!('categoriaMoto' in request.resource.data)
             || request.resource.data.categoriaMoto in ['', 'A2'])
         && (!('modalidad' in request.resource.data)
             || request.resource.data.modalidad in ['NORMAL', 'REFUERZO', 'RECATEGORIZACION'])
+        // Paquete de clases que escogió (opcional). Las opciones las pone el
+        // instructor; aquí solo se topa contra números absurdos.
+        && (!('paqueteClases' in request.resource.data)
+            || (request.resource.data.paqueteClases is int
+                && request.resource.data.paqueteClases >= 1
+                && request.resource.data.paqueteClases <= 100))
         && request.resource.data.keys().hasOnly([
           'ownerId', 'nombre', 'telefono', 'direccion', 'profesion',
+          'cedula', 'fechaExpedicion',
           'categoriaCarro', 'categoriaMoto', 'modalidad', 'createdAt',
-          'aceptaTerminos', 'aceptaTerminosAt'
+          'aceptaTerminos', 'aceptaTerminosAt', 'paqueteClases'
         ]);
       allow read, delete: if autenticado() && esDueno(resource.data);
       allow update: if false;
@@ -296,6 +309,56 @@ service cloud.firestore {
         ]);
       allow read, delete: if autenticado() && esDueno(resource.data);
       allow update: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // Referidos: cada instructor tiene un código (CARLOS, CARLOS2…). El que
+    // invita gana 4 días sin publicidad por cada cuenta nueva que entra con
+    // su código; ese cálculo lo hace la app con estas fechas.
+    // Solo cuentas de Google (no las anónimas del formulario web).
+    function usuarioGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email is string;
+    }
+
+    // ID del referido: SHA-256 del correo en minúsculas (hex mayúscula). Va
+    // por correo y no por UID para que borrar la cuenta y volver a entrar no
+    // cuente otra vez.
+    function idReferido() {
+      return hashing.sha256(request.auth.token.email.lower()).toHexString().upper();
+    }
+
+    // Quién es el dueño de cada código. Se lee con el código exacto; `list`
+    // solo deja ver los propios. Nadie lo cambia: el código es para siempre.
+    match /codigos_referido/{codigo} {
+      allow get: if usuarioGoogle();
+      allow list: if usuarioGoogle() && resource.data.ownerId == request.auth.uid;
+      allow create: if usuarioGoogle()
+        && codigo.matches('[A-Z0-9]{3,16}')
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'createdAt']);
+      allow update: if false;
+      allow delete: if usuarioGoogle() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Quién invitó a cada cuenta. Uno por correo, para siempre (ni se edita
+    // ni se borra). El código tiene que existir, ser de `referidoPor` y no ser
+    // propio; la fecha la pone el servidor para que no se pueda adelantar.
+    match /referidos/{referidoId} {
+      allow get: if usuarioGoogle() && referidoId == idReferido();
+      allow list: if usuarioGoogle() && resource.data.referidoPor == request.auth.uid;
+      allow create: if usuarioGoogle()
+        && referidoId == idReferido()
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.matches('[A-Z0-9]{3,16}')
+        && exists(/databases/$(database)/documents/codigos_referido/$(request.resource.data.codigo))
+        && get(/databases/$(database)/documents/codigos_referido/$(request.resource.data.codigo)).data.ownerId
+             == request.resource.data.referidoPor
+        && request.resource.data.referidoPor != request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly(['referidoPor', 'codigo', 'createdAt']);
+      allow update, delete: if false;
     }
 
     // Negar todo lo no contemplado explícitamente.

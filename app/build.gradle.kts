@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Súbelo en 1 cada vez que mandes una versión a Play Console.
-        versionCode = 10
-        versionName = "1.4.2"
+        versionCode = 20
+        versionName = "1.5.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -168,6 +168,9 @@ dependencies {
 
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
     implementation("com.google.android.gms:play-services-ads:23.2.0")
+
+    // --- Install Referrer: lee el código del enlace de invitación de Play ---
+    implementation("com.android.installreferrer:installreferrer:2.2")
 
     // --- ML Kit: quita el fondo de la foto de perfil en el propio celular ---
     // Va por Play Services: el modelo se descarga aparte y no engorda el APK.

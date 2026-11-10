@@ -46,7 +46,7 @@ if (!ownerId) {
 } else {
   formulario.hidden = false;
   vigilarDireccion();
-  cargarTerminosPersonalizados().catch((e) => console.warn("Terminos:", e));
+  cargarConfiguracionPublica().catch((e) => console.warn("Configuracion:", e));
 }
 
 /**
@@ -85,13 +85,14 @@ function vigilarDireccion() {
   });
 }
 
-async function cargarTerminosPersonalizados() {
-  // Los términos viven en la colección PÚBLICA (solo el texto que el alumno
-  // debe ver). La configuración privada del instructor no es legible desde
-  // aquí. No requiere login para leer un doc concreto por ?ref=<uid>.
+async function cargarConfiguracionPublica() {
+  // Los términos y los paquetes viven en la colección PÚBLICA (solo lo que el
+  // alumno debe ver). La configuración privada del instructor no es legible
+  // desde aquí. No requiere login para leer un doc concreto por ?ref=<uid>.
   const ref = doc(db, "configuraciones_publicas", ownerId);
   const snap = await getDoc(ref);
   if (!snap.exists()) return;
+  cargarPaquetes(snap.get("paquetesClases"));
   const texto = (snap.get("terminosTexto") || "").trim();
   if (!texto) return;
   const lista = document.getElementById("terminosLista");
@@ -107,6 +108,20 @@ async function cargarTerminosPersonalizados() {
     li.textContent = linea;
     lista.appendChild(li);
   }
+}
+
+/** Cambia las opciones de paquete por las del instructor (máximo 5). */
+function cargarPaquetes(paquetes) {
+  const select = document.getElementById("paqueteClases");
+  if (!select || !Array.isArray(paquetes)) return;
+  const validos = [...new Set(paquetes)]
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 100)
+    .sort((a, b) => a - b)
+    .slice(0, 5);
+  if (validos.length === 0) return;
+  select.innerHTML = "";
+  select.appendChild(new Option("Todavía no sé", ""));
+  for (const n of validos) select.appendChild(new Option(`${n} clases`, String(n)));
 }
 
 function mostrarError(msg) {
@@ -144,6 +159,8 @@ formulario?.addEventListener("submit", async (ev) => {
                         limpiar(document.getElementById("direccion"))
                       ).slice(0, 120),
       profesion:      limpiar(document.getElementById("profesion")),
+      cedula:         limpiar(document.getElementById("cedula")),
+      fechaExpedicion: limpiar(document.getElementById("fechaExpedicion")),
       categoriaCarro: limpiar(document.getElementById("categoriaCarro")),
       categoriaMoto:  limpiar(document.getElementById("categoriaMoto")),
       modalidad:      limpiar(document.getElementById("modalidad")) || "NORMAL",
@@ -151,6 +168,12 @@ formulario?.addEventListener("submit", async (ev) => {
       aceptaTerminosAt: serverTimestamp(),
       createdAt:      serverTimestamp()
     };
+
+    // Opcional: solo viaja si escogió uno.
+    const paquete = Number(limpiar(document.getElementById("paqueteClases")));
+    if (Number.isInteger(paquete) && paquete >= 1 && paquete <= 100) {
+      datos.paqueteClases = paquete;
+    }
 
     if (!datos.nombre || !datos.telefono) {
       throw new Error("Nombre y teléfono son obligatorios.");

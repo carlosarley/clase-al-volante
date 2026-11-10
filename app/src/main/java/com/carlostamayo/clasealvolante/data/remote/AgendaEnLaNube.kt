@@ -82,7 +82,8 @@ class AgendaEnLaNube(
             actualizadoEn = maxOf(horario.marcaCambio(), dias.marcaCambio(), 1L),
             horasCongeladas = dias.horasComoTexto(),
             pasoInicioMinutos = horario.obtenerPasoInicioMinutos(),
-            minClasesPorReserva = horario.obtenerMinClasesPorReserva()
+            minClasesPorReserva = horario.obtenerMinClasesPorReserva(),
+            porBloques = horario.obtenerPorBloques()
         )
         val datos = mapOf(
             "ownerId" to uid,
@@ -106,7 +107,8 @@ class AgendaEnLaNube(
             modos = modos,
             marca = agenda.actualizadoEn,
             pasoInicioMinutos = agenda.pasoInicioMinutos,
-            minClasesPorReserva = agenda.minClasesPorReserva
+            minClasesPorReserva = agenda.minClasesPorReserva,
+            porBloques = agenda.porBloques
         )
         dias.aplicarDesdeNube(agenda.diasCongelados, agenda.actualizadoEn, agenda.horasCongeladas)
         horario.fijarDueno(uid)

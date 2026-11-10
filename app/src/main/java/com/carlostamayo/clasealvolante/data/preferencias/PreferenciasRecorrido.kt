@@ -58,6 +58,14 @@ class PreferenciasRecorrido(context: Context) {
         _visto.value = true
     }
 
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        _bienvenidaVista.value = prefs.getBoolean(KEY_BIENVENIDA, false)
+        _visto.value = prefs.getBoolean(KEY_VISTO, false)
+        _avisoVehiculoVisto.value = prefs.getBoolean(KEY_AVISO_VEHICULO, false)
+        _pestanasVistas.value = leerPestanas()
+    }
+
     fun repetir() {
         prefs.edit {
             putBoolean(KEY_BIENVENIDA, false)

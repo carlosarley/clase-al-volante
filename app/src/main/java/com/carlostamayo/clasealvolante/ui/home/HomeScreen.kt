@@ -67,6 +67,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import java.io.File
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
+import com.carlostamayo.clasealvolante.data.repository.CancelacionRepository
 import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
 import com.carlostamayo.clasealvolante.data.repository.SolicitudAlumno
@@ -112,6 +113,8 @@ fun HomeScreen(
     onTomarEvidencia: (Long) -> Unit,
     solicitudRepo: SolicitudRepository,
     reservaRepo: ReservaRepository,
+    /** Cancelaciones y cambios de hora: se atienden en Reservas, junto a ellas. */
+    cancelacionRepo: CancelacionRepository,
     prefsContacto: PreferenciasContacto,
     /** Ciudad del instructor: Pico y Placa y la dirección al abrir el mapa. */
     ciudad: String = "",
@@ -131,6 +134,8 @@ fun HomeScreen(
     val vehiculos = vehiculosCargados.orEmpty()
     val solicitudes by solicitudRepo.observar().collectAsState(initial = emptyList())
     val reservas by reservaRepo.observar().collectAsState(initial = emptyList())
+    val cancelaciones by cancelacionRepo.observar().collectAsState(initial = emptyList())
+    val porRevisarEnReservas = reservas.size + cancelaciones.size
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -190,13 +195,13 @@ fun HomeScreen(
             placasRestringidas = placasRestringidas,
             solicitudes = solicitudes,
             pendientes = listOf(
-                Pendiente("Reservas por aprobar", reservas.size, Icons.Rounded.EventAvailable, onClick = onIrAReservas),
+                Pendiente("Reservas y cancelaciones", porRevisarEnReservas, Icons.Rounded.EventAvailable, onClick = onIrAReservas),
                 Pendiente("Inscripciones nuevas", solicitudes.size, Icons.Rounded.PersonAdd, tono = TonoPendiente.NUEVO, onClick = onIrASolicitudes),
                 Pendiente("Clases sin evidencia", dia.evidenciasPendientes, Icons.Rounded.CameraAlt, tono = TonoPendiente.FALTA, onClick = onIrACalendario),
                 Pendiente("Por delante hoy", dia.pendientesHoy, Icons.Rounded.Today, tono = TonoPendiente.INFORMA, onClick = onIrAAvisos)
             ),
             accesos = listOf(
-                Acceso("Reservas", Icons.Rounded.EventAvailable, insignia = reservas.size, onClick = onIrAReservas),
+                Acceso("Reservas", Icons.Rounded.EventAvailable, insignia = porRevisarEnReservas, onClick = onIrAReservas),
                 Acceso("Avisos", Icons.AutoMirrored.Rounded.Send, onClick = onIrAAvisos),
                 Acceso("Registros", Icons.Rounded.PhotoLibrary, onClick = onIrARegistros),
                 Acceso("Cotizaciones", Icons.Rounded.PriceCheck, onClick = onIrACotizaciones),
