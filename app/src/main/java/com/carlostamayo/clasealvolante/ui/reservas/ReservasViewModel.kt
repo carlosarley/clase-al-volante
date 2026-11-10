@@ -201,11 +201,30 @@ class ReservasViewModel(
     var eligiendo by mutableStateOf<EligiendoAlumno?>(null)
         private set
 
-    fun aprobar(reserva: ReservaPendiente, alumnoId: Long? = null) {
+    /**
+     * Agenda la reserva y deja escrito en WhatsApp el aviso al alumno de que
+     * su clase quedó programada (reusa el recordatorio, que ya dice el día y
+     * la hora; si está apagado no se abre el chat).
+     */
+    fun aprobar(
+        reserva: ReservaPendiente,
+        contacto: ContactoLauncher,
+        mensajes: com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes,
+        alumnoId: Long? = null
+    ) {
         viewModelScope.launch {
             when (val r = repo.aprobar(reserva, alumnoId)) {
                 is ResultadoAprobacion.Aprobada -> {
                     eligiendo = null
+                    r.sesion?.let { sesion ->
+                        val recordatorio = mensajes.recordatorio(r.alumno.nombre, sesion)
+                        if (recordatorio.isNotBlank()) {
+                            contacto.whatsApp(
+                                r.alumno.telefono,
+                                "✅ Listo, tu clase quedó programada.\n\n$recordatorio"
+                            )
+                        }
+                    }
                     aviso = if (r.totalClases > reserva.numeroClases) {
                         "Se juntó con la clase que ya tenía: quedó una de " +
                             "${r.totalClases} clases para ${r.alumno.nombre}."
@@ -270,7 +289,7 @@ class ReservasViewModel(
             }
             contacto.whatsApp(
                 telefono = alumno.telefono,
-                mensaje = mensajes.linkAgenda(url, alumno.nombre)
+                mensaje = mensajes.linkAgenda(url, alumno)
             )
         }
     }

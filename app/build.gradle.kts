@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Súbelo en 1 cada vez que mandes una versión a Play Console.
-        versionCode = 10
-        versionName = "1.4.2"
+        versionCode = 20
+        versionName = "1.5.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -64,7 +64,7 @@ android {
         // Permite usar java.time (LocalDate, Instant) en minSdk 24/25
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
+    // jvmTarget se define abajo con compilerOptions (kotlinOptions queda obsoleto en Kotlin nuevo)
 
     // El esquema de Room se exporta a app/schemas (y se versiona en git) para
     // poder probar cada migración contra el esquema real de la versión vieja.
@@ -172,6 +172,9 @@ dependencies {
     // --- Google AdMob (banner de publicidad para usuarios sin licencia) ---
     implementation("com.google.android.gms:play-services-ads:23.2.0")
 
+    // --- Install Referrer: lee el código del enlace de invitación de Play ---
+    implementation("com.android.installreferrer:installreferrer:2.2")
+
     // --- ML Kit: quita el fondo de la foto de perfil en el propio celular ---
     // Va por Play Services: el modelo se descarga aparte y no engorda el APK.
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
@@ -212,4 +215,10 @@ dependencies {
 
     // Desugaring de java.time para minSdk < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }

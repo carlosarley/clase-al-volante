@@ -10,6 +10,7 @@ import com.carlostamayo.clasealvolante.data.notifications.RecordatorioClase
 import com.carlostamayo.clasealvolante.data.notifications.RecordatorioEvidenciaDiaria
 import com.carlostamayo.clasealvolante.data.notifications.ResumenDiario
 import com.carlostamayo.clasealvolante.data.preferencias.AvisosEnviados
+import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasGrupos
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasContacto
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasMensajes
 import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasHorario
@@ -21,6 +22,7 @@ import com.carlostamayo.clasealvolante.data.preferencias.PreferenciasTema
 import com.carlostamayo.clasealvolante.data.remote.AgendaEnLaNube
 import com.carlostamayo.clasealvolante.data.remote.DriveSync
 import com.carlostamayo.clasealvolante.data.remote.FirebaseSync
+import com.carlostamayo.clasealvolante.data.remote.PreferenciasEnLaNube
 import com.carlostamayo.clasealvolante.data.repository.AccesoAgendaRepository
 import com.carlostamayo.clasealvolante.data.repository.AlumnoRepository
 import com.carlostamayo.clasealvolante.data.repository.CancelacionRepository
@@ -29,6 +31,7 @@ import com.carlostamayo.clasealvolante.data.repository.ConfiguracionRepository
 import com.carlostamayo.clasealvolante.data.repository.CotizacionRepository
 import com.carlostamayo.clasealvolante.data.repository.DisponibilidadRepository
 import com.carlostamayo.clasealvolante.data.repository.PagoRepository
+import com.carlostamayo.clasealvolante.data.repository.ReferidoRepository
 import com.carlostamayo.clasealvolante.data.repository.RegistroFotoRepository
 import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
@@ -105,7 +108,9 @@ class AppContainer(context: Context) {
     val preferenciasNotificacion = PreferenciasNotificacion(context)
     val preferenciasContacto = PreferenciasContacto(context)
     /** Textos que se le mandan al alumno y si se mandan o no (Mi cuenta). */
-    val preferenciasMensajes = PreferenciasMensajes(context)
+    /** Enlaces de los grupos de WhatsApp del instructor (carro, moto y general). */
+    val preferenciasGrupos = PreferenciasGrupos(context)
+    val preferenciasMensajes = PreferenciasMensajes(context, preferenciasGrupos)
     /**
      * Regla de Pico y Placa de tu ciudad. Se aplica de una al validador para
      * que todo lo que ya lo consulta use el esquema configurado.
@@ -152,6 +157,41 @@ class AppContainer(context: Context) {
     val resumenDiario = ResumenDiario(context, preferenciasNotificacion)
     /** A quién ya le mandaste el aviso hoy (se borra solo al cambiar el día). */
     val avisosEnviados = AvisosEnviados(context)
+
+    /**
+     * Respaldo en la nube de lo demás que se configura en Mi cuenta (mensajes,
+     * enlaces de grupos y reseña, notificaciones, Pico y Placa, tema…). Cada
+     * cambio se sube solo; el SyncWorker baja la copia de la nube al
+     * reinstalar o al iniciar sesión en otro celular.
+     */
+    val preferenciasEnLaNube = PreferenciasEnLaNube(
+        context = context,
+        firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull(),
+        alBajar = {
+            preferenciasMensajes.recargar()
+            preferenciasGrupos.recargar()
+            preferenciasNotificacion.recargar()
+            preferenciasPicoYPlaca.recargar()
+            preferenciasContacto.recargar()
+            preferenciasTema.recargar()
+            preferenciasPerfil.recargar()
+            preferenciasRecorrido.recargar()
+            resumenDiario.reprogramar()
+            recordatorioEvidenciaDiaria.reprogramar()
+        }
+    )
+    private var subidaPreferencias: Job? = null
+
+    init {
+        // Igual que la agenda: varios cambios seguidos, una sola subida.
+        preferenciasEnLaNube.alCambiar = {
+            subidaPreferencias?.cancel()
+            subidaPreferencias = alcanceAgenda.launch {
+                delay(1_500)
+                preferenciasEnLaNube.sincronizar()
+            }
+        }
+    }
 
     /** Publica en Firestore los bloques libres que ve la página de reservas. */
     val disponibilidadRepository = DisponibilidadRepository(
@@ -207,6 +247,12 @@ class AppContainer(context: Context) {
         preferenciasPicoYPlaca = preferenciasPicoYPlaca
     )
     val configuracionRepository = ConfiguracionRepository(
+        firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+    )
+
+    /** Código de invitación y días sin publicidad ganados por referidos. */
+    val referidoRepository = ReferidoRepository(
+        context,
         firestore = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
     )
 

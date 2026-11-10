@@ -157,6 +157,10 @@ private fun SolicitudCard(
                 "Tel: ${solicitud.telefono}",
                 modifier = Modifier.padding(top = 8.dp)
             )
+            if (solicitud.cedula.isNotBlank()) {
+                val expTxt = if (solicitud.fechaExpedicion.isNotBlank()) " · Exp: ${solicitud.fechaExpedicion}" else ""
+                Text("CC: ${solicitud.cedula}$expTxt")
+            }
             if (solicitud.direccion.isNotBlank()) {
                 Text("Dirección: ${solicitud.direccion}")
             }
@@ -168,6 +172,9 @@ private fun SolicitudCard(
                 if (solicitud.categoriaMoto.isNotBlank()) add("🏍 ${solicitud.categoriaMoto}")
             }.joinToString("  ·  ")
             if (cats.isNotEmpty()) Text("Categoría: $cats")
+            if (solicitud.paqueteClases > 0) {
+                Text("Paquete: ${solicitud.paqueteClases} clases")
+            }
             Text(
                 "Modalidad: " + if (solicitud.modalidad == ModalidadAlumno.REFUERZO)
                     "Refuerzo" else "Normal"

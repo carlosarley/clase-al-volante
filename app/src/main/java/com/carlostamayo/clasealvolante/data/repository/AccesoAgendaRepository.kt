@@ -127,12 +127,20 @@ class AccesoAgendaRepository(
         val programadas = clases
             .filter { it.estado == EstadoSesion.PROGRAMADA }
             .sortedBy { it.fechaInicio }
-        val posibles = clasesPosiblesEnSuLugar(programadas, zona)
+        val posibles = horasEnSuDia(programadas, zona)
         val payload = programadas
             .map { sesion ->
                 sesion.aMapaWeb(zona).apply {
                     val id = get("id") as String
-                    posibles[sesion.id]?.let { put("clasesPosibles", it) }
+                    posibles[sesion.id]?.let { horas ->
+                        // `clasesPosibles` es para la web de antes, que solo
+                        // sabía cambiar la cantidad en su misma hora.
+                        get("inicio")?.let { inicio ->
+                            horas.firstOrNull { it["inicio"] == inicio }
+                                ?.let { put("clasesPosibles", it["clases"]!!) }
+                        }
+                        put("horasEnSuDia", horas)
+                    }
                     val cambio = cancelacionPedida[id]
                     when {
                         // Pidió cambiarla: la web muestra a qué hora.
@@ -169,14 +177,14 @@ class AccesoAgendaRepository(
     }
 
     /**
-     * Por clase, a cuántas clases la puede cambiar el alumno sin moverla de
-     * hora (ver [CalculadorDisponibilidad.cantidadesEnSuLugar]). Se cruza con
-     * la agenda de TODOS los alumnos, no solo la de este.
+     * Por clase, a qué horas de su mismo día la puede mover el alumno y con
+     * cuántas clases (ver [CalculadorDisponibilidad.horasEnSuDia]), incluida
+     * su propia hora. Se cruza con la agenda de TODOS los alumnos.
      */
-    private suspend fun clasesPosiblesEnSuLugar(
+    private suspend fun horasEnSuDia(
         clases: List<SesionEntity>,
         zona: ZoneId
-    ): Map<Long, List<Int>> {
+    ): Map<Long, List<Map<String, Any>>> {
         val horario = preferenciasHorario ?: return emptyMap()
         if (clases.isEmpty()) return emptyMap()
         val dia = 86_400_000L
@@ -186,18 +194,24 @@ class AccesoAgendaRepository(
                 clases.last().fechaInicio + dia
             )
         }.getOrElse { return emptyMap() }
+        val noAntesDe = System.currentTimeMillis() +
+            DisponibilidadRepository.ANTICIPACION_MINIMA_HORAS * 3_600_000L
         return clases.associate { sesion ->
-            sesion.id to CalculadorDisponibilidad.cantidadesEnSuLugar(
+            sesion.id to CalculadorDisponibilidad.horasEnSuDia(
                 sesion = sesion,
                 horario = horario.obtenerHorario(),
                 sesiones = agenda,
                 zona = zona,
                 margenMinutos = horario.obtenerMargenMinutos(),
+                noAntesDeMillis = noAntesDe,
                 diasBloqueados = preferenciasDiasBloqueados?.bloqueados().orEmpty(),
                 rangosCongelados = preferenciasDiasBloqueados?.rangosCongelados().orEmpty(),
                 minClasesPorReserva = horario.obtenerMinClasesPorReserva(),
-                pasoInicioMinutos = horario.obtenerPasoInicioMinutos()
-            )
+                pasoInicioMinutos = horario.obtenerPasoInicioMinutos(),
+                porBloques = horario.obtenerPorBloques()
+            ).map { (inicio, cantidades) ->
+                mapOf("inicio" to FranjaHoraria.hhmm(inicio), "clases" to cantidades)
+            }
         }
     }
 

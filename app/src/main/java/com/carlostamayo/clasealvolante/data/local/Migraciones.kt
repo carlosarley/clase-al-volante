@@ -520,6 +520,23 @@ internal object Migraciones {
     }
 
     /**
+     * `alumnos.cedula` y `alumnos.fechaExpedicion`: documento de identidad
+     * y fecha de expedición para los alumnos. Opcionales.
+     */
+    private val MIGRATION_20_21 = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `alumnos` ADD COLUMN `cedula` " +
+                    "TEXT NOT NULL DEFAULT ''"
+            )
+            db.execSQL(
+                "ALTER TABLE `alumnos` ADD COLUMN `fechaExpedicion` " +
+                    "TEXT NOT NULL DEFAULT ''"
+            )
+        }
+    }
+
+    /**
      * Todas las migraciones, en orden. Las pruebas verifican que la cadena
      * no tenga huecos y que llegue a la versión actual: si subes la
      * versión y olvidas la migración, falla la prueba y no el teléfono
@@ -531,6 +548,7 @@ internal object Migraciones {
         MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
         MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
         MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-        MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
+        MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
+        MIGRATION_20_21
     )
 }

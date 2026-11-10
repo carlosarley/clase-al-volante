@@ -85,7 +85,8 @@ class DisponibilidadRepository(
                 rangosCongelados = preferenciasDiasBloqueados.rangosCongelados(),
                 minClasesPorReserva = preferenciasHorario.obtenerMinClasesPorReserva(),
                 minutosPorClase = preferenciasHorario.obtenerMinutosPorClase(),
-                pasoInicioMinutos = preferenciasHorario.obtenerPasoInicioMinutos()
+                pasoInicioMinutos = preferenciasHorario.obtenerPasoInicioMinutos(),
+                porBloques = preferenciasHorario.obtenerPorBloques()
             )
         }.getOrElse {
             Log.w(TAG, "No se pudo calcular la disponibilidad", it)
@@ -142,6 +143,8 @@ class DisponibilidadRepository(
                                 // Las que no dejan huecos muertos (puede
                                 // faltar alguna entre el mínimo y el máximo).
                                 "clases" to it.cantidades,
+                                // Las que caben sin chocar: para mover una clase.
+                                "cabenClases" to it.cabenClases,
                                 "tipo" to it.tipo.name
                             )
                         }

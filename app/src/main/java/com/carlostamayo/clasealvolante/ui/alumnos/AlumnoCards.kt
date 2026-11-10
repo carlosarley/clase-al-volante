@@ -187,6 +187,10 @@ internal fun AlumnoCard(
                 }
             }
             Text("Tel: ${alumno.telefono.ifBlank { "—" }}")
+            if (alumno.cedula.isNotBlank()) {
+                val expTxt = if (alumno.fechaExpedicion.isNotBlank()) " · Exp: ${alumno.fechaExpedicion}" else ""
+                Text("CC: ${alumno.cedula}$expTxt")
+            }
             Text("Dirección: ${alumno.direccion.ifBlank { "—" }}")
             Text("Profesión: ${alumno.profesion.ifBlank { "—" }}")
             val carroTxt = if (alumno.clasesAsignadasCarro > 0)

@@ -102,6 +102,8 @@ internal class DescargaFirebase(
                 telefono = str("telefono", previa?.telefono ?: ""),
                 direccion = str("direccion", previa?.direccion ?: ""),
                 profesion = str("profesion", previa?.profesion ?: ""),
+                cedula = str("cedula", previa?.cedula ?: ""),
+                fechaExpedicion = str("fechaExpedicion", previa?.fechaExpedicion ?: ""),
                 notas = str("notas", previa?.notas ?: ""),
                 clasesPreviasCarro = int("clasesPreviasCarro", previa?.clasesPreviasCarro ?: 0),
                 clasesPreviasMoto = int("clasesPreviasMoto", previa?.clasesPreviasMoto ?: 0),

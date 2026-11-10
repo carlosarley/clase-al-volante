@@ -226,7 +226,7 @@ fun AlumnoDetalleScreen(
                                     } else {
                                         contacto.whatsApp(
                                             telefono = actual.telefono,
-                                            mensaje = mensajes.linkAgenda(url, actual.nombre)
+                                            mensaje = mensajes.linkAgenda(url, actual)
                                         )
                                     }
                                 }

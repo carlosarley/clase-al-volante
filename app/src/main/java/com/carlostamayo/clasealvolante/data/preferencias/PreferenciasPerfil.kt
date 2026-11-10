@@ -67,9 +67,17 @@ class PreferenciasPerfil(context: Context) {
         _foto.value = nueva
     }
 
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        _foto.value = leer()
+    }
+
     private fun leer() = FotoPerfil(
         tipo = runCatching { TipoFotoPerfil.valueOf(prefs.getString(KEY_TIPO, null)!!) }
-            .getOrDefault(TipoFotoPerfil.INICIAL),
+            .getOrDefault(TipoFotoPerfil.INICIAL)
+            // La foto vive solo en el celular donde se tomó: en uno nuevo (o
+            // tras reinstalar) no está y se muestra la inicial.
+            .let { if (it == TipoFotoPerfil.FOTO && !archivoFoto.exists()) TipoFotoPerfil.INICIAL else it },
         avatar = prefs.getString(KEY_AVATAR, null),
         color = prefs.getInt(KEY_COLOR, 0),
         fotoConFondo = prefs.getBoolean(KEY_CON_FONDO, false),

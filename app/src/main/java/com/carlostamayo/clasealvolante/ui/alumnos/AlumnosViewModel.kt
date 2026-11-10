@@ -109,6 +109,8 @@ data class DatosAlumno(
     val telefono: String = "",
     val direccion: String = "",
     val profesion: String = "",
+    val cedula: String = "",
+    val fechaExpedicion: String = "",
     val categoriaCarro: String = "",
     val categoriaMoto: String = "",
     val modalidad: ModalidadAlumno = ModalidadAlumno.NORMAL,
@@ -123,6 +125,14 @@ data class DatosAlumno(
 class AlumnosViewModel(private val repo: AlumnoRepository) : ViewModel() {
     val alumnos: Flow<List<AlumnoEntity>> = repo.observarActivos()
     val terminados: Flow<List<AlumnoEntity>> = repo.observarTerminados()
+
+    /** Fotos de clases de alumnos que terminaron hace más de un mes. */
+    val fotosTerminadosViejos = repo.fotosDeTerminadosViejos()
+
+    /** Borra esas fotos del celular y avisa cuántas fueron por [onListo]. */
+    fun liberarFotosTerminados(soloRespaldadas: Boolean, onListo: (Int) -> Unit) {
+        viewModelScope.launch { onListo(repo.liberarFotosDeTerminados(soloRespaldadas)) }
+    }
     fun clasesPorTipo(alumnoId: Long): Flow<com.carlostamayo.clasealvolante.data.repository.ConteoClases> =
         repo.clasesPorTipo(alumnoId)
 
@@ -132,6 +142,7 @@ class AlumnosViewModel(private val repo: AlumnoRepository) : ViewModel() {
                 AlumnoEntity(
                     nombre = datos.nombre, telefono = datos.telefono,
                     direccion = datos.direccion, profesion = datos.profesion,
+                    cedula = datos.cedula, fechaExpedicion = datos.fechaExpedicion,
                     categoriaCarro = datos.categoriaCarro,
                     categoriaMoto = datos.categoriaMoto,
                     modalidad = datos.modalidad,
@@ -152,6 +163,7 @@ class AlumnosViewModel(private val repo: AlumnoRepository) : ViewModel() {
                 actual.copy(
                     nombre = datos.nombre, telefono = datos.telefono,
                     direccion = datos.direccion, profesion = datos.profesion,
+                    cedula = datos.cedula, fechaExpedicion = datos.fechaExpedicion,
                     categoriaCarro = datos.categoriaCarro,
                     categoriaMoto = datos.categoriaMoto,
                     modalidad = datos.modalidad,

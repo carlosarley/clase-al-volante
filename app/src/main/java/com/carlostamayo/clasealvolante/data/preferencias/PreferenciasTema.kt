@@ -20,6 +20,11 @@ class PreferenciasTema(context: Context) {
     )
     val oscuro: StateFlow<Boolean?> = _oscuro
 
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        _oscuro.value = if (prefs.contains(KEY_OSCURO)) prefs.getBoolean(KEY_OSCURO, false) else null
+    }
+
     fun elegir(oscuro: Boolean) {
         prefs.edit { putBoolean(KEY_OSCURO, oscuro) }
         _oscuro.value = oscuro

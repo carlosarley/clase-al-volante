@@ -43,6 +43,10 @@ class PreferenciasHorario(context: Context) {
     /** Mínimo de clases seguidas que un alumno puede apartar desde la web. */
     val minClasesPorReserva: StateFlow<Int> = _minClases
 
+    private val _porBloques = MutableStateFlow(prefs.getBoolean(KEY_POR_BLOQUES, false))
+    /** Ofrecer bloques de la reserva mínima (7:00–8:30, 8:30–10:00…) en la web. */
+    val porBloques: StateFlow<Boolean> = _porBloques
+
     private val _modoPorTipo = MutableStateFlow(leerModos())
     val modoPorTipo: StateFlow<Map<TipoVehiculo, ModoOferta>> = _modoPorTipo
 
@@ -102,7 +106,8 @@ class PreferenciasHorario(context: Context) {
         modos: Map<TipoVehiculo, ModoOferta>,
         marca: Long,
         pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
-        minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
+        minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
+        porBloques: Boolean = false
     ) {
         val minimoLimpio = LimitesReserva.minClasesValido(minClasesPorReserva)
         val pasoLimpio = HorarioSemanal.pasoInicioValido(pasoInicioMinutos)
@@ -118,6 +123,7 @@ class PreferenciasHorario(context: Context) {
             putInt(KEY_MINUTOS_POR_CLASE, minutosLimpio)
             putInt(KEY_PASO_INICIO, pasoLimpio)
             putInt(KEY_MIN_CLASES, minimoLimpio)
+            putBoolean(KEY_POR_BLOQUES, porBloques)
             todosLosModos.forEach { (tipo, modo) -> putString(claveModo(tipo), modo.name) }
             putLong(KEY_MARCA, marca)
         }.apply()
@@ -126,7 +132,16 @@ class PreferenciasHorario(context: Context) {
         _minutosPorClase.value = minutosLimpio
         _pasoInicio.value = pasoLimpio
         _minClases.value = minimoLimpio
+        _porBloques.value = porBloques
         _modoPorTipo.value = todosLosModos
+    }
+
+    fun obtenerPorBloques(): Boolean = _porBloques.value
+
+    fun guardarPorBloques(activo: Boolean) {
+        prefs.edit().putBoolean(KEY_POR_BLOQUES, activo).apply()
+        _porBloques.value = activo
+        marcarCambio()
     }
 
     fun obtenerPasoInicioMinutos(): Int = _pasoInicio.value
@@ -230,10 +245,12 @@ class PreferenciasHorario(context: Context) {
         private const val KEY_MINUTOS_POR_CLASE = "minutos_por_clase"
         private const val KEY_PASO_INICIO = "paso_inicio_minutos"
         private const val KEY_MIN_CLASES = "min_clases_por_reserva"
+        private const val KEY_POR_BLOQUES = "agenda_por_bloques"
         private const val KEY_MARCA = "agenda_actualizada_en"
         private const val KEY_DUENO = "agenda_dueno"
         private val TODAS_LAS_CLAVES = listOf(
             KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE, KEY_PASO_INICIO, KEY_MIN_CLASES,
+            KEY_POR_BLOQUES,
             "modo_oferta_${TipoVehiculo.CARRO.name}", "modo_oferta_${TipoVehiculo.MOTO.name}"
         )
 

@@ -136,6 +136,20 @@ class PreferenciasNotificacion(context: Context) {
         _evidenciaMinuto.value = m
     }
 
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        _minutosAntes.value = leerMinutos()
+        _evidenciaHora.value = leerHoraEvidencia()
+        _evidenciaMinuto.value = leerMinutoEvidencia()
+        _minutosAvisoAlumno.value = leerMinutosAvisoAlumno()
+        _minutosListoAntes.value = leerMinutosListoAntes()
+        _plantillaAviso.value = leerPlantillaAviso()
+        _resumenHora.value = leerResumenHora()
+        _resumenMinuto.value = leerResumenMinuto()
+        _resumenActivo.value = prefs.getBoolean(KEY_RESUMEN_ACTIVO, true)
+        _avisoActivo.value = prefs.getBoolean(KEY_AVISO_ACTIVO, true)
+    }
+
     private fun leerMinutos(): Int =
         prefs.getInt(KEY_MINUTOS, DEFAULT_MINUTOS).coerceIn(MIN_MINUTOS, MAX_MINUTOS)
 

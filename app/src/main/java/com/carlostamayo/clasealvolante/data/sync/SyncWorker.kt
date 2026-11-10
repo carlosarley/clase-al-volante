@@ -232,6 +232,11 @@ class SyncWorker(
             // republica en el paso 5 con lo que quede.
             container.agendaEnLaNube.sincronizar()
 
+            // -------- PASO 3c: mensajes, enlaces y demás preferencias --------
+            // Mismo criterio: en un celular nuevo baja lo de la nube; si no,
+            // sube lo que haya cambiado aquí.
+            container.preferenciasEnLaNube.sincronizar()
+
             // -------- PASO 4: descargar fotos faltantes desde Drive --------
             if (driveOk) {
                 descargarFotosFaltantes(applicationContext, drive, db)
@@ -289,7 +294,13 @@ class SyncWorker(
         drive: DriveSync,
         db: com.carlostamayo.clasealvolante.data.local.AppDatabase
     ) {
+        // Las de alumnos que terminaron hace más de un mes se borraron a
+        // propósito para liberar espacio: su copia vive solo en Drive.
+        val terminadosViejos = db.alumnoDao().idsTerminadosAntes(
+            com.carlostamayo.clasealvolante.data.repository.AlumnoRepository.limiteFotosTerminados()
+        ).toSet()
         db.sesionDao().conDriveFile().forEach { s ->
+            if (s.alumnoId in terminadosViejos) return@forEach
             val driveId = s.fotoEvidenciaDriveId ?: return@forEach
             val tieneLocal = s.fotoEvidenciaPath?.let { File(it).exists() } == true
             if (tieneLocal) return@forEach

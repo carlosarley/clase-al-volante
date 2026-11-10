@@ -144,6 +144,19 @@ interface SesionDao {
     )
     suspend fun pendientesDeDrive(): List<SesionEntity>
 
+    /**
+     * Clases con foto de evidencia todavía en el celular de alumnos que
+     * terminaron antes de [limite] (epoch millis).
+     */
+    @Query(
+        """
+        SELECT s.* FROM sesiones s INNER JOIN alumnos a ON a.id = s.alumnoId
+        WHERE s.fotoEvidenciaPath IS NOT NULL
+          AND a.terminado = 1 AND a.terminadoAt IS NOT NULL AND a.terminadoAt < :limite
+        """
+    )
+    fun observarFotosDeTerminadosAntes(limite: Long): Flow<List<SesionEntity>>
+
     /** Sesiones del alumno que tienen foto de evidencia local. */
     @Query("SELECT * FROM sesiones WHERE alumnoId = :alumnoId AND fotoEvidenciaPath IS NOT NULL")
     suspend fun conFotoDeAlumno(alumnoId: Long): List<SesionEntity>

@@ -28,7 +28,9 @@ data class AgendaGuardada(
     /** [HorarioSemanal.OPCIONES_PASO_INICIO]. Las copias de antes no lo traen. */
     val pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
     /** [LimitesReserva.OPCIONES_MIN_CLASES]. Las copias de antes no lo traen. */
-    val minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA
+    val minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
+    /** Agenda por bloques ([BloquesAgenda]). Las copias de antes no lo traen. */
+    val porBloques: Boolean = false
 ) {
     fun aMapa(): Map<String, Any> = mapOf(
         CAMPO_VERSION to VERSION,
@@ -40,7 +42,8 @@ data class AgendaGuardada(
         CAMPO_ACTUALIZADO to actualizadoEn,
         CAMPO_HORAS to horasCongeladas,
         CAMPO_PASO to pasoInicioMinutos,
-        CAMPO_MIN_CLASES to minClasesPorReserva
+        CAMPO_MIN_CLASES to minClasesPorReserva,
+        CAMPO_POR_BLOQUES to porBloques
     )
 
     companion object {
@@ -57,6 +60,7 @@ data class AgendaGuardada(
         private const val CAMPO_HORAS = "horasCongeladas"
         private const val CAMPO_PASO = "pasoInicioMinutos"
         private const val CAMPO_MIN_CLASES = "minClasesPorReserva"
+        private const val CAMPO_POR_BLOQUES = "porBloques"
 
         /**
          * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
@@ -86,7 +90,8 @@ data class AgendaGuardada(
                 minClasesPorReserva = LimitesReserva.minClasesValido(
                     (mapa[CAMPO_MIN_CLASES] as? Number)?.toInt()
                         ?: LimitesReserva.MIN_CLASES_POR_RESERVA
-                )
+                ),
+                porBloques = mapa[CAMPO_POR_BLOQUES] as? Boolean ?: false
             )
         }
     }

@@ -70,7 +70,9 @@ import java.util.Locale
 @Composable
 internal fun PestanaCalendario(
     slots: List<SlotDisponible>,
-    calculando: Boolean
+    calculando: Boolean,
+    /** > 0 si la agenda va por bloques: cada slot se muestra como bloque. */
+    bloqueMinutos: Int = 0
 ) {
     val hoy = remember { LocalDate.now() }
     var mes by remember { mutableStateOf(YearMonth.from(hoy)) }
@@ -154,7 +156,7 @@ internal fun PestanaCalendario(
                 )
             }
             items(delTipo, key = { "${tipo.name}-${it.inicio}" }) { slot ->
-                SlotCard(slot)
+                SlotCard(slot, bloqueMinutos)
             }
         }
 
@@ -163,7 +165,7 @@ internal fun PestanaCalendario(
 }
 
 @Composable
-internal fun SlotCard(slot: SlotDisponible) {
+internal fun SlotCard(slot: SlotDisponible, bloqueMinutos: Int = 0) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -176,7 +178,11 @@ internal fun SlotCard(slot: SlotDisponible) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    hora12(slot.inicio),
+                    if (bloqueMinutos > 0) {
+                        rangoHoras(slot.inicio, slot.inicio.plusMinutes(bloqueMinutos.toLong()))
+                    } else {
+                        hora12(slot.inicio)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -186,13 +192,24 @@ internal fun SlotCard(slot: SlotDisponible) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                "hasta ${hora12(slot.finMaximo)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // En bloques el rango ya está en el título.
+            if (bloqueMinutos == 0) {
+                Text(
+                    "hasta ${hora12(slot.finMaximo)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
+}
+
+/** "7:00 – 8:30 a. m." o, si cruza el mediodía, "11:30 a. m. – 1:00 p. m.". */
+internal fun rangoHoras(inicio: LocalTime, fin: LocalTime): String {
+    val desde = hora12(inicio)
+    val hasta = hora12(fin)
+    val mismaMitad = (inicio.hour < 12) == (fin.hour < 12)
+    return if (mismaMitad) "${desde.substringBefore(" ")} – $hasta" else "$desde – $hasta"
 }
 
 /**

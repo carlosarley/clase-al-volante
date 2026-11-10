@@ -77,6 +77,8 @@ class FirebaseSync(
             "telefono" to alumno.telefono,
             "direccion" to alumno.direccion,
             "profesion" to alumno.profesion,
+            "cedula" to alumno.cedula,
+            "fechaExpedicion" to alumno.fechaExpedicion,
             "notas" to alumno.notas,
             "clasesPreviasCarro" to alumno.clasesPreviasCarro,
             "clasesPreviasMoto" to alumno.clasesPreviasMoto,
@@ -291,7 +293,10 @@ class FirebaseSync(
             "registros_fotos", "cotizaciones", "clases_teoria",
             // Lo que mandan los alumnos desde la web (nombres, teléfonos).
             "alumnos_pendientes", "solicitudes_clase", "cancelaciones_clase",
-            "configuraciones", "configuraciones_publicas", "disponibilidad_publica"
+            "configuraciones", "configuraciones_publicas", "disponibilidad_publica",
+            // Tu código de invitación. Los `referidos` se quedan: van por el
+            // correo cifrado y así borrar y volver a entrar no cuenta doble.
+            "codigos_referido"
         )
         colecciones.forEach { col ->
             runCatching {

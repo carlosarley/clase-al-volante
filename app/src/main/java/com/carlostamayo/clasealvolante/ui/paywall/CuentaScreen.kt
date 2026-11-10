@@ -47,6 +47,8 @@ import com.carlostamayo.clasealvolante.data.billing.LicenseState
 import com.carlostamayo.clasealvolante.data.local.entity.TipoVehiculo
 import com.carlostamayo.clasealvolante.ui.perfil.EditorFotoPerfil
 import com.carlostamayo.clasealvolante.data.repository.ConfiguracionRepository
+import com.carlostamayo.clasealvolante.domain.cuenta.PaquetesClases
+import com.carlostamayo.clasealvolante.domain.cuenta.Referidos
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import kotlinx.coroutines.launch
@@ -111,6 +113,8 @@ fun CuentaScreen(
             when (abierta) {
                 null -> {
                     val estado by container.billingManager.estado.collectAsState()
+                    val pausadaHasta by com.carlostamayo.clasealvolante.ui.ads.PublicidadPausada
+                        .hastaMillis.collectAsState()
                     val vehiculos by container.vehiculoRepository.observarVehiculos()
                         .collectAsState(initial = emptyList())
                     val usuario = container.authRepository.usuarioActual()
@@ -132,8 +136,9 @@ fun CuentaScreen(
                         onCerrarSesion = { scope.launch { container.authRepository.logout() } },
                         nombre = usuario?.displayName,
                         correo = usuario?.email ?: "Mi cuenta",
-                        estadoLicencia = resumenLicencia(estado),
-                        sinPublicidad = LicenciaVitalicia.tiene() || estado is LicenseState.Activa,
+                        estadoLicencia = resumenLicencia(estado, pausadaHasta),
+                        sinPublicidad = LicenciaVitalicia.tiene() || estado is LicenseState.Activa ||
+                            pausadaHasta > System.currentTimeMillis(),
                         carros = vehiculos.count { it.tipo == TipoVehiculo.CARRO },
                         motos = vehiculos.count { it.tipo == TipoVehiculo.MOTO },
                         onAbrir = { abierta = it },
@@ -151,19 +156,40 @@ fun CuentaScreen(
                 }
                 AjusteCuenta.CLASES -> SeccionClases(container, onIrAHorario, onIrAPicoYPlaca)
                 AjusteCuenta.RECORDATORIOS -> SeccionRecordatorios(container)
-                AjusteCuenta.MENSAJES -> SeccionMensajes(container, mensajeInvitacion)
-                AjusteCuenta.FORMULARIO -> SeccionTextoEditable(
-                    titulo = "Términos del formulario",
-                    descripcion = "Texto que ven tus alumnos al inscribirse desde el enlace " +
-                        "público. Cada línea es un punto en la lista.",
-                    etiqueta = "Términos y condiciones",
-                    textoGuardado = terminos,
-                    textoPorDefecto = ConfiguracionRepository.TERMINOS_POR_DEFECTO,
-                    lineasMinimas = 4,
-                    avisoVacio = "El texto no puede estar vacío.",
-                    avisoGuardado = "Términos guardados.",
-                    guardar = configuracion::guardarTerminos
-                )
+                AjusteCuenta.MENSAJES -> {
+                    SeccionGrupos(container.preferenciasGrupos)
+                    SeccionMensajes(container, mensajeInvitacion)
+                }
+                AjusteCuenta.FORMULARIO -> {
+                    SeccionTextoEditable(
+                        titulo = "Términos del formulario",
+                        descripcion = "Texto que ven tus alumnos al inscribirse desde el enlace " +
+                            "público. Cada línea es un punto en la lista.",
+                        etiqueta = "Términos y condiciones",
+                        textoGuardado = terminos,
+                        textoPorDefecto = ConfiguracionRepository.TERMINOS_POR_DEFECTO,
+                        lineasMinimas = 4,
+                        avisoVacio = "El texto no puede estar vacío.",
+                        avisoGuardado = "Términos guardados.",
+                        guardar = configuracion::guardarTerminos
+                    )
+                    val paquetes by remember { configuracion.observarPaquetes() }
+                        .collectAsState(initial = PaquetesClases.POR_DEFECTO)
+                    SeccionPaquetes(paquetes, configuracion::guardarPaquetes)
+                }
+                AjusteCuenta.REFERIDOS -> {
+                    val referidos = container.referidoRepository
+                    val estadoReferidos by referidos.estado.collectAsState()
+                    val context = LocalContext.current
+                    LaunchedEffect(Unit) { referidos.sincronizar() }
+                    SeccionReferidos(
+                        estado = estadoReferidos,
+                        onCompartir = { compartirCodigo(context, it) },
+                        onCopiar = { copiarCodigo(context, it) },
+                        onReintentar = { scope.launch { referidos.sincronizar() } },
+                        usarCodigo = referidos::usarCodigo
+                    )
+                }
                 AjusteCuenta.CONTACTO -> SeccionContacto(container.preferenciasContacto)
                 AjusteCuenta.RESPALDO -> SeccionRespaldo()
             }
@@ -307,9 +333,13 @@ private fun SeccionEliminarCuenta(container: AppContainer) {
 }
 
 /** Una línea para el menú: si la app tiene publicidad o no. */
-private fun resumenLicencia(estado: LicenseState): String = when {
+private fun resumenLicencia(estado: LicenseState, pausadaHasta: Long): String = when {
     LicenciaVitalicia.tiene() -> "Licencia vitalicia · sin publicidad"
     estado is LicenseState.Activa -> "Licencia activa · sin publicidad"
+    estado is LicenseState.Inactiva && pausadaHasta > System.currentTimeMillis() ->
+        "Sin publicidad hasta el " + java.text.SimpleDateFormat(
+            "d 'de' MMMM, h:mm a", java.util.Locale("es", "CO")
+        ).format(java.util.Date(pausadaHasta))
     estado is LicenseState.Inactiva -> "Con publicidad · toca para quitarla"
     estado is LicenseState.Cargando -> "Consultando licencia…"
     else -> "Licencia, sesión y eliminar cuenta"
@@ -330,6 +360,21 @@ private fun textoEstado(estado: LicenseState): String = when (estado) {
         }
     }
     is LicenseState.ErrorConexion -> "Sin conexión con Play: ${estado.mensaje}"
+}
+
+private fun compartirCodigo(context: android.content.Context, codigo: String) {
+    val texto = Referidos.mensajeCompartir(context.packageName, codigo)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, texto)
+    }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Compartir la app")) }
+}
+
+private fun copiarCodigo(context: android.content.Context, codigo: String) {
+    val portapapeles = context.getSystemService(android.content.ClipboardManager::class.java)
+    portapapeles?.setPrimaryClip(android.content.ClipData.newPlainText("Código", codigo))
+    android.widget.Toast.makeText(context, "Código copiado", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 private fun abrirGestionPlay(context: android.content.Context) {

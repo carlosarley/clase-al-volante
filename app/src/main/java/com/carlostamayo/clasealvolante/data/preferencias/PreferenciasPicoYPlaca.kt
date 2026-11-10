@@ -55,6 +55,13 @@ class PreferenciasPicoYPlaca(context: Context) {
         aplicar()
     }
 
+    /** Vuelve a leer lo guardado (después de bajar el respaldo de la nube). */
+    fun recargar() {
+        _regla.value = leer()
+        _activo.value = prefs.getBoolean(KEY_ACTIVO, true)
+        aplicar()
+    }
+
     /**
      * Instala la regla en el validador. Se llama al arrancar la app y después
      * de cada cambio; si el Pico y Placa está apagado se instala un mapa vacío

@@ -7,6 +7,12 @@ import androidx.compose.ui.unit.dp
 import com.carlostamayo.clasealvolante.data.preferencias.FotoPerfil
 import com.carlostamayo.clasealvolante.data.preferencias.TipoFotoPerfil
 import com.carlostamayo.clasealvolante.ui.paywall.InicioCuenta
+import com.carlostamayo.clasealvolante.ui.paywall.SeccionPaquetes
+import com.carlostamayo.clasealvolante.ui.paywall.SeccionReferidos
+import com.carlostamayo.clasealvolante.data.repository.EstadoReferidos
+import com.carlostamayo.clasealvolante.data.repository.ResultadoCodigo
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import com.carlostamayo.clasealvolante.ui.perfil.ContenidoEditorFoto
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +66,33 @@ class CuentaCapturasTest {
                 motos = 1,
                 onAbrir = {}, onIrAVehiculos = {}, onIrAComoUsar = {}, onVerBienvenida = {}
             )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w340dp-h1100dp-xxhdpi")
+    fun referidos() = capturar("cuenta_referidos") {
+        val dia = 24L * 60 * 60 * 1000
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SeccionReferidos(
+                estado = EstadoReferidos(
+                    codigo = "CARLOS",
+                    amigos = 3,
+                    sinPublicidadHasta = 10 * dia,
+                    puedeUsarCodigo = true
+                ),
+                onCompartir = {}, onCopiar = {}, onReintentar = {},
+                usarCodigo = { ResultadoCodigo.LISTO },
+                ahora = 0L
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w340dp-h700dp-xxhdpi")
+    fun paquetes() = capturar("cuenta_paquetes") {
+        Box(Modifier.padding(16.dp)) {
+            SeccionPaquetes(guardados = listOf(6, 12, 20), guardar = { true })
         }
     }
 }

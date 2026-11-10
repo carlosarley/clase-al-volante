@@ -188,6 +188,8 @@ internal fun VisorMedios(
  * Mientras esté a 1x, los gestos no se consumen para que el HorizontalPager
  * pueda detectar el deslizamiento horizontal y cambiar de medio.
  */
+// Ocultar los botones de siguiente/anterior del PlayerView es API inestable de Media3.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun PaginaVideo(
     path: String,

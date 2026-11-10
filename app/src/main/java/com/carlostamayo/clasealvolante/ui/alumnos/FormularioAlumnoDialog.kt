@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -116,6 +118,8 @@ internal fun FormularioAlumnoDialog(
     var telefono by remember { mutableStateOf(inicial?.telefono.orEmpty()) }
     var direccion by remember { mutableStateOf(inicial?.direccion.orEmpty()) }
     var profesion by remember { mutableStateOf(inicial?.profesion.orEmpty()) }
+    var cedula by remember { mutableStateOf(inicial?.cedula.orEmpty()) }
+    var fechaExpedicion by remember { mutableStateOf(inicial?.fechaExpedicion.orEmpty()) }
     var categoriaCarro by remember { mutableStateOf(inicial?.categoriaCarro.orEmpty()) }
     var categoriaMoto by remember { mutableStateOf(inicial?.categoriaMoto.orEmpty()) }
     var modalidad by remember {
@@ -160,6 +164,8 @@ internal fun FormularioAlumnoDialog(
                             telefono = telefono.trim(),
                             direccion = DireccionColombia.normalizar(direccion),
                             profesion = profesion.trim(),
+                            cedula = cedula.trim(),
+                            fechaExpedicion = fechaExpedicion.trim(),
                             categoriaCarro = categoriaCarro.trim().uppercase(),
                             categoriaMoto = categoriaMoto.trim().uppercase(),
                             modalidad = modalidad,
@@ -264,6 +270,26 @@ internal fun FormularioAlumnoDialog(
                 label = { Text("Profesión u ocupación") },
                 leadingIcon = { Icon(Icons.Rounded.Work, contentDescription = null) },
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = cedula,
+                onValueChange = { cedula = it },
+                label = { Text("Cédula de ciudadanía") },
+                leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = fechaExpedicion,
+                onValueChange = { fechaExpedicion = it },
+                label = { Text("Fecha de expedición") },
+                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
+                singleLine = true,
+                placeholder = { Text("AAAA-MM-DD") },
                 modifier = Modifier.fillMaxWidth()
             )
         }

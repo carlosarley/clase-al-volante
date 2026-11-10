@@ -82,6 +82,25 @@ object AccionesContacto {
     }
 
     /**
+     * Abre WhatsApp en "Enviar a…" con [mensaje] escrito, para elegir un grupo
+     * (o varios chats). Sin [paquete] deja que el sistema ofrezca las apps.
+     */
+    fun compartirEnWhatsApp(context: Context, mensaje: String, paquete: String? = null) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, mensaje)
+            if (paquete != null) setPackage(paquete)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val lanzar = if (paquete == null) {
+            Intent.createChooser(intent, "Enviar con").apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+        } else intent
+        runCatching { context.startActivity(lanzar) }.onFailure {
+            Toast.makeText(context, "No se pudo abrir WhatsApp", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
      * Devuelve el número listo para `wa.me/<numero>`, asumiendo Colombia por
      * defecto. Reglas:
      *  - Si trae `+`, se respeta el código de país que ya tenga.

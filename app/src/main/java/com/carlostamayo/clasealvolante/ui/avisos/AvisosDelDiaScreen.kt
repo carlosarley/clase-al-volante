@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -152,7 +154,9 @@ fun AvisosDelDiaScreen(
     sesionRepo: SesionRepository,
     preferencias: PreferenciasNotificacion,
     enviados: AvisosEnviados,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    onAvisarHorarioLibre: () -> Unit = {},
+    onInvitarGrupos: () -> Unit = {}
 ) {
     val vm: AvisosDelDiaViewModel = viewModel(
         factory = AvisosDelDiaViewModel.factory(sesionRepo, preferencias, enviados)
@@ -226,6 +230,9 @@ fun AvisosDelDiaScreen(
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(20.dp))
+                BotonHorarioLibre(onAvisarHorarioLibre)
+                BotonInvitarGrupos(onInvitarGrupos)
             }
             return@PantallaConCabecera
         }
@@ -272,6 +279,9 @@ fun AvisosDelDiaScreen(
                 }
             }
 
+            item { BotonHorarioLibre(onAvisarHorarioLibre) }
+            item { BotonInvitarGrupos(onInvitarGrupos) }
+
             items(avisos, key = { it.sesionId }) { aviso ->
                 AvisoCard(
                     aviso = aviso,
@@ -282,6 +292,28 @@ fun AvisosDelDiaScreen(
 
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+/** Entrada a "Horario libre": avisar a los alumnos de carro o moto que se liberó un rato. */
+@Composable
+private fun BotonHorarioLibre(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+    ) {
+        Icon(Icons.Rounded.Campaign, contentDescription = null)
+        Text("  Me quedó un horario libre")
+    }
+}
+
+/** Invitación de una sola vez a los grupos de WhatsApp. */
+@Composable
+private fun BotonInvitarGrupos(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Rounded.Groups, contentDescription = null)
+        Text("  Invitar a mis grupos de WhatsApp")
     }
 }
 
