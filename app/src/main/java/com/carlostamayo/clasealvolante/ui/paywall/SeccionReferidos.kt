@@ -130,7 +130,7 @@ private fun UsarCodigo(usarCodigo: suspend (String) -> ResultadoCodigo) {
     var aviso by remember { mutableStateOf<String?>(null) }
     TarjetaSeccion(
         titulo = "¿Te invitó otro instructor?",
-        descripcion = "Escribe su código y quien te invitó gana${Referidos.DIAS_POR_REFERIDO} días sin publicidad."
+        descripcion = "Escribe su código y quien te invitó gana ${Referidos.DIAS_POR_REFERIDO} días sin publicidad."
     ) {
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
