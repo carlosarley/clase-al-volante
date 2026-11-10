@@ -101,6 +101,14 @@ internal fun SeccionMensajes(container: AppContainer, textoInvitacion: String) {
         }
         SeparadorSeccion()
         EditorLocal(
+            mensajes, TipoMensaje.CONFIRMACION,
+            titulo = "Clase programada",
+            descripcion = "Se abre en WhatsApp después de agendar una clase a mano " +
+                "en el calendario, para avisarle al alumno.",
+            comodines = "{alumno}, {dia}, {hora}, {duracion} y {vehiculo}"
+        )
+        SeparadorSeccion()
+        EditorLocal(
             mensajes, TipoMensaje.CANCELACION,
             titulo = "Clase cancelada",
             descripcion = "Se abre en WhatsApp después de cancelar una clase, desde el " +

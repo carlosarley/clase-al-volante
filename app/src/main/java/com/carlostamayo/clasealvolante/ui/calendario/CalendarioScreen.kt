@@ -123,6 +123,8 @@ fun CalendarioScreen(
     )
     val contacto = rememberContactoLauncher(prefsContacto, ciudad)
     val sesiones by vm.sesiones.collectAsState(initial = emptyList())
+    // Para avisarle al alumno apenas se le agenda una clase.
+    val alumnos by vm.alumnos.collectAsState(initial = emptyList())
 
     var mesActual by remember { mutableStateOf(YearMonth.now()) }
     var diaSel by remember { mutableStateOf(LocalDate.now()) }
@@ -310,7 +312,18 @@ fun CalendarioScreen(
         AgendarOEditarDialog(
             vm = vm,
             sesionInicial = null,
-            onConfirmar = { vm.agendar(it); mostrarFormulario = false },
+            onConfirmar = { nueva ->
+                vm.agendar(nueva)
+                mostrarFormulario = false
+                // Deja escrito en WhatsApp el aviso de que quedó programada.
+                alumnos.firstOrNull { it.id == nueva.alumnoId }
+                    ?.takeIf { it.telefono.isNotBlank() }
+                    ?.let { alumno ->
+                        mensajes.confirmacion(alumno.nombre, nueva)?.let {
+                            contacto.whatsApp(alumno.telefono, it)
+                        }
+                    }
+            },
             onCancelar = { mostrarFormulario = false },
             fechaSugerida = fechaSugerida
         )

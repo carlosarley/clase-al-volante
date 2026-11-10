@@ -27,6 +27,9 @@ enum class TipoMensaje(val clave: String) {
     /** Confirmación al alumno de que su clase quedó cancelada. */
     CANCELACION("cancelacion"),
 
+    /** Aviso al alumno de que su clase quedó programada (al agendarla a mano). */
+    CONFIRMACION("confirmacion"),
+
     /**
      * Invitación a inscribirse. Su texto vive en la nube
      * (`ConfiguracionRepository`); aquí solo se guarda si está activo.
@@ -113,6 +116,19 @@ class PreferenciasMensajes(
         if (!estaActivo(TipoMensaje.RECORDATORIO)) return ""
         return rellenar(
             plantilla(TipoMensaje.RECORDATORIO).value,
+            "{alumno}" to primerNombre(nombreAlumno),
+            "{dia}" to FORMATO_DIA.format(Date(s.fechaInicio)),
+            "{hora}" to FORMATO_HORA.format(Date(s.fechaInicio)),
+            "{duracion}" to s.duracionMinutos.toString(),
+            "{vehiculo}" to if (s.tipoClase == TipoVehiculo.MOTO) "🏍" else "🚗"
+        )
+    }
+
+    /** Aviso de que la clase quedó programada, o null si está apagado. */
+    fun confirmacion(nombreAlumno: String, s: SesionEntity): String? {
+        if (!estaActivo(TipoMensaje.CONFIRMACION)) return null
+        return rellenar(
+            plantilla(TipoMensaje.CONFIRMACION).value,
             "{alumno}" to primerNombre(nombreAlumno),
             "{dia}" to FORMATO_DIA.format(Date(s.fechaInicio)),
             "{hora}" to FORMATO_HORA.format(Date(s.fechaInicio)),
@@ -208,6 +224,10 @@ class PreferenciasMensajes(
         const val CANCELACION_POR_DEFECTO =
             "Hola {alumno} 👋 Tu clase del {dia} a las {hora} quedó cancelada."
 
+        const val CONFIRMACION_POR_DEFECTO =
+            "Hola {alumno} 👋 Tu clase de conducción {vehiculo} quedó programada para " +
+                "el {dia} a las {hora} ({duracion} min). ¡Nos vemos!"
+
         /** Texto por defecto de versiones anteriores, sin día ni hora. */
         private const val CANCELACION_VIEJA = "Tu clase quedó cancelada."
 
@@ -216,6 +236,7 @@ class PreferenciasMensajes(
             TipoMensaje.LINK_AGENDA -> LINK_AGENDA_POR_DEFECTO
             TipoMensaje.RESENA -> RESENA_POR_DEFECTO
             TipoMensaje.CANCELACION -> CANCELACION_POR_DEFECTO
+            TipoMensaje.CONFIRMACION -> CONFIRMACION_POR_DEFECTO
             // El texto de la invitación lo pone ConfiguracionRepository.
             TipoMensaje.INVITACION -> ""
         }
