@@ -684,11 +684,26 @@ function cantidadesDeCambio(clase, posibles) {
 }
 
 /**
+ * Para mover una clase solo frena un choque, no un hueco muerto: todas las
+ * cantidades que caben desde el slot (`cabenClases`; con la app de antes,
+ * las que no dejan hueco).
+ */
+function cantidadesQueCaben(slot) {
+  const min = config.minClasesPorReserva;
+  if (!Number.isInteger(slot.cabenClases)) {
+    return Array.isArray(slot.clases) ? slot.clases : opcionesDeSlot(slot);
+  }
+  const tope = Math.min(slot.cabenClases, config.maxClasesPorDia);
+  return Array.from({ length: Math.max(0, tope - min + 1) }, (_, i) => min + i);
+}
+
+/**
  * Horarios a los que se puede cambiar la clase, por día:
  * `[{ fecha, horas: [{ inicio, clases: [2, 3, 4] }] }]`.
  *
- * Su misma hora entra si la app publicó a cuántas clases se puede alargar o
- * acortar ahí (`clasesPosibles`), sin contar la cantidad que ya tiene. Las
+ * Su mismo día sale de lo que la app publicó por clase (`horasEnSuDia`, o
+ * `clasesPosibles` con la app de antes): en su misma hora sin contar la
+ * cantidad que ya tiene. Las
  * demás salen de lo que el instructor publicó, así que ya vienen cruzadas
  * con su horario, su agenda, los huecos y el Pico y Placa.
  */
@@ -705,7 +720,19 @@ function opcionesDeCambio(clase) {
     porDia.set(fecha, horas);
   };
 
-  if (Array.isArray(clase.clasesPosibles)) {
+  // Las horas de su mismo día, contando como libre el rato de su propia
+  // clase: con 4 clases a las 2:30 puede pedir 2 a las 3:30.
+  if (Array.isArray(clase.horasEnSuDia)) {
+    for (const h of clase.horasEnSuDia) {
+      if (!h || typeof h.inicio !== "string" || !Array.isArray(h.clases)) continue;
+      const mismaHora = h.inicio === clase.inicio;
+      agregar(
+        clase.fecha,
+        h.inicio,
+        cantidadesDeCambio(clase, h.clases).filter((c) => !mismaHora || c !== n)
+      );
+    }
+  } else if (Array.isArray(clase.clasesPosibles)) {
     agregar(
       clase.fecha,
       clase.inicio,
@@ -720,7 +747,7 @@ function opcionesDeCambio(clase) {
       // Si el instructor cambió la duración después, solo se mueve tal cual
       // y donde quepa completa.
       const clases = mismaDuracion
-        ? cantidadesDeCambio(clase, Array.isArray(s.clases) ? s.clases : opcionesDeSlot(s))
+        ? cantidadesDeCambio(clase, cantidadesQueCaben(s))
         : ((Number(s.maxClases) || config.minClasesPorReserva) *
             config.minutosPorClase >= n * minutos ? [n] : []);
       agregar(dia.fecha, s.inicio, clases);
