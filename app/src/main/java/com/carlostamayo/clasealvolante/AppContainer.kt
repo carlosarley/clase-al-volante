@@ -37,11 +37,8 @@ import com.carlostamayo.clasealvolante.data.repository.ReservaRepository
 import com.carlostamayo.clasealvolante.data.repository.SesionRepository
 import com.carlostamayo.clasealvolante.data.repository.SolicitudRepository
 import com.carlostamayo.clasealvolante.data.repository.VehiculoRepository
-import android.content.pm.ApplicationInfo
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -270,8 +267,7 @@ class AppContainer(context: Context) {
  * Se exige desde la consola (App Check → Firestore → Aplicar).
  */
 private fun instalarAppCheck(context: Context) {
-    val depurable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-        if (depurable) DebugAppCheckProviderFactory.getInstance() else PlayIntegrityAppCheckProviderFactory.getInstance()
+        proveedorAppCheck()
     )
 }
