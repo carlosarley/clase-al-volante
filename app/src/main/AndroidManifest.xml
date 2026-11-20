@@ -84,6 +84,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Widget "Clases de hoy" (Jetpack Glance): widget/ClasesHoyWidget.kt -->
+        <receiver
+            android:name=".widget.ClasesHoyWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_clases_hoy_nombre">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clases_hoy_info" />
+        </receiver>
+
         <!-- Recibe la alarma de cada recordatorio y muestra la notificación -->
         <receiver
             android:name=".data.notifications.ClaseRecordatorioReceiver"

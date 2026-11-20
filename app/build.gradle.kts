@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Súbelo en 1 cada vez que mandes una versión a Play Console.
-        versionCode = 21
-        versionName = "1.5.2"
+        versionCode = 22
+        versionName = "1.5.3"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -125,6 +125,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // --- Room (BD local, SSOT) ---
+    // Widgets del inicio (Clases de hoy)
+    implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")

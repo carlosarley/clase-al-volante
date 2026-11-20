@@ -11,4 +11,6 @@
     <!-- Descripciones de las fotos del hero de Vehículos (las lee TalkBack). -->
     <string name="hero_carro_descripcion">Carro sedán blanco para clases de conducción</string>
     <string name="hero_moto_descripcion">Moto blanca tipo naked para clases de conducción</string>
+    <string name="widget_clases_hoy_nombre">Clases de hoy</string>
+    <string name="widget_clases_hoy_descripcion">Tu próxima clase, las del día y el pico y placa</string>
 </resources>
