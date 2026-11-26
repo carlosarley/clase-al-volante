@@ -24,6 +24,16 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import android.content.Intent
+import android.net.Uri
+import com.carlostamayo.clasealvolante.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -139,6 +149,29 @@ internal fun MenuCuenta(
                 onClick = onVerBienvenida
             )
         }
+        CreditoRyukCat()
+    }
+}
+
+/** Credito discreto de la agencia; abre ryukcat.click en el navegador. */
+@Composable
+private fun CreditoRyukCat() {
+    val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(R.string.credito_ryukcat),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ryukcat.click"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        )
     }
 }
 

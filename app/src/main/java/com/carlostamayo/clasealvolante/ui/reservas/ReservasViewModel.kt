@@ -114,7 +114,7 @@ class ReservasViewModel(
                 val sesion = cancelaciones.sesionDe(peticion)
                 CancelacionConDetalle(
                     peticion = peticion,
-                    alumnoNombre = cancelaciones.alumnoDe(peticion)?.nombre ?: "Un alumno",
+                    alumnoNombre = nombreParaTarjeta(peticion, sesion),
                     cuando = sesion?.let { textoDeSesion(it) }
                         ?: "Esa clase ya no está en tu agenda",
                     inicioClase = sesion?.fechaInicio,
@@ -128,6 +128,20 @@ class ReservasViewModel(
                 )
             }.sortedWith(compareBy(nullsLast()) { it.inicioClase })
         }
+
+    /**
+     * Quién pide. Si la clase es de otro alumno distinto al del link, se
+     * muestra el dueño real para que el instructor vea que no cuadra.
+     */
+    private suspend fun nombreParaTarjeta(
+        peticion: CancelacionPendiente,
+        sesion: SesionEntity?
+    ): String {
+        val deLink = cancelaciones.alumnoDe(peticion)?.nombre ?: "Un alumno"
+        val dueno = sesion?.let { cancelaciones.duenoDeLaClase(it) } ?: return deLink
+        return if (dueno.nombre == deLink) deLink
+        else "$deLink (la clase es de ${dueno.nombre})"
+    }
 
     private fun textoDeSesion(sesion: SesionEntity): String {
         val inicio = java.time.Instant.ofEpochMilli(sesion.fechaInicio)
@@ -173,6 +187,8 @@ class ReservasViewModel(
                 }
                 ResultadoCancelacion.ClaseNoEncontrada ->
                     "Esa clase ya no existía en tu agenda."
+                ResultadoCancelacion.NoEsDelAlumno ->
+                    "Esa petición apuntaba a la clase de otro alumno. La descarté."
                 ResultadoCancelacion.HorarioOcupado ->
                     "Ya tienes otra clase a esa hora. Déjala igual y coordina " +
                         "otro horario con el alumno."

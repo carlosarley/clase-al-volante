@@ -238,7 +238,7 @@ async function cargarDisponibilidad() {
       // sueltas en el paquete.
       slots: (Array.isArray(d.slots) ? d.slots : [])
         .filter((s) => acceso.tipos.includes(s.tipo))
-        .filter((s) => opcionesDeSlot(s).length > 0)
+        .filter((s) => opcionesDeSlot(s, d.fecha).length > 0)
     }))
     .filter((d) => d.slots.length > 0);
 
@@ -292,12 +292,28 @@ function leerConfig(snap) {
 }
 
 function pintarReglaTopes() {
-  if (!elReglaTopes) return;
   const min = config.minClasesPorReserva;
-  elReglaTopes.textContent = min === 1
-    ? `Cada reserva es de mínimo 1 clase (${textoDuracion(1)}).`
-    : `Cada reserva es de mínimo ${min} clases (${textoDuracion(min)}) seguidas.`;
+  // Con el tope técnico (20) no hay tope de verdad: no se menciona.
+  const tope = config.maxClasesPorDia < TOPE_TECNICO ? config.maxClasesPorDia : null;
+  const reglaDia = tope ? ` Puedes apartar máximo ${textoClases(tope)} en un mismo día.` : "";
+  if (elReglaTopes) {
+    elReglaTopes.textContent = (min === 1
+      ? `Cada reserva es de mínimo 1 clase (${textoDuracion(1)}).`
+      : `Cada reserva es de mínimo ${min} clases (${textoDuracion(min)}) seguidas.`) +
+      reglaDia;
+  }
+  const elReglaDia = document.getElementById("regla-dia");
+  if (elReglaDia) {
+    elReglaDia.textContent = tope
+      ? `Puedes apartar máximo ${textoClases(tope)} en un mismo día, ` +
+        "contando las que ya tienes ese día."
+      : "";
+    elReglaDia.hidden = !tope;
+  }
 }
+
+/** Lo que publica la app cuando el instructor no puso tope por día. */
+const TOPE_TECNICO = 20;
 
 /** 1 → "1 clase", 3 → "3 clases". */
 function textoClases(n) {
@@ -313,7 +329,7 @@ function cantidadesOfrecidas() {
   for (const dia of dias) {
     for (const s of dia.slots) {
       if (tipoFiltro !== "TODOS" && s.tipo !== tipoFiltro) continue;
-      for (const n of opcionesDeSlot(s)) todas.add(n);
+      for (const n of opcionesDeSlot(s, dia.fecha)) todas.add(n);
     }
   }
   return [...todas].sort((a, b) => a - b);
@@ -1189,7 +1205,7 @@ function diasSegunFiltro() {
   for (const dia of dias) {
     const slots = dia.slots.filter(
       (s) => (tipoFiltro === "TODOS" || s.tipo === tipoFiltro) &&
-        (clasesFiltro == null || opcionesDeSlot(s).includes(clasesFiltro))
+        (clasesFiltro == null || opcionesDeSlot(s, dia.fecha).includes(clasesFiltro))
     );
     if (slots.length > 0) mapa.set(dia.fecha, slots);
   }
@@ -1217,6 +1233,9 @@ function pintarPaso1() {
 
 function pintarCalendario(mapa) {
   if (!elCalendario) return;
+  // La leyenda muestra el número de hoy subrayado, igual que en la cuadrícula.
+  const muestraHoy = document.getElementById("muestra-hoy");
+  if (muestraHoy) muestraHoy.textContent = String(new Date().getDate());
   elCalendario.innerHTML = "";
   elCalendario.appendChild(cabeceraDelMes());
 
@@ -1380,7 +1399,7 @@ function botonSlot(fecha, slot) {
 
   // De qué hora a qué hora con las clases que escogió arriba: es lo primero
   // que el alumno quiere saber y antes le tocaba sacarlo de cabeza.
-  const opciones = opcionesDeSlot(slot);
+  const opciones = opcionesDeSlot(slot, fecha);
   const n = opciones.includes(clasesFiltro) ? clasesFiltro : opciones[0];
   const hora = document.createElement("span");
   hora.className = "hora";
@@ -1449,7 +1468,7 @@ function guardarPedidas(lista) {
   }
 }
 
-function opcionesDeSlot(slot) {
+function opcionesDeSlot(slot, fecha = slot.fecha) {
   const min = config.minClasesPorReserva;
   const restantes = acceso?.restantes?.[slot.tipo];
   // La app publica en `clases` solo las cantidades que no le dejan al
@@ -1457,7 +1476,27 @@ function opcionesDeSlot(slot) {
   const posibles = Array.isArray(slot.clases)
     ? slot.clases.filter((n) => Number.isInteger(n) && n >= min && n <= config.maxClasesPorDia)
     : Array.from({ length: Math.max(0, topeDeSlot(slot) - min + 1) }, (_, i) => min + i);
-  return posibles.filter((n) => dejaSaldo(n, restantes));
+  // Tope por día: lo que ya tiene ese día más lo nuevo no puede pasarse.
+  const libresEseDia = config.maxClasesPorDia - clasesDelDia(fecha);
+  return posibles
+    .filter((n) => dejaSaldo(n, restantes))
+    .filter((n) => !fecha || n <= libresEseDia);
+}
+
+/**
+ * Clases que el alumno ya tiene ese día: las agendadas más las que pidió y
+ * siguen esperando aprobación. Cuentan para el tope diario del instructor.
+ */
+function clasesDelDia(fecha) {
+  if (!fecha || !acceso) return 0;
+  let total = 0;
+  for (const c of acceso.proximasClases) {
+    if (c?.fecha === fecha) total += Number(c.numeroClases) || 1;
+  }
+  for (const r of acceso.reservasPendientes) {
+    if (r?.fecha === fecha) total += Number(r.numeroClases) || 1;
+  }
+  return total;
 }
 
 /**
@@ -1472,7 +1511,7 @@ function dejaSaldo(n, restantes) {
 
 function escoger(fecha, slot) {
   seleccion = { fecha, ...slot };
-  llenarSelectorDeClases(opcionesDeSlot(slot), clasesFiltro);
+  llenarSelectorDeClases(opcionesDeSlot(slot, fecha), clasesFiltro);
   actualizarResumen();
 
   elPaso.hidden = true;

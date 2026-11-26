@@ -49,7 +49,9 @@ class CambioHoraCapturasTest {
             onMargen = {},
             onMinutosPorClase = {},
             pasoInicio = 30,
-            onPasoInicio = {}
+            onPasoInicio = {},
+            minClases = 2,
+            topeDiario = 4
         )
     }
 

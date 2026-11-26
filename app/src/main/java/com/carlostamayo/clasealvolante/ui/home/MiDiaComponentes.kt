@@ -229,16 +229,22 @@ internal fun ClaseDestacadaCard(
                     Text("Cómo llegar", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            // La destacada siempre es de hoy, así que la evidencia ya se puede
-            // tomar: al terminar la clase se cierra desde aquí mismo.
+            // La foto se toma desde la hora de inicio: antes de eso el botón
+            // está apagado y dice desde qué hora se puede.
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(
                 onClick = { onTomarEvidencia(clase) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = clase.puedeTomarEvidencia
             ) {
                 Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Tomar evidencia", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (clase.puedeTomarEvidencia) "Tomar evidencia"
+                    else "Foto desde las ${hora(clase.inicio)}",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

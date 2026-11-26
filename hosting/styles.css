@@ -1152,3 +1152,174 @@ button.cambiar:disabled {
   text-underline-offset: 2px;
 }
 
+
+/* ---------------------------------------------------------------
+   Lectura fácil
+   Los formularios también los llenan personas mayores: letra más
+   grande, contraste alto en los días con cupo y botones que se
+   tocan sin puntería. Va al final para ganarle a los tamaños de arriba.
+   --------------------------------------------------------------- */
+
+/* Asterisco de campo obligatorio, siempre en rojo. */
+.obligatorio {
+  color: #d32f2f;
+  font-weight: 800;
+}
+
+@media (prefers-color-scheme: dark) {
+  .obligatorio { color: #ff6b6b; }
+}
+
+.nota-obligatorio {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--texto-suave);
+}
+
+form label,
+.etiqueta-campo {
+  font-size: 15px;
+  color: var(--texto);
+}
+
+form input,
+form select { font-size: 17px; padding: 14px 14px; }
+
+.check span { font-size: 15px; }
+
+.opcion .cuantas { font-size: 16px; }
+.opcion .detalle { font-size: 13.5px; color: var(--texto-suave); }
+
+.chip { padding: 11px 17px; font-size: 15px; }
+
+.paso { font-size: 14px; padding: 10px 12px; }
+.paso::before { width: 24px; height: 24px; font-size: 13px; }
+
+.nota { font-size: 14px; color: var(--texto-suave); }
+
+/* Calendario: más grande y con los días con cupo bien marcados. */
+.ayuda-calendario {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--azul-oscuro);
+  background: var(--azul-tenue);
+  border-radius: var(--r-md);
+}
+
+.calendario-cabecera .mes { font-size: 18px; }
+
+.calendario-nav { gap: 10px; }
+
+.calendario-nav button {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  color: var(--azul-oscuro);
+  border-color: var(--borde-fuerte);
+}
+
+.semana { gap: 5px; }
+.semana + .semana { margin-top: 5px; }
+
+.dow {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--texto-suave);
+}
+
+/* minmax(0, 1fr): sin esto, en celulares angostos el domingo se salía. */
+.semana { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+
+.celda {
+  font-size: 17px;
+  border-radius: 12px;
+}
+
+/* Sin cupo: tenue, para que no parezca que se puede tocar. */
+.celda.vacio { color: var(--texto-tenue); opacity: 0.6; }
+
+/* Con cupo: fondo azul suave y borde azul, se nota de lejos. */
+.celda.libre {
+  color: var(--azul-oscuro);
+  font-weight: 800;
+  background: var(--azul-tenue);
+  border: 2px solid var(--azul);
+}
+
+/* El día escogido: relleno azul fuerte, distinto de los días con cupo. */
+.celda.libre.escogido {
+  color: #fff;
+  background: linear-gradient(135deg, var(--azul), var(--azul-oscuro));
+  border-color: var(--azul-oscuro);
+  box-shadow: 0 6px 14px -6px rgba(30, 111, 232, 0.8);
+}
+
+.celda.hoy:not(.escogido) {
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.celda .punto { width: 7px; height: 7px; }
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: -8px 0 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.leyenda li { display: flex; align-items: center; gap: 7px; }
+
+.muestra {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.muestra-libre { background: var(--azul-tenue); border: 2px solid var(--azul); }
+.muestra-escogido { background: linear-gradient(135deg, var(--azul), var(--azul-oscuro)); }
+.muestra-vacio { background: var(--superficie-2); border: 1px solid var(--borde-fuerte); }
+
+.muestra-hoy {
+  width: auto;
+  height: auto;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  color: var(--texto);
+}
+
+
+/* "noviembre de 2026" → "Noviembre de 2026" (capitalize ponía "De"). */
+.calendario-cabecera .mes,
+.dia-elegido { text-transform: none; }
+
+.calendario-cabecera .mes::first-letter,
+.dia-elegido > span:first-child::first-letter { text-transform: uppercase; }
+
+.dia-elegido { font-size: 16px; }
+.dia-elegido .cuantos { font-size: 14px; color: var(--texto-suave); }
+
+.bloque { padding: 14px 15px; }
+.bloque .hora { font-size: 17px; }
+.bloque .tipo { font-size: 13.5px; color: var(--texto-suave); }
+
+.regla-dia {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--texto-suave);
+}

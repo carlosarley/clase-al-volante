@@ -116,10 +116,29 @@ class SesionRepository(
             )
         }
 
+        // Tope diario del instructor: en la web frena al alumno; aquí, como
+        // agenda el instructor, solo avisa.
+        val topeDiario = preferenciasHorario?.obtenerTopeDiarioPorAlumno()
+            ?: LimitesReserva.SIN_TOPE_DIARIO
+        val yaTieneEseDia = if (topeDiario == LimitesReserva.SIN_TOPE_DIARIO) 0
+        else {
+            val dia = inicio.toLocalDate()
+            sesionDao.vivasDeAlumnoDesde(alumnoId, 0L)
+                .filter { it.id != excluirId }
+                .filter { Instant.ofEpochMilli(it.fechaInicio).atZone(zona).toLocalDate() == dia }
+                .sumOf { it.numeroClases }
+        }
+
         return buildList {
             fueraDeHorario(
                 inicio.dayOfWeek, inicio.toLocalTime(), numeroClases * minutosPorClase
             )?.let(::add)
+            if (LimitesReserva.superaTopeDiario(yaTieneEseDia, numeroClases, topeDiario)) {
+                add(
+                    "Con estas, el alumno tendría ${yaTieneEseDia + numeroClases} clases " +
+                        "ese día y tu máximo por día es $topeDiario."
+                )
+            }
             if (restantes != null) {
                 if (numeroClases > restantes) {
                     add(

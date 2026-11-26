@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.data.repository
 
+import android.util.Log
 import com.carlostamayo.clasealvolante.data.local.dao.AlumnoDao
 import com.carlostamayo.clasealvolante.data.local.dao.SesionDao
 import com.carlostamayo.clasealvolante.data.local.dao.VehiculoDao
@@ -192,7 +193,15 @@ class ReservaRepository(
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
-                trySend(snap.documents.mapNotNull { doc -> aReserva(doc.id, doc) }
+                val ahora = System.currentTimeMillis()
+                trySend(snap.documents.mapNotNull { doc ->
+                    // Doc con un campo de tipo raro: se descarta, no tumba la app.
+                    runCatching { aReserva(doc.id, doc) }
+                        .onFailure { Log.w(TAG, "Reserva malformada ${doc.id}: descartada", it) }
+                        .getOrNull()
+                }
+                    // Las que ya pasaron no se ofrecen: no hay clase que dar.
+                    .filter { it.inicioMillis() > ahora }
                     .sortedByDescending { it.createdAt })
             }
         awaitClose { reg.remove() }
@@ -271,8 +280,8 @@ class ReservaRepository(
      * Placa: entre que el alumno apartó y el instructor abrió la app pudo
      * cambiar la agenda. La reserva es una solicitud, no una clase confirmada.
      *
-     * No hay topes de clases por día ni de días con reserva: el alumno puede
-     * programar todas las que quiera mientras quepan y tenga paquete.
+     * El tope de clases por día (si el instructor lo puso) lo cuida la página
+     * de reservas; aquí no se vuelve a frenar: aprobar es decisión del instructor.
      */
     suspend fun aprobar(
         reserva: ReservaPendiente,
@@ -290,6 +299,15 @@ class ReservaRepository(
         }
 
         val inicioMillis = reserva.inicioMillis()
+        val minimo = System.currentTimeMillis() +
+            DisponibilidadRepository.ANTICIPACION_MINIMA_HORAS * 3_600_000L
+        if (inicioMillis < minimo) {
+            return ResultadoAprobacion.Error(
+                "Esa reserva ya pasó o queda con menos de " +
+                    "${DisponibilidadRepository.ANTICIPACION_MINIMA_HORAS} horas de " +
+                    "anticipación. Recházala o agéndala a mano."
+            )
+        }
 
         val choque = sesionRepository.validarChoqueHorario(
             fechaInicioMillis = inicioMillis,
@@ -361,6 +379,7 @@ class ReservaRepository(
         telefono.filter { it.isDigit() }.takeLast(10)
 
     companion object {
+        private const val TAG = "ReservaRepo"
         const val COLECCION = "solicitudes_clase"
     }
 }

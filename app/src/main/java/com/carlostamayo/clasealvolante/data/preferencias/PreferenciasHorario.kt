@@ -43,6 +43,13 @@ class PreferenciasHorario(context: Context) {
     /** Mínimo de clases seguidas que un alumno puede apartar desde la web. */
     val minClasesPorReserva: StateFlow<Int> = _minClases
 
+    private val _topeDiario = MutableStateFlow(leerTopeDiario())
+    /**
+     * Máximo de clases que un alumno puede apartar desde la web en un mismo
+     * día ([LimitesReserva.SIN_TOPE_DIARIO] = sin tope).
+     */
+    val topeDiarioPorAlumno: StateFlow<Int> = _topeDiario
+
     private val _porBloques = MutableStateFlow(prefs.getBoolean(KEY_POR_BLOQUES, false))
     /** Ofrecer bloques de la reserva mínima (7:00–8:30, 8:30–10:00…) en la web. */
     val porBloques: StateFlow<Boolean> = _porBloques
@@ -107,9 +114,11 @@ class PreferenciasHorario(context: Context) {
         marca: Long,
         pasoInicioMinutos: Int = HorarioSemanal.PASO_INICIO_PREDETERMINADO,
         minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
-        porBloques: Boolean = false
+        porBloques: Boolean = false,
+        topeDiario: Int = LimitesReserva.SIN_TOPE_DIARIO
     ) {
         val minimoLimpio = LimitesReserva.minClasesValido(minClasesPorReserva)
+        val topeLimpio = LimitesReserva.topeDiarioValido(topeDiario, minimoLimpio)
         val pasoLimpio = HorarioSemanal.pasoInicioValido(pasoInicioMinutos)
         val margenLimpio = margen.coerceIn(0, MAX_MARGEN)
         val minutosLimpio = minutosPorClase.coerceIn(
@@ -124,6 +133,7 @@ class PreferenciasHorario(context: Context) {
             putInt(KEY_PASO_INICIO, pasoLimpio)
             putInt(KEY_MIN_CLASES, minimoLimpio)
             putBoolean(KEY_POR_BLOQUES, porBloques)
+            putInt(KEY_TOPE_DIARIO, topeLimpio)
             todosLosModos.forEach { (tipo, modo) -> putString(claveModo(tipo), modo.name) }
             putLong(KEY_MARCA, marca)
         }.apply()
@@ -133,6 +143,7 @@ class PreferenciasHorario(context: Context) {
         _pasoInicio.value = pasoLimpio
         _minClases.value = minimoLimpio
         _porBloques.value = porBloques
+        _topeDiario.value = topeLimpio
         _modoPorTipo.value = todosLosModos
     }
 
@@ -157,8 +168,20 @@ class PreferenciasHorario(context: Context) {
 
     fun guardarMinClasesPorReserva(minimo: Int) {
         val limpio = LimitesReserva.minClasesValido(minimo)
-        prefs.edit().putInt(KEY_MIN_CLASES, limpio).apply()
+        // Si el tope diario quedó por debajo del mínimo nuevo, sube con él.
+        val tope = LimitesReserva.topeDiarioValido(_topeDiario.value, limpio)
+        prefs.edit().putInt(KEY_MIN_CLASES, limpio).putInt(KEY_TOPE_DIARIO, tope).apply()
         _minClases.value = limpio
+        _topeDiario.value = tope
+        marcarCambio()
+    }
+
+    fun obtenerTopeDiarioPorAlumno(): Int = _topeDiario.value
+
+    fun guardarTopeDiarioPorAlumno(tope: Int) {
+        val limpio = LimitesReserva.topeDiarioValido(tope, _minClases.value)
+        prefs.edit().putInt(KEY_TOPE_DIARIO, limpio).apply()
+        _topeDiario.value = limpio
         marcarCambio()
     }
 
@@ -229,6 +252,11 @@ class PreferenciasHorario(context: Context) {
         prefs.getInt(KEY_MIN_CLASES, LimitesReserva.MIN_CLASES_POR_RESERVA)
     )
 
+    private fun leerTopeDiario(): Int = LimitesReserva.topeDiarioValido(
+        prefs.getInt(KEY_TOPE_DIARIO, LimitesReserva.SIN_TOPE_DIARIO),
+        leerMinClases()
+    )
+
     private fun leerModos():Map<TipoVehiculo, ModoOferta> =
         TipoVehiculo.entries.associateWith { tipo ->
             val guardado = prefs.getString(claveModo(tipo), null)
@@ -246,11 +274,12 @@ class PreferenciasHorario(context: Context) {
         private const val KEY_PASO_INICIO = "paso_inicio_minutos"
         private const val KEY_MIN_CLASES = "min_clases_por_reserva"
         private const val KEY_POR_BLOQUES = "agenda_por_bloques"
+        private const val KEY_TOPE_DIARIO = "tope_diario_por_alumno"
         private const val KEY_MARCA = "agenda_actualizada_en"
         private const val KEY_DUENO = "agenda_dueno"
         private val TODAS_LAS_CLAVES = listOf(
             KEY_HORARIO, KEY_MARGEN, KEY_MINUTOS_POR_CLASE, KEY_PASO_INICIO, KEY_MIN_CLASES,
-            KEY_POR_BLOQUES,
+            KEY_POR_BLOQUES, KEY_TOPE_DIARIO,
             "modo_oferta_${TipoVehiculo.CARRO.name}", "modo_oferta_${TipoVehiculo.MOTO.name}"
         )
 

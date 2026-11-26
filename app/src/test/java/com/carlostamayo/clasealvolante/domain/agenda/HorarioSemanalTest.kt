@@ -162,4 +162,26 @@ class HorarioSemanalTest {
         assertTrue(LimitesReserva.dejaSaldoAgendable(2, restantes = 2))
         assertTrue(!LimitesReserva.dejaSaldoAgendable(2, restantes = 3))
     }
+
+    @Test
+    fun `el tope diario arranca en el minimo por reserva y llega a 5`() {
+        assertEquals(listOf(0, 2, 3, 4, 5), LimitesReserva.opcionesTopeDiario(2))
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), LimitesReserva.opcionesTopeDiario(1))
+        assertEquals(listOf(0, 4, 5), LimitesReserva.opcionesTopeDiario(4))
+    }
+
+    @Test
+    fun `un tope diario menor que el minimo sube al minimo`() {
+        assertEquals(3, LimitesReserva.topeDiarioValido(2, minimo = 3))
+        assertEquals(4, LimitesReserva.topeDiarioValido(4, minimo = 2))
+        assertEquals(LimitesReserva.SIN_TOPE_DIARIO, LimitesReserva.topeDiarioValido(0, minimo = 2))
+        assertEquals(LimitesReserva.SIN_TOPE_DIARIO, LimitesReserva.topeDiarioValido(9, minimo = 2))
+    }
+
+    @Test
+    fun `el tope diario suma lo que ya tiene ese dia`() {
+        assertTrue(!LimitesReserva.superaTopeDiario(yaTiene = 2, nuevas = 2, tope = 4))
+        assertTrue(LimitesReserva.superaTopeDiario(yaTiene = 2, nuevas = 3, tope = 4))
+        assertTrue(!LimitesReserva.superaTopeDiario(yaTiene = 10, nuevas = 10, tope = 0))
+    }
 }

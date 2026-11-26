@@ -30,7 +30,9 @@ data class AgendaGuardada(
     /** [LimitesReserva.OPCIONES_MIN_CLASES]. Las copias de antes no lo traen. */
     val minClasesPorReserva: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
     /** Agenda por bloques ([BloquesAgenda]). Las copias de antes no lo traen. */
-    val porBloques: Boolean = false
+    val porBloques: Boolean = false,
+    /** [LimitesReserva.opcionesTopeDiario]. Las copias de antes no lo traen. */
+    val topeDiario: Int = LimitesReserva.SIN_TOPE_DIARIO
 ) {
     fun aMapa(): Map<String, Any> = mapOf(
         CAMPO_VERSION to VERSION,
@@ -43,7 +45,8 @@ data class AgendaGuardada(
         CAMPO_HORAS to horasCongeladas,
         CAMPO_PASO to pasoInicioMinutos,
         CAMPO_MIN_CLASES to minClasesPorReserva,
-        CAMPO_POR_BLOQUES to porBloques
+        CAMPO_POR_BLOQUES to porBloques,
+        CAMPO_TOPE_DIARIO to topeDiario
     )
 
     companion object {
@@ -61,6 +64,7 @@ data class AgendaGuardada(
         private const val CAMPO_PASO = "pasoInicioMinutos"
         private const val CAMPO_MIN_CLASES = "minClasesPorReserva"
         private const val CAMPO_POR_BLOQUES = "porBloques"
+        private const val CAMPO_TOPE_DIARIO = "topeDiario"
 
         /**
          * Lee lo que vino de Firestore. Devuelve null si no hay agenda o si
@@ -72,6 +76,10 @@ data class AgendaGuardada(
             val horario = mapa[CAMPO_HORARIO] as? String ?: return null
             if (HorarioSemanal.deTexto(horario).estaVacio()) return null
             val actualizado = (mapa[CAMPO_ACTUALIZADO] as? Number)?.toLong() ?: return null
+            val minimo = LimitesReserva.minClasesValido(
+                (mapa[CAMPO_MIN_CLASES] as? Number)?.toInt()
+                    ?: LimitesReserva.MIN_CLASES_POR_RESERVA
+            )
             return AgendaGuardada(
                 horario = horario,
                 diasCongelados = mapa[CAMPO_DIAS] as? String ?: "",
@@ -87,11 +95,13 @@ data class AgendaGuardada(
                     (mapa[CAMPO_PASO] as? Number)?.toInt()
                         ?: HorarioSemanal.PASO_INICIO_PREDETERMINADO
                 ),
-                minClasesPorReserva = LimitesReserva.minClasesValido(
-                    (mapa[CAMPO_MIN_CLASES] as? Number)?.toInt()
-                        ?: LimitesReserva.MIN_CLASES_POR_RESERVA
-                ),
-                porBloques = mapa[CAMPO_POR_BLOQUES] as? Boolean ?: false
+                minClasesPorReserva = minimo,
+                porBloques = mapa[CAMPO_POR_BLOQUES] as? Boolean ?: false,
+                topeDiario = LimitesReserva.topeDiarioValido(
+                    (mapa[CAMPO_TOPE_DIARIO] as? Number)?.toInt()
+                        ?: LimitesReserva.SIN_TOPE_DIARIO,
+                    minimo
+                )
             )
         }
     }

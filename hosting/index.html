@@ -22,15 +22,19 @@
 
       <form id="formulario" hidden>
         <h2 class="seccion">Tus datos</h2>
+        <p class="nota-obligatorio">
+          Los campos con <span class="obligatorio" aria-hidden="true">*</span>
+          rojo son obligatorios. Los demás puedes dejarlos en blanco.
+        </p>
 
         <label>
-          Nombre completo *
+          Nombre completo <span class="obligatorio" aria-hidden="true">*</span>
           <input id="nombre" type="text" autocomplete="name" required maxlength="80"
                  placeholder="Como aparece en tu cédula" />
         </label>
 
         <label>
-          Teléfono *
+          Teléfono <span class="obligatorio" aria-hidden="true">*</span>
           <input id="telefono" type="tel" autocomplete="tel" required
                  pattern="[0-9 +\-]{7,15}" maxlength="15"
                  placeholder="3001234567" />
@@ -129,7 +133,7 @@
           </ul>
           <label class="check">
             <input id="aceptaTerminos" type="checkbox" required />
-            <span>He leído y acepto los términos y condiciones.</span>
+            <span>He leído y acepto los términos y condiciones. <span class="obligatorio" aria-hidden="true">*</span></span>
           </label>
         </section>
 

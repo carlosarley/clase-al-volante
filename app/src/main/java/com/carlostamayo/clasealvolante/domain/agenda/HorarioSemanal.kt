@@ -222,6 +222,37 @@ object LimitesReserva {
         if (minimo in OPCIONES_MIN_CLASES) minimo else MIN_CLASES_POR_RESERVA
 
     /**
+     * Tope de clases que un alumno puede apartar desde su link en un mismo
+     * día (sumando las que ya tiene ese día y las que pidió). 0 = sin tope:
+     * así venía la app y así sigue si el instructor no lo cambia. Solo frena
+     * la página de reservas; cuando agenda el instructor es un aviso.
+     */
+    const val SIN_TOPE_DIARIO = 0
+    const val MAX_TOPE_DIARIO = 5
+
+    /**
+     * Topes diarios que se ofrecen: del mínimo por reserva a 5 (con mínimo 2
+     * → 2, 3, 4, 5), más "sin tope". Un tope menor que el mínimo no tiene
+     * sentido: el alumno no podría apartar ni una reserva.
+     */
+    fun opcionesTopeDiario(minimo: Int): List<Int> =
+        listOf(SIN_TOPE_DIARIO) + (minClasesValido(minimo)..MAX_TOPE_DIARIO).toList()
+
+    /** Deja el tope en una opción válida para ese mínimo (lo sube si quedó corto). */
+    fun topeDiarioValido(tope: Int, minimo: Int): Int = when {
+        tope == SIN_TOPE_DIARIO -> SIN_TOPE_DIARIO
+        tope > MAX_TOPE_DIARIO || tope < 0 -> SIN_TOPE_DIARIO
+        else -> maxOf(tope, minClasesValido(minimo))
+    }
+
+    /**
+     * True si apartar [nuevas] clases un día en que el alumno ya tiene
+     * [yaTiene] se pasa del [tope] diario. Sin tope, nunca.
+     */
+    fun superaTopeDiario(yaTiene: Int, nuevas: Int, tope: Int): Boolean =
+        tope != SIN_TOPE_DIARIO && yaTiene + nuevas > tope
+
+    /**
      * Tope técnico de clases seguidas en una reserva, solo para que nadie
      * mande un número absurdo desde la web. NO es un límite para el alumno:
      * lo que de verdad manda es que quepan en la franja y en su paquete (una

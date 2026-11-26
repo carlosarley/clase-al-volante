@@ -107,9 +107,11 @@ class DisponibilidadRepository(
             "anticipacionHoras" to ANTICIPACION_MINIMA_HORAS,
             "minutosPorClase" to preferenciasHorario.obtenerMinutosPorClase(),
             "minClasesPorReserva" to preferenciasHorario.obtenerMinClasesPorReserva(),
-            // Sin topes por alumno: solo el técnico. Se sigue llamando así
-            // para que una página vieja en caché lo entienda.
-            "maxClasesPorDia" to LimitesReserva.MAX_CLASES_POR_RESERVA,
+            // Máximo de clases que el alumno puede apartar en un mismo día
+            // (sumando las que ya tiene). Sin tope configurado va el técnico.
+            "maxClasesPorDia" to preferenciasHorario.obtenerTopeDiarioPorAlumno()
+                .takeIf { it != LimitesReserva.SIN_TOPE_DIARIO }
+                .let { it ?: LimitesReserva.MAX_CLASES_POR_RESERVA },
             "actualizadoAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
             "dias" to aFormatoWeb(slots)
         )

@@ -25,6 +25,12 @@ data class ClaseDelDia(
 ) {
     val tipo: TipoVehiculo get() = detalle.sesion.tipoClase
 
+    /**
+     * La foto de evidencia solo se puede tomar desde la hora en que arranca la
+     * clase: antes el alumno ni siquiera ha llegado y la foto no prueba nada.
+     */
+    val puedeTomarEvidencia: Boolean get() = momento != MomentoClase.PENDIENTE
+
     /** Ya terminó y nadie la cerró como tomada: le falta la foto de evidencia. */
     val sinEvidencia: Boolean
         get() = momento == MomentoClase.TERMINADA &&

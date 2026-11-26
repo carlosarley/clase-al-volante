@@ -100,6 +100,7 @@ fun HorarioScreen(
     val modoPorTipo by preferencias.modoPorTipo.collectAsState()
     val pasoInicio by preferencias.pasoInicioMinutos.collectAsState()
     val minClases by preferencias.minClasesPorReserva.collectAsState()
+    val topeDiario by preferencias.topeDiarioPorAlumno.collectAsState()
     val porBloques by preferencias.porBloques.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -255,6 +256,17 @@ fun HorarioScreen(
                             mensaje = "Listo: mínimo ${etiquetaMinClases(opcion)} por reserva"
                         )
                     },
+                    topeDiario = topeDiario,
+                    onTopeDiario = { opcion ->
+                        guardarYPublicar(
+                            accion = { preferencias.guardarTopeDiarioPorAlumno(opcion) },
+                            mensaje = if (opcion == LimitesReserva.SIN_TOPE_DIARIO) {
+                                "Listo: sin tope de clases por día"
+                            } else {
+                                "Listo: máximo ${etiquetaMinClases(opcion)} por día"
+                            }
+                        )
+                    },
                     porBloques = porBloques,
                     onPorBloques = { activo ->
                         guardarYPublicar(
@@ -290,6 +302,8 @@ internal fun PestanaHorarios(
     onPasoInicio: (Int) -> Unit = {},
     minClases: Int = LimitesReserva.MIN_CLASES_POR_RESERVA,
     onMinClases: (Int) -> Unit = {},
+    topeDiario: Int = LimitesReserva.SIN_TOPE_DIARIO,
+    onTopeDiario: (Int) -> Unit = {},
     porBloques: Boolean = false,
     onPorBloques: (Boolean) -> Unit = {}
 ) {
@@ -415,6 +429,52 @@ internal fun PestanaHorarios(
                         "Con ${etiquetaMinClases(minClases)} de ${etiquetaDuracion(minutosPorClase)}: " +
                             "la reserva más corta es de " +
                             "${LimitesReserva.duracionTexto(minClases, minutosPorClase)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Máximo de clases por día por alumno", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Cuántas clases puede apartar un mismo alumno en un día " +
+                            "desde su link, sumando las que ya tiene ese día. " +
+                            "Arranca en el mínimo por reserva. Cuando agendas tú, " +
+                            "solo te avisamos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LimitesReserva.opcionesTopeDiario(minClases).forEach { opcion ->
+                            FilterChip(
+                                selected = opcion == topeDiario,
+                                onClick = { if (opcion != topeDiario) onTopeDiario(opcion) },
+                                label = {
+                                    Text(
+                                        if (opcion == LimitesReserva.SIN_TOPE_DIARIO) "Sin tope"
+                                        else opcion.toString()
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (topeDiario == LimitesReserva.SIN_TOPE_DIARIO) {
+                            "Un alumno puede apartar todas las que quepan en el día."
+                        } else {
+                            "Un alumno puede apartar hasta ${etiquetaMinClases(topeDiario)} " +
+                                "en un día (${LimitesReserva.duracionTexto(topeDiario, minutosPorClase)})."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

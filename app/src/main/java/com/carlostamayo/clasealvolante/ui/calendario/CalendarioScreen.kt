@@ -487,11 +487,9 @@ internal fun SesionCard(
 ) {
     val s = detalle.sesion
     val context = LocalContext.current
-    // La evidencia se puede tomar hoy o antes: en el futuro no tiene sentido
-    // (aún no ha ocurrido la clase). Comparamos fechas locales, no millis, para
-    // que "hoy más tarde" siga siendo válido.
-    val puedeTomarEvidencia = Instant.ofEpochMilli(s.fechaInicio)
-        .atZone(ZoneId.systemDefault()).toLocalDate() <= LocalDate.now()
+    // La evidencia se toma desde la hora en que arranca la clase, no antes:
+    // una foto de las 8 a. m. no prueba una clase de las 3 p. m.
+    val puedeTomarEvidencia = System.currentTimeMillis() >= s.fechaInicio
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(detalle.alumno.nombre, fontWeight = FontWeight.Bold)
@@ -574,7 +572,8 @@ internal fun SesionCard(
             }
             if (s.estado == EstadoSesion.PROGRAMADA && !puedeTomarEvidencia) {
                 Text(
-                    "La evidencia se puede tomar el día de la clase o después.",
+                    "La foto de evidencia se puede tomar desde las " +
+                        "${formatoHora.format(Date(s.fechaInicio))} del día de la clase.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)

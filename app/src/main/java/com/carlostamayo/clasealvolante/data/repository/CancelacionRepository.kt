@@ -13,6 +13,7 @@ import com.carlostamayo.clasealvolante.domain.picoyplaca.ResultadoPicoYPlaca
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -70,6 +71,12 @@ sealed interface ResultadoCancelacion {
     /** La clase ya no existe (el instructor la borró o la cerró antes). */
     data object ClaseNoEncontrada : ResultadoCancelacion
 
+    /**
+     * La clase no es del alumno dueño del link (token): alguien con un link
+     * válido apuntó a la clase de otro. La petición se descartó.
+     */
+    data object NoEsDelAlumno : ResultadoCancelacion
+
     /** Mientras esperaba, otra clase ocupó la hora nueva. La petición queda. */
     data object HorarioOcupado : ResultadoCancelacion
 
@@ -107,8 +114,11 @@ class CancelacionRepository(
                     return@addSnapshotListener
                 }
                 val items = snap.documents.mapNotNull { doc ->
+                    // Un documento con un campo de tipo raro (la web es pública)
+                    // se descarta: no puede tumbar la app desde el listener.
+                    runCatching {
                     val sesionRef = doc.getString("sesionRef")?.trim()?.take(64)
-                    if (sesionRef.isNullOrEmpty()) return@mapNotNull null
+                    if (sesionRef.isNullOrEmpty()) return@runCatching null
                     CancelacionPendiente(
                         id = doc.id,
                         token = (doc.getString("token") ?: "").trim().take(64),
@@ -127,6 +137,9 @@ class CancelacionRepository(
                         nuevasClases = doc.getLong("nuevasClases")?.toInt()
                             ?.takeIf { it in 1..LimitesReserva.MAX_CLASES_POR_RESERVA }
                     )
+                    }.onFailure {
+                        Log.w(TAG, "Petición de cancelación malformada ${doc.id}: descartada", it)
+                    }.getOrNull()
                 }.sortedByDescending { it.createdAt }
                 trySend(items)
             }
@@ -150,6 +163,19 @@ class CancelacionRepository(
         return alumnoDao.porTokenAgenda(peticion.token)
     }
 
+    /** Dueño real de la clase: el alumno al que pertenece la sesión. */
+    suspend fun duenoDeLaClase(sesion: SesionEntity): AlumnoEntity? =
+        alumnoDao.porIdOnce(sesion.alumnoId)
+
+    /**
+     * La petición solo vale si la clase es del alumno del link: el token no
+     * prueba nada sobre la clase de otro alumno.
+     */
+    suspend fun pertenece(peticion: CancelacionPendiente, sesion: SesionEntity): Boolean {
+        val deLink = alumnoDe(peticion) ?: return false
+        return deLink.id == sesion.alumnoId
+    }
+
     /**
      * Acepta la cancelación: marca la clase como CANCELADA (con lo que se
      * libera el cupo y se republica la agenda) y borra la petición.
@@ -162,6 +188,10 @@ class CancelacionRepository(
                 borrar(peticion)
                 return ResultadoCancelacion.ClaseNoEncontrada
             }
+        if (!pertenece(peticion, sesion)) {
+            borrar(peticion)
+            return ResultadoCancelacion.NoEsDelAlumno
+        }
         val alumno = alumnoDao.porIdOnce(sesion.alumnoId)
         if (peticion.esCambio) return reprogramar(peticion, sesion, alumno)
         sesionRepository.cancelar(sesion.id, peticion.motivo)
@@ -240,6 +270,7 @@ class CancelacionRepository(
     }
 
     companion object {
+        private const val TAG = "CancelacionRepo"
         const val COLECCION = "cancelaciones_clase"
         const val PREFIJO_LOCAL = "local-"
     }

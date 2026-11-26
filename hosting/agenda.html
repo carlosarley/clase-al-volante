@@ -63,29 +63,45 @@
         </div>
         <!-- Calendario del mes: el alumno toca un día y abajo salen sus
              horas libres. Lo pinta agenda.js con lo que haya publicado. -->
+        <p id="ayuda-calendario" class="ayuda-calendario">
+          <strong>Toca un día marcado en azul</strong> y abajo te salen las
+          horas libres de ese día.
+        </p>
+        <p id="regla-dia" class="regla-dia" hidden></p>
         <div id="calendario" class="calendario"></div>
+        <!-- Qué quiere decir cada color del calendario. -->
+        <ul id="leyenda-calendario" class="leyenda">
+          <li><span class="muestra muestra-libre" aria-hidden="true"></span>Hay horas libres</li>
+          <li><span class="muestra muestra-escogido" aria-hidden="true"></span>Día que escogiste</li>
+          <li><span class="muestra muestra-vacio" aria-hidden="true"></span>Sin horas libres</li>
+          <li><span id="muestra-hoy" class="muestra muestra-hoy" aria-hidden="true"></span>Hoy</li>
+        </ul>
         <div id="lista-dias" aria-live="polite"></div>
       </section>
 
       <!-- Paso 2: dejar los datos -->
       <form id="formulario" hidden>
         <div class="resumen" id="resumen"></div>
+        <p class="nota-obligatorio">
+          Los campos con <span class="obligatorio" aria-hidden="true">*</span>
+          rojo son obligatorios.
+        </p>
 
         <!-- Cuántas clases seguidas. Botones en vez de desplegable: se ve
              de una cuánto dura y a qué hora termina. Los pinta agenda.js. -->
         <div class="campo">
-          <span class="etiqueta-campo">¿Cuántas clases quieres tomar seguidas?</span>
+          <span class="etiqueta-campo">¿Cuántas clases quieres tomar seguidas? <span class="obligatorio" aria-hidden="true">*</span></span>
           <div id="numeroClases" class="opciones" role="radiogroup"
                aria-label="Cuántas clases seguidas"></div>
         </div>
 
         <label>
-          Nombre completo *
+          Nombre completo <span class="obligatorio" aria-hidden="true">*</span>
           <input id="nombre" type="text" autocomplete="name" required maxlength="80" />
         </label>
 
         <label>
-          Teléfono (WhatsApp) *
+          Teléfono (WhatsApp) <span class="obligatorio" aria-hidden="true">*</span>
           <input id="telefono" type="tel" autocomplete="tel" required
                  pattern="[0-9 +\-]{7,15}" maxlength="15"
                  placeholder="3001234567" />
@@ -116,7 +132,7 @@
           </ul>
           <label class="check">
             <input id="aceptaTerminos" type="checkbox" required />
-            <span>He leído y acepto los términos y condiciones.</span>
+            <span>He leído y acepto los términos y condiciones. <span class="obligatorio" aria-hidden="true">*</span></span>
           </label>
         </section>
 
@@ -141,7 +157,7 @@
   </main>
 
   <footer class="pie">
-    Clase al Volante · <a href="privacidad.html">Política de privacidad</a>
+    Clase al Volante · <a href="privacidad.html">Política de privacidad</a> · <a href="https://ryukcat.click" target="_blank" rel="noopener">Desarrollado por RyukCat · ryukcat.click</a>
   </footer>
 
   <!-- Firebase Web SDK (modular, vía CDN) -->

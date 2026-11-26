@@ -13,63 +13,99 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Cuenta REAL de Google (la que usa la app del instructor). Las sesiones
+    // anónimas de la web de agenda NO pasan: solo pueden crear solicitudes.
+    function usuarioGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email is string;
+    }
+
+    // Dueño con cuenta de Google. Todo lo que solo usa la app pasa por aquí:
+    // un anónimo (cualquiera puede crear uno) no escribe ni lee nada propio.
     function esDueno(data) {
-      return autenticado() && data.ownerId == request.auth.uid;
+      return usuarioGoogle() && data.ownerId == request.auth.uid;
+    }
+
+    // Escritura del dueño con tope de campos (los docs de la app no tienen
+    // más de ~30; el tope frena documentos inflados).
+    function escribeDueno() {
+      return esDueno(request.resource.data)
+        && request.resource.data.keys().size() <= 60;
+    }
+
+    // "YYYY-MM-DD" de un timestamp (UTC). Para topar fechas de las reservas.
+    function fechaIso(t) {
+      return string(t.year()) + '-'
+        + (t.month() < 10 ? '0' : '') + string(t.month()) + '-'
+        + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+
+    // Fecha de reserva razonable: no pasada y hasta ~90 días. Se deja un día de
+    // holgura por el desfase UTC (Colombia es UTC-5).
+    function fechaEnRango(f) {
+      return f.matches('\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])')
+        && f >= fechaIso(request.time - duration.value(1, 'd'))
+        && f <= fechaIso(request.time + duration.value(90, 'd'));
+    }
+
+    function horaValida(h) {
+      return h.matches('([01]\\d|2[0-3]):[0-5]\\d');
     }
 
     // Sesiones (clases agendadas / tomadas / canceladas)
     match /sesiones/{sesionId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Alumnos y vehículos (próxima fase: hoy se sincronizan local-only)
     match /alumnos/{alumnoId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
     match /vehiculos/{vehiculoId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Registros fotográficos (referencias; las fotos viven en Drive del usuario)
     match /registros_fotos/{registroId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Pagos de los alumnos
     match /pagos/{pagoId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Cotizaciones (imágenes de precios; los bytes viven en Drive del usuario)
     match /cotizaciones/{cotizacionId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Clases de teoría y taller (un slot por (alumno, tipo, fase, número),
     // guarda el número de módulo visto en esa clase).
     match /clases_teoria/{claseId} {
-      allow read: if autenticado() && esDueno(resource.data);
-      allow create: if esDueno(request.resource.data);
-      allow update: if esDueno(resource.data) && esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      allow read: if esDueno(resource.data);
+      allow create: if escribeDueno();
+      allow update: if esDueno(resource.data) && escribeDueno();
+      allow delete: if esDueno(resource.data);
     }
 
     // Configuración PRIVADA del instructor (términos + mensaje de invitación).
@@ -77,13 +113,14 @@ service cloud.firestore {
     // y escribirla: así nadie más (ni siquiera un anónimo del formulario web)
     // puede enumerar ni leer la configuración de otros instructores.
     match /configuraciones/{ownerId} {
-      allow read: if autenticado() && request.auth.uid == ownerId;
-      allow create, update: if autenticado()
+      allow read: if usuarioGoogle() && request.auth.uid == ownerId;
+      allow create, update: if usuarioGoogle()
         && request.auth.uid == ownerId
-        && request.resource.data.ownerId == request.auth.uid;
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().size() <= 40;
       // delete no trae request.resource: solo exigimos ser el dueño (se usa al
       // eliminar la cuenta).
-      allow delete: if autenticado() && request.auth.uid == ownerId;
+      allow delete: if usuarioGoogle() && request.auth.uid == ownerId;
     }
 
     // Configuración PÚBLICA: solo el texto de términos que el formulario web
@@ -94,10 +131,11 @@ service cloud.firestore {
     match /configuraciones_publicas/{ownerId} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if autenticado()
+      allow create, update: if usuarioGoogle()
         && request.auth.uid == ownerId
-        && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if autenticado() && request.auth.uid == ownerId;
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().size() <= 40;
+      allow delete: if usuarioGoogle() && request.auth.uid == ownerId;
     }
 
     // Solicitudes de inscripción enviadas desde el formulario web público.
@@ -110,6 +148,13 @@ service cloud.firestore {
         && request.resource.data.ownerId is string
         && request.resource.data.ownerId.size() > 0
         && request.resource.data.ownerId.size() <= 128
+        // El instructor tiene que existir de verdad (ya publicó su
+        // configuración): frena el spam hacia UIDs inventados.
+        && (exists(/databases/$(database)/documents/configuraciones_publicas/$(request.resource.data.ownerId))
+            || exists(/databases/$(database)/documents/configuraciones/$(request.resource.data.ownerId)))
+        // Las fechas las pone el servidor: un tipo raro rompería la app.
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.aceptaTerminosAt == request.time
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && request.resource.data.nombre.size() <= 80
@@ -150,7 +195,7 @@ service cloud.firestore {
           'categoriaCarro', 'categoriaMoto', 'modalidad', 'createdAt',
           'aceptaTerminos', 'aceptaTerminosAt', 'paqueteClases'
         ]);
-      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow read, delete: if esDueno(resource.data);
       allow update: if false;
     }
 
@@ -166,10 +211,11 @@ service cloud.firestore {
     match /disponibilidad_publica/{ownerId} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if autenticado()
+      allow create, update: if usuarioGoogle()
         && request.auth.uid == ownerId
-        && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if autenticado() && request.auth.uid == ownerId;
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().size() <= 40;
+      allow delete: if usuarioGoogle() && request.auth.uid == ownerId;
     }
 
     // Acceso personal a la agenda: un documento por alumno, cuyo ID es el token
@@ -181,11 +227,30 @@ service cloud.firestore {
     // bits: no se adivina), pero `list` está prohibido para que nadie pueda
     // enumerar los alumnos del instructor. Solo el dueño los escribe y borra;
     // borrarlo invalida el link de ese alumno al instante.
+    function datosAcceso() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'ownerId', 'nombre', 'tipos', 'actualizadoAt', 'proximasClases',
+          'reservasPendientes', 'historial', 'restantes', 'restantesAt'
+        ])
+        && (!('nombre' in d) || (d.nombre is string && d.nombre.size() <= 80))
+        && (!('tipos' in d)
+            || (d.tipos is list && d.tipos.size() <= 2
+                && d.tipos.hasOnly(['CARRO', 'MOTO'])));
+    }
+
     match /accesos_agenda/{token} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if esDueno(request.resource.data);
-      allow delete: if autenticado() && esDueno(resource.data);
+      // Crear: el id tiene que estar libre (nadie pisa el token de otro).
+      allow create: if resource == null
+        && esDueno(request.resource.data)
+        && datosAcceso();
+      // Actualizar: solo el dueño actual y sin cambiar de dueño.
+      allow update: if esDueno(resource.data)
+        && esDueno(request.resource.data)
+        && datosAcceso();
+      allow delete: if esDueno(resource.data);
     }
 
     // Reservas de clase enviadas desde la página web de agenda.
@@ -231,10 +296,12 @@ service cloud.firestore {
         && request.resource.data.telefono.size() > 0
         && request.resource.data.telefono.size() <= 20
         // Formatos estables que la app sabe parsear: "2026-09-17" y "06:30".
+        // La fecha no puede ser pasada ni de más de ~90 días.
         && request.resource.data.fecha is string
-        && request.resource.data.fecha.matches('\\d{4}-\\d{2}-\\d{2}')
+        && fechaEnRango(request.resource.data.fecha)
         && request.resource.data.inicio is string
-        && request.resource.data.inicio.matches('\\d{2}:\\d{2}')
+        && horaValida(request.resource.data.inicio)
+        && request.resource.data.createdAt == request.time
         // Rango de clases por reserva: el mínimo lo configura cada
         // instructor (1 a 4) y lo aplica la web; aquí solo se exige 1. El 20
         // es un tope técnico contra números absurdos: el alumno no tiene
@@ -252,7 +319,7 @@ service cloud.firestore {
           'ownerId', 'token', 'nombre', 'telefono', 'fecha', 'inicio',
           'numeroClases', 'tipoClase', 'notas', 'aceptaTerminos', 'createdAt'
         ]);
-      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow read, delete: if esDueno(resource.data);
       allow update: if false;
     }
 
@@ -289,15 +356,16 @@ service cloud.firestore {
         && request.resource.data.sesionRef is string
         && request.resource.data.sesionRef.size() > 0
         && request.resource.data.sesionRef.size() <= 64
+        && request.resource.data.createdAt == request.time
         && (!('motivo' in request.resource.data)
             || (request.resource.data.motivo is string
                 && request.resource.data.motivo.size() <= 200))
         && (('nuevaFecha' in request.resource.data) == ('nuevoInicio' in request.resource.data))
         && (!('nuevaFecha' in request.resource.data)
             || (request.resource.data.nuevaFecha is string
-                && request.resource.data.nuevaFecha.matches('\\d{4}-\\d{2}-\\d{2}')
+                && fechaEnRango(request.resource.data.nuevaFecha)
                 && request.resource.data.nuevoInicio is string
-                && request.resource.data.nuevoInicio.matches('\\d{2}:\\d{2}')))
+                && horaValida(request.resource.data.nuevoInicio)))
         && (!('nuevasClases' in request.resource.data)
             || ('nuevaFecha' in request.resource.data
                 && request.resource.data.nuevasClases is int
@@ -307,7 +375,7 @@ service cloud.firestore {
           'ownerId', 'token', 'sesionRef', 'motivo', 'createdAt',
           'nuevaFecha', 'nuevoInicio', 'nuevasClases'
         ]);
-      allow read, delete: if autenticado() && esDueno(resource.data);
+      allow read, delete: if esDueno(resource.data);
       allow update: if false;
     }
 
@@ -316,12 +384,6 @@ service cloud.firestore {
     // invita gana 4 días sin publicidad por cada cuenta nueva que entra con
     // su código; ese cálculo lo hace la app con estas fechas.
     // Solo cuentas de Google (no las anónimas del formulario web).
-    function usuarioGoogle() {
-      return request.auth != null
-        && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && request.auth.token.email is string;
-    }
-
     // ID del referido: SHA-256 del correo en minúsculas (hex mayúscula). Va
     // por correo y no por UID para que borrar la cuenta y volver a entrar no
     // cuente otra vez.
@@ -337,6 +399,7 @@ service cloud.firestore {
       allow create: if usuarioGoogle()
         && codigo.matches('[A-Z0-9]{3,16}')
         && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly(['ownerId', 'createdAt']);
       allow update: if false;
       allow delete: if usuarioGoogle() && resource.data.ownerId == request.auth.uid;

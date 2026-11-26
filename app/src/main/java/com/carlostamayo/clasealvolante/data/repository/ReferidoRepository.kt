@@ -84,7 +84,9 @@ class ReferidoRepository(
             }
             val llegadas = fs.collection(REFERIDOS)
                 .whereEqualTo("referidoPor", usuario.uid).get().await()
-                .documents.mapNotNull { it.getTimestamp("createdAt")?.toDate()?.time }
+                .documents.mapNotNull {
+                    runCatching { it.getTimestamp("createdAt")?.toDate()?.time }.getOrNull()
+                }
             val hasta = Referidos.sinPublicidadHasta(creada, llegadas)
             PublicidadPausada.aplicarRegalo(appContext, hasta)
             _estado.value = EstadoReferidos(

@@ -1,5 +1,6 @@
 package com.carlostamayo.clasealvolante.data.repository
 
+import android.util.Log
 import com.carlostamayo.clasealvolante.data.local.entity.AlumnoEntity
 import com.carlostamayo.clasealvolante.data.local.entity.ModalidadAlumno
 import com.carlostamayo.clasealvolante.domain.cuenta.PaquetesClases
@@ -71,13 +72,14 @@ class SolicitudRepository(
                     return@addSnapshotListener
                 }
                 val items = snap.documents.mapNotNull { doc ->
+                  runCatching {
                     // Los datos vienen de un formulario PÚBLICO: aunque las
                     // reglas de Firestore ya acotan tamaños, acotamos otra vez
                     // aquí (defensa en profundidad) antes de mostrarlos o
                     // convertirlos en un alumno real.
-                    val nombre = (doc.getString("nombre") ?: return@mapNotNull null)
+                    val nombre = (doc.getString("nombre") ?: return@runCatching null)
                         .trim().take(80)
-                    if (nombre.isEmpty()) return@mapNotNull null
+                    if (nombre.isEmpty()) return@runCatching null
                     SolicitudAlumno(
                         id = doc.id,
                         nombre = nombre,
@@ -104,6 +106,10 @@ class SolicitudRepository(
                             ?.takeIf { it in PaquetesClases.MIN_CLASES..PaquetesClases.MAX_CLASES }
                             ?: 0
                     )
+                  }.onFailure {
+                      // Campo de tipo raro: se descarta el doc, no se tumba la app.
+                      Log.w("SolicitudRepo", "Solicitud malformada ${doc.id}: descartada", it)
+                  }.getOrNull()
                 }.sortedByDescending { it.createdAt }
                 trySend(items)
             }
