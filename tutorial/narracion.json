@@ -13,11 +13,11 @@
  },
  {
   "id": "E04",
-  "texto": "Antes de compartir nada, hay que configurar la agenda. Entra a Agenda y horarios. Arriba hay una explicación, Cómo funciona. Léela una vez. Después escoges Qué clases ofreces: carro, moto, o las dos. Y la Duración de cada clase. Yo trabajo con clases de cuarenta y cinco minutos, y así les queda la agenda a mis alumnos."
+  "texto": "Primero, a configurar la agenda. Entra a Cuenta, luego a Clases y horarios, toca Configurar mis horarios y abre la pestaña Mis horarios. Arriba hay una explicación, Cómo funciona. Después escoges Qué clases ofreces: carro, moto, o las dos. Y la Duración de cada clase. Yo trabajo con clases de cuarenta y cinco minutos, y así les queda la agenda a mis alumnos."
  },
  {
   "id": "E05",
-  "texto": "Ahora los horarios. Escoge un día y toca Agregar franja: la hora en que empiezas y la hora en que terminas. Puedes poner varias franjas el mismo día, por ejemplo una en la mañana y otra en la tarde. Cuando un día te quede como quieres, toca Copiar este horario a los demás días, y te ahorras repetirlo. Los días que no trabajas, simplemente los dejas vacíos."
+  "texto": "Ahora los horarios. Escoge un día y toca Agregar franja: la hora en que empiezas y la hora en que terminas. Puedes poner varias franjas el mismo día, por ejemplo una en la mañana y otra en la tarde. Cuando un día te quede como quieres, toca Copiar horario, y te ahorras repetirlo. Los días que no trabajas, simplemente los dejas vacíos."
  },
  {
   "id": "E06",
@@ -29,19 +29,19 @@
  },
  {
   "id": "E08",
-  "texto": "Si en tu ciudad hay pico y placa, la app lo tiene en cuenta. Entra a Pico y Placa y activa Aplicar Pico y Placa. Escoge tu Ciudad, y marca las placas restringidas los días pares del mes y los días impares. Si también quieres que cuente para las motos, activa Restringir motos. Y fíjate en esto: los días restringidos no se ofrecen en la agenda. Así evitas reservas que no puedes cumplir."
+  "texto": "Si en tu ciudad hay pico y placa, la app lo tiene en cuenta. Entra a Configurar Pico y Placa y activa Aplicar Pico y Placa. Escoge tu Ciudad, y marca las placas restringidas los días pares del mes y los días impares. Si también quieres que cuente para las motos, activa Restringir motos. Y fíjate en esto: los días restringidos no se ofrecen en la agenda. Así evitas reservas que no puedes cumplir."
  },
  {
   "id": "E09",
-  "texto": "Vamos con los alumnos. Con Compartir link de inscripción, ellos mismos se registran. O los agregas tú. Solo el nombre es obligatorio; lo demás lo completas después. Toca Guardar. En la ficha de cada alumno pones las Clases asignadas, que es el paquete pagado total, y el Valor del paquete. Así sabes cuántas clases le quedan."
+  "texto": "Vamos con los alumnos. Toca Nuevo alumno. Ahí está Compartir link de inscripción, para que ellos mismos se registren, o los agregas tú. Solo el nombre es obligatorio; lo demás lo completas después. Toca Guardar. En la ficha de cada alumno pones las Clases asignadas, que es el paquete pagado total, y el Valor del paquete. Así sabes cuántas clases le quedan."
  },
  {
   "id": "E10",
-  "texto": "Ahora lo importante: el link de agenda. Toca Compartir link de agenda. La app te pregunta: ¿A quién le mandas el link? Escoges al alumno. Y ojo: cada alumno recibe un link distinto, personal. Así sabes quién aparta cada clase. Lo mandas por WhatsApp, y se acabó el ir y venir de mensajes para cuadrar horarios."
+  "texto": "Ahora lo importante: el link de agenda. En Reservas toca el icono de compartir. La app te pregunta: ¿A quién le mandas el link? Y te muestra la lista de tus alumnos. Ojo: cada alumno recibe un link distinto, personal. Escoges al alumno, y la app te abre WhatsApp con su link listo para enviar. Se lo mandas una sola vez: el alumno se queda con ese link y lo usa cada vez que quiera programar sus clases. Y se acabó el ir y venir de mensajes para cuadrar horarios."
  },
  {
   "id": "E11",
-  "texto": "En el calendario de la semana ves todas tus clases, día por día. Y cada mañana la app te da un resumen con las clases del día, para que arranques sabiendo qué te toca. Ya está lista tu parte. Ahora veamos lo que ve tu alumno cuando abre su link, desde su celular."
+  "texto": "En el calendario, en la vista de Semana, ves todas tus clases, día por día. Y en Avisos de hoy la app te arma un mensaje por alumno con las clases del día, para que arranques sabiendo qué te toca. Ya está lista tu parte. Ahora veamos lo que ve tu alumno cuando abre su link, desde su celular."
  },
  {
   "id": "E12",
@@ -49,7 +49,7 @@
  },
  {
   "id": "E13",
-  "texto": "Antes, la app pregunta: ¿Cuántas clases seguidas quieres tomar? Escoges la cantidad. Y arriba hay unos botones: Todas, Carro y Moto. Sirven para ver solo las horas del vehículo que quieres practicar. El mínimo lo pusiste tú en la configuración, y el alumno no puede escoger menos."
+  "texto": "Antes, la app pregunta: ¿Cuántas clases seguidas quieres tomar? Escoges la cantidad. Y arriba hay unos botones: Todas, Carro y Moto. Sirven para ver solo las horas del vehículo que quieres practicar. El mínimo lo defines tú en la configuración, y el alumno no puede escoger menos."
  },
  {
   "id": "E14",
@@ -61,19 +61,19 @@
  },
  {
   "id": "E16",
-  "texto": "Ahora sí, toca Apartar esta clase. Y aparece el mensaje: Tu instructor confirma la reserva. Te avisará por WhatsApp. Es decir, la clase queda pendiente hasta que yo la apruebe. No es automática, y eso me deja el control total."
+  "texto": "Ahora sí, toca Apartar esta clase. Sale un ¡Listo! Pediste dos clases. Queda pendiente hasta que tu instructor la apruebe, y te confirma por WhatsApp. Es decir, la reserva no es automática: queda pendiente hasta que yo la apruebe, y eso me deja el control total."
  },
  {
   "id": "E17",
-  "texto": "Cuando el alumno vuelve a abrir su link, ve Tus próximas clases y, debajo, Tu historial. Si algo se le complica, puede tocar Pedir cambio o Pedir cancelación. Escribe el Motivo y envía. Ojo, es una petición: la clase no se mueve ni se cancela sola, tiene que aprobarla el instructor. Y eso es justo lo que vemos ahora, desde el celular del instructor."
+  "texto": "Cuando el alumno vuelve a abrir su link, ve Tus próximas clases. Si algo se le complica, puede tocar Cambiar o Cancelar. Escoge el día nuevo, escribe el Motivo y envía. Ojo, es una petición: la clase no se mueve ni se cancela sola, tiene que aprobarla el instructor. Y eso es justo lo que vemos ahora, desde el celular del instructor."
  },
  {
   "id": "E18",
-  "texto": "Volvemos a la app del instructor. Aquí llegan las peticiones. En Piden clase están las que esperan que las apruebes, y en Piden cancelar, las de quienes quieren cancelar. Mira esta: la alumna Quiere cambiar la hora de su clase. Puedes aprobar el cambio, o tocar Dejarla igual. Tú tienes la decisión final."
+  "texto": "Volvemos a la app del instructor. Entra a Reservas. Primero salen los que piden cancelar, y después los que piden clase. Mira esta: Laura Quiere cambiar la hora de su clase, y te deja su motivo. Tienes dos botones: Dejarla igual, o Aprobar. Tú tienes la decisión final."
  },
  {
   "id": "E19",
-  "texto": "Si apruebas el cambio, aparece Clase cambiada a la hora nueva. Si aprobaste una cancelación, dice Clase cancelada. El cupo quedó libre, y otro alumno ya puede tomarlo. Y si la dejas igual, dice Petición descartada. La clase sigue en pie. En todos los casos, tú tienes siempre el control."
+  "texto": "Aprueba el cambio de Laura y sale Clase cambiada a la hora nueva. En la de Andrés toca Cancelar clase y dice Clase cancelada. El cupo quedó libre. La clase que pidió Valentina la rechazas, y sale Reserva rechazada. Al aprobar o cancelar, la app abre WhatsApp para avisarle al alumno. Y en el calendario, la clase de Andrés queda como cancelada. Tú tienes el control."
  },
  {
   "id": "E20",

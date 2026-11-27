@@ -1,0 +1,83 @@
+== 0. Verificando la voz
+== 1. Actividad de las grabaciones (solo si no existe)
+== 2. Plan de cortes
+E01 voz 17.2 len 17.7 speed 1.00 L 17.7 estatica [[0, 17.7]]
+E02 voz 22.5 len 23.0 speed 1.74 L 40.0  [[0, 40.0]]
+E03 voz 15.7 len 16.2 speed 1.72 L 27.9  [[1.8, 29.7]]
+E04 voz 22.6 len 23.1 speed 1.71 L 39.6  [[6.7, 29.3], [31.3, 48.3]]
+E05 voz 20.7 len 21.3 speed 1.73 L 36.9  [[6.4, 10.3], [10.9, 15.1], [16.4, 29.0], [30.3, 34.9], [35.1, 37.9], [39.2, 48.0]]
+E06 voz 24.6 len 25.1 speed 1.35 L 33.8  [[4.8, 38.6]]
+E07 voz 13.2 len 13.8 speed 1.67 L 22.9  [[3.2, 5.3], [8.4, 10.1], [10.5, 13.5], [14.4, 16.4], [19.7, 21.3], [24.8, 26.3]]
+E08 voz 24.1 len 24.7 speed 1.71 L 42.3  [[5.2, 22.4], [22.8, 30.1], [30.3, 48.1]]
+E09 voz 22.2 len 22.8 speed 1.62 L 36.9  [[3.0, 6.8], [10.9, 18.6], [20.2, 23.8], [29.3, 38.4], [41.4, 45.1], [46.7, 51.3]]
+E10 voz 28.2 len 28.8 speed 1.01 L 29.2  [[1.2, 17.4], [22.2, 35.2]]
+E11 voz 17.7 len 18.3 speed 1.78 L 32.5  [[2.8, 7.5], [9.3, 14.0], [15.4, 20.1], [20.5, 33.1], [36.4, 42.2]]
+E12 voz 21.1 len 21.7 speed 1.72 L 37.4  [[6.5, 43.9]]
+E13 voz 17.8 len 18.3 speed 1.68 L 30.7  [[6.1, 8.5], [13.0, 15.3], [23.9, 25.7], [39.9, 41.7], [45.0, 47.4], [61.4, 63.6]]
+E14 voz 15.6 len 16.1 speed 1.53 L 24.7  [[8.2, 10.6], [19.7, 24.6], [24.7, 26.7], [30.6, 32.6], [41.6, 46.5], [50.4, 52.4]]
+E15 voz 20.4 len 21.0 speed 1.00 L 21.0  [[3.5, 24.5]]
+E16 voz 16.5 len 17.1 speed 1.00 L 17.0  [[10.7, 27.7]]
+E17 voz 20.7 len 21.3 speed 1.50 L 31.9  [[6.6, 10.3], [26.8, 30.3], [54.9, 59.0], [66.2, 74.9], [77.0, 80.6], [88.2, 92.7]]
+E18 voz 16.6 len 17.2 speed 1.63 L 27.9  [[4.4, 10.7], [17.9, 24.4], [28.6, 43.7]]
+E19 voz 22.9 len 23.5 speed 1.53 L 36.0  [[8.1, 13.9], [25.6, 31.5], [40.2, 43.9], [44.4, 47.9], [52.5, 61.9], [69.4, 77.1]]
+E20 voz 15.9 len 16.5 speed 1.47 L 24.2  [[0, 24.2]]
+== 3. Segmentos de telefono (recortes, barra de Chrome fuera, aceleracion)
+== 4. Render 16:9 y 9:16 en paralelo
+== 5. Unir + voz normalizada (-16 LUFS) + capitulos
+total 407.6
+0:00 Qué es Clase al Volante
+0:17 Las láminas de bienvenida
+0:40 Tu pantalla de inicio
+0:57 Configura tu agenda
+1:20 Franjas y horarios
+1:41 Reglas: mínimo, tope y margen
+2:06 Tus vehículos
+2:20 Pico y placa
+2:45 Tus alumnos
+3:07 El link de agenda
+3:36 Calendario y avisos de hoy
+3:54 Lo que ve tu alumno: apartar una clase
+5:29 El alumno pide un cambio
+5:50 Tú apruebas las peticiones
+6:31 Resumen y cierre
+
+== 6. Version celular 720x1280
+== 7. Musica + efectos (ritmo.py), mezcla final -16 LUFS / TP <= -1,5 dBTP
+sfx: check, descarta, whoosh, whoosh_corto, pop, pop_alto, ding, coin, tada, tada_grande, click, crack, ternura, boom, riser, logo1, logo2, logo3
+voz 407.57 s; trabajo C:\Users\CARLOS~1\AppData\Local\Temp\ritmo_k0q5cdgu
+musica ganancia -16.0 dB; SFX 47 eventos, escala -6.2 dB
+intento 0: -16.00 LUFS -2.50 dBTP
+C:\Users\Carlos Tamayo\Documents\01 Proyectos IA\the-architect-app\the-architect\apps\clase-al-volante\tutorial\salida\clase-tutorial-16x9-ritmo.mp4: -16.00 LUFS, -2.50 dBTP, 407.57 s
+C:\Users\Carlos Tamayo\Documents\01 Proyectos IA\the-architect-app\the-architect\apps\clase-al-volante\tutorial\salida\clase-tutorial-9x16-ritmo.mp4: -16.00 LUFS, -2.50 dBTP, 407.57 s
+C:\Users\Carlos Tamayo\Documents\01 Proyectos IA\the-architect-app\the-architect\apps\clase-al-volante\tutorial\salida\clase-tutorial-9x16-celular-ritmo.mp4: -16.00 LUFS, -2.50 dBTP, 407.57 s
+
+voz sola: I -15.9 LUFS, S max -14.6, M max -10.8
+musica ducked: I -39.4 LUFS, S max -32.0
+SFX: S max -28.6, M max -21.6 -> vs voz (I): S 12.7 LU, M 5.7 LU
+tramo | voz LUFS | musica LUFS | dif
+habla 60-120 | -15.9 | -42.3 | 26.4 LU
+habla 200-260 | -16.0 | -39.3 | 23.3 LU
+final | -16.1 | -39.2 | 23.1 LU
+25 pausas >= 0,7 s
+musica en pausas (I del tramo, S max global del tramo):
+  16.7 +1.2 s: I -33.0 LUFS
+  39.8 +1.5 s: I -31.2 LUFS
+  51.0 +0.7 s: I -32.6 LUFS
+  56.0 +1.2 s: I -29.7 LUFS
+  79.1 +1.2 s: I -34.7 LUFS
+  100.4 +1.2 s: I -32.3 LUFS
+  125.5 +1.6 s: I -30.2 LUFS
+  139.3 +1.2 s: I -29.0 LUFS
+  maximo I en pausas: -28.9 LUFS
+musica S max en todo el video: -32.0 LUFS (limite brief -24)
+SFX peor margen (voz M - SFX M, LU) y mediana: ['5.2 @374s ding', '7.1 @370s check', '7.4 @403s ding'] mediana 11.1
+== 8. Hojas de contacto (revisar que cada imagen coincide con su voz)
+C:/Users/Carlos Tamayo/Documents/01 Proyectos IA/the-architect-app/the-architect/apps/clase-al-volante/tutorial/salida/contacto-h.png (1920, 1350)
+C:/Users/Carlos Tamayo/Documents/01 Proyectos IA/the-architect-app/the-architect/apps/clase-al-volante/tutorial/salida/contacto-v.png (1890, 1440)
+== 9. Entregables
+copiado Clase al Volante - Tutorial - YouTube horizontal.mp4
+copiado Clase al Volante - Tutorial - Vertical alta calidad.mp4
+copiado Clase al Volante - Tutorial - Vertical celular.mp4
+copiado Capitulos para YouTube.txt
+LEEME.txt escrito en C:/Users/Carlos Tamayo/Documents/03 Marketing/Clase al Volante/Videos
+TODO LISTO. Revisar salida/contacto-h.png y contacto-v.png; los finales estan en Documents\03 Marketing\Clase al Volante\Videos\Tutorial\

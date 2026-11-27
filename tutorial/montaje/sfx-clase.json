@@ -1,0 +1,48 @@
+{
+ "voz": "salida/voz-normalizada.flac",
+ "videos": [
+  "salida/clase-tutorial-16x9.mp4",
+  "salida/clase-tutorial-9x16.mp4",
+  "salida/clase-tutorial-9x16-celular.mp4"
+ ],
+ "salida": "salida",
+ "sufijo": "-ritmo",
+ "lead": 0.15,
+ "bloques": [
+  {"tema": "F", "desde": "E01", "hasta": "E05"},
+  {"tema": "G", "desde": "E06", "hasta": "E11"},
+  {"tema": "H", "desde": "E12", "hasta": "E17"},
+  {"tema": "F", "desde": "E18", "hasta": "E20"}
+ ],
+ "xfade": 2.0,
+ "fade_in": 1.0,
+ "fade_out": 4.0,
+ "auto": {
+  "whoosh_cortes": true,
+  "whoosh_antes": 0.13,
+  "whoosh_db": -4,
+  "pop_titulo": true,
+  "pop_despues": 0.3,
+  "pop_db": -3
+ },
+ "eventos": [
+  {"escena": "E05", "srt": "voz/E05.srt", "buscar": "Copiar horario", "sfx": "click", "db": -6, "nota": "Copiar horario"},
+  {"escena": "E07", "srt": "voz/E07.srt", "buscar": "toca Guardar", "sfx": "click", "db": -6, "nota": "Guardar vehiculo"},
+  {"escena": "E09", "srt": "voz/E09.srt", "buscar": "Toca Guardar", "sfx": "click", "db": -6, "nota": "Guardar alumno"},
+  {"escena": "E16", "srt": "voz/E16.srt", "buscar": "Listo", "sfx": "check", "db": -2, "nota": "Listo: reserva pedida"},
+  {"escena": "E19", "srt": "voz/E19.srt", "buscar": "Clase cambiada", "sfx": "check", "db": -2, "nota": "Clase cambiada"},
+  {"escena": "E19", "srt": "voz/E19.srt", "buscar": "Clase cancelada", "sfx": "ding", "db": -3, "nota": "Clase cancelada"},
+  {"escena": "E19", "srt": "voz/E19.srt", "buscar": "Reserva rechazada", "sfx": "descarta", "db": -6, "nota": "Reserva rechazada"},
+  {"escena": "E20", "srt": "voz/E20.srt", "buscar": "Pruébala", "sfx": "ding", "db": -3, "nota": "cierre"}
+ ],
+ "niveles": {
+  "musica_lufs": -27,
+  "sfx_m_max": -19,
+  "umbral": 0.02,
+  "ratio": 4,
+  "ataque": 80,
+  "release": 500,
+  "lufs": -16,
+  "tp": -1.5
+ }
+}
