@@ -115,7 +115,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.activity:activity-compose:1.12.4")
 
-    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -142,7 +142,7 @@ dependencies {
     // --- CameraX (evidencia fotográfica) ---
     // 1.4+ trae sus librerías nativas alineadas a 16 KB, requisito de Play
     // para apps con targetSdk 35 o más. La 1.3.x no lo cumple.
-    val cameraX = "1.6.2"
+    val cameraX = "1.7.0"
     implementation("androidx.camera:camera-core:$cameraX")
     implementation("androidx.camera:camera-camera2:$cameraX")
     implementation("androidx.camera:camera-lifecycle:$cameraX")
@@ -185,7 +185,7 @@ dependencies {
     // Excluimos protobuf-java porque Firestore usa protobuf-javalite y al
     // mezclarlos se cargan dos versiones de io.grpc.LoadBalancer y revienta
     // Firestore con NoSuchMethodError en runtime.
-    implementation("com.google.api-client:google-api-client-android:2.9.2") {
+    implementation("com.google.api-client:google-api-client-android:2.9.3") {
         exclude(group = "org.apache.httpcomponents")
         exclude(group = "com.google.protobuf", module = "protobuf-java")
     }
@@ -207,13 +207,13 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     // Base de datos real (SQLite de Robolectric) para probar DAOs y migraciones.
     testImplementation("androidx.room:room-testing:2.8.5")
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core-ktx:1.6.1")
     // Capturas de pantallas Compose con datos de ejemplo.
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.78.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.78.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
 
     // Desugaring de java.time para minSdk < 26
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
